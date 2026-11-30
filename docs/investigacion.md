@@ -108,6 +108,12 @@ Fuentes: [Google Routes API: uso y facturación](https://developers.google.com/m
 
 Fuentes: [pdf.js: extracción de tablas por coordenadas](https://dev.to/bonzai2carn/the-three-tier-pdf-extraction-model-demystifying-pdfjs-52bc) · [pdf.js-extract](https://www.npmjs.com/package/pdf.js-extract) · [pdftables-ts](https://github.com/stevendecock/pdftables-ts) · [Guía FEP: PesoEnKg](https://fep.mx/descargables/complemento_carta_porte.pdf) · [Densidades de combustibles](https://orlenlietuva.lt/EN/FAQ/Pages/Oil-and-oil-products-are-measured.aspx) · [Densidad del diésel](https://learnmetrics.com/?p=24305) · [Open Food Facts: producto por código de barras](https://openfoodfacts.github.io/openfoodfacts-documentation/docs/Product-Opener/v3/products/get-product-by-barcode) · [DHL: peso cobrable](https://www.dhl.com/mx-es/home/global-forwarding/centro-de-capacitacion-en-transporte-de-mercancias/calcular-pesos-cobrables.html)
 
+## PAC para timbrar y resguardo del CSD
+
+Detalle en [facturacion-real.md](facturacion-real.md) y [seguridad.md](seguridad.md). En resumen, los sistemas en la nube guardan el CSD en la **bóveda del PAC** (Facturama, Facturapi, `sign_stamp` de Finkok) o **sellan ellos mismos** guardando la llave (ERP de escritorio, `stamp` de Finkok y SW). Folia usa la bóveda de Facturama (API Multiemisor): es la opción de menor costo a bajo volumen, maneja varios RFC y tiene sandbox con CSD de prueba.
+
+Fuentes: [Facturapi: precios](https://www.facturapi.io/pricing) · [Facturama: API](https://facturama.mx/api-facturacion-electronica) · [Facturama: planes de folios](https://facturama.mx/planes-facturacion) · [SW sapien: 7 pasos de integración](https://sw.com.mx/blog/integraciones/7-pasos-para-el-proceso-de-integracion-de-timbrado-de-cfdi-con-sw-sapien) · [Observatorio CFDI: SW sapien](https://observatoriocfdi.com/pacs/sw-sapien-smartweb) · [Finkok: preguntas frecuentes](https://support.finkok.com/support/solutions/articles/31000156766-preguntas-de-uso-frecuente-faq-) · [Mejores APIs de facturación 2026](https://fotofacturas.ai/blog/mejores-apis-de-facturacion-en-mexico/)
+
 ## Fuentes
 
 Tercera revisión:

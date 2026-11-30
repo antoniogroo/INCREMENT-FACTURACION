@@ -1,0 +1,125 @@
+/* ============ FUNCIÓN "pac": CSD Y TIMBRADO CON FACTURAMA (API Multiemisor) ============
+   Corre en Supabase Edge Functions. Es el ÚNICO lugar que conoce las credenciales del PAC.
+
+   Reglas de seguridad:
+   · Solo atiende a usuarios con sesión válida de Supabase (JWT verificado con auth.getUser).
+   · El CSD (.cer, .key y contraseña) se reenvía a la bóveda del PAC y NO se guarda en ninguna base ni se registra
+     en logs. Aquí solo quedan los metadatos: RFC, número de certificado y vigencia.
+   · Un usuario solo puede timbrar con un RFC cuyo CSD él mismo cargó (tabla folia_csd, escrita solo por esta función).
+     Así nadie puede usar el CSD de otro cliente guardado en la misma cuenta del PAC.
+   · Solo puede cancelar CFDI que él timbró (tabla folia_timbres).
+   · Límites de tamaño, validación de formato, CORS solo para el origen de la aplicación y errores sin datos internos.
+
+   deps = {env, fetch, getUser(jwt), db: {csd: {list, upsert}, timbres: {insert, get, update}}, leerCertificado} */
+
+const RFC_RE = /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/;
+const MOTIVOS = ['01', '02', '03', '04'];
+const B64_RE = /^[A-Za-z0-9+/=\r\n]+$/;
+
+export function respuesta(status, body, origen) {
+  return new Response(status === 204 ? null : JSON.stringify(body), {status, headers: Object.assign({'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}, cors(origen))});
+}
+function cors(origen) {
+  return origen ? {'Access-Control-Allow-Origin': origen, 'Vary': 'Origin', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Max-Age': '600'} : {};
+}
+const b64aBytes = s => Uint8Array.from(atob(String(s).replace(/\s/g, '')), c => c.charCodeAt(0));
+const bytesAB64 = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+
+/* Mensaje del PAC para el usuario, sin datos internos */
+async function errorPac(r) {
+  let j = null; try { j = await r.json(); } catch (e) { /* sin cuerpo */ }
+  const m = j && (j.Message || j.message || (j.ModelState && Object.values(j.ModelState).flat().join(' ')) || '');
+  return (m || `El PAC respondió ${r.status}`).toString().slice(0, 400);
+}
+
+export async function manejar(req, deps) {
+  const {env} = deps;
+  const permitidos = String(env.FOLIA_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+  const origen = req.headers.get('origin') || '';
+  const ok = !origen || permitidos.includes(origen);
+  const ori = ok && origen ? origen : '';
+  if (req.method === 'OPTIONS') return respuesta(ok ? 204 : 403, {}, ori);
+  if (!ok) return respuesta(403, {error: 'Origen no permitido'}, '');
+  if (req.method !== 'POST') return respuesta(405, {error: 'Método no permitido'}, ori);
+  if (+(req.headers.get('content-length') || 0) > 2_000_000) return respuesta(413, {error: 'Solicitud demasiado grande'}, ori);
+
+  const jwt = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  const user = jwt ? await deps.getUser(jwt).catch(() => null) : null;
+  if (!user || !user.id) return respuesta(401, {error: 'Tu sesión expiró. Vuelve a iniciar sesión.'}, ori);
+
+  let body; try { body = await req.json(); } catch (e) { return respuesta(400, {error: 'Solicitud no válida'}, ori); }
+  const ambiente = env.FACTURAMA_AMBIENTE === 'produccion' ? 'produccion' : 'pruebas';
+  const base = ambiente === 'produccion' ? 'https://api.facturama.mx/' : 'https://apisandbox.facturama.mx/';
+  if (!env.FACTURAMA_USUARIO || !env.FACTURAMA_PASSWORD) return respuesta(503, {error: 'El timbrado no está configurado en el servidor.'}, ori);
+  const auth = 'Basic ' + btoa(`${env.FACTURAMA_USUARIO}:${env.FACTURAMA_PASSWORD}`);
+  const pac = (ruta, opt = {}) => deps.fetch(base + ruta, Object.assign({}, opt, {headers: Object.assign({'Authorization': auth, 'Content-Type': 'application/json', 'User-Agent': 'Folia'}, opt.headers || {})}));
+
+  try {
+    switch (body.accion) {
+      case 'estado': {
+        const csd = await deps.db.csd.list(user.id, ambiente);
+        return respuesta(200, {ambiente, csd}, ori);
+      }
+
+      case 'csd_guardar': {
+        const rfc = String(body.rfc || '').toUpperCase().trim();
+        if (!RFC_RE.test(rfc)) return respuesta(400, {error: 'RFC no válido'}, ori);
+        if (!body.cer || !body.key || !body.password) return respuesta(400, {error: 'Faltan el .cer, el .key o la contraseña'}, ori);
+        if (String(body.cer).length > 20000 || String(body.key).length > 20000 || String(body.password).length > 100 || !B64_RE.test(body.cer) || !B64_RE.test(body.key)) return respuesta(400, {error: 'Archivos no válidos'}, ori);
+        let info; try { info = deps.leerCertificado(b64aBytes(body.cer)); } catch (e) { return respuesta(400, {error: e.message}, ori); }
+        if (info.tipo !== 'CSD') return respuesta(400, {error: 'Ese certificado es de e.firma (FIEL). Para facturar se usa el Certificado de Sello Digital (CSD).'}, ori);
+        if (info.rfc !== rfc) return respuesta(400, {error: `El certificado es del RFC ${info.rfc}, no de ${rfc}.`}, ori);
+        if (ambiente === 'produccion' && info.hasta && new Date(info.hasta) < new Date()) return respuesta(400, {error: 'El certificado está vencido. Renueva tu CSD en el portal del SAT.'}, ori);
+        const datos = JSON.stringify({Rfc: rfc, Certificate: String(body.cer).replace(/\s/g, ''), PrivateKey: String(body.key).replace(/\s/g, ''), PrivateKeyPassword: String(body.password)});
+        // Si el RFC ya existe en la bóveda del PAC se actualiza; si no, se crea. El PAC valida que .key y contraseña correspondan.
+        let r = await pac('api-lite/csds', {method: 'POST', body: datos});
+        if (!r.ok && (r.status === 400 || r.status === 409)) {
+          const prev = await pac('api-lite/csds/' + rfc, {method: 'GET'});
+          if (prev.ok) r = await pac('api-lite/csds/' + rfc, {method: 'PUT', body: datos});
+        }
+        if (!r.ok) return respuesta(422, {error: 'El PAC no aceptó el CSD: ' + await errorPac(r)}, ori);
+        const meta = {owner: user.id, rfc, ambiente, no_certificado: info.noCertificado, vence: info.hasta, nombre: info.nombre};
+        await deps.db.csd.upsert(meta);
+        return respuesta(200, {ok: true, csd: {rfc, ambiente, no_certificado: info.noCertificado, vence: info.hasta, nombre: info.nombre}}, ori);
+      }
+
+      case 'timbrar': {
+        const cfdi = body.cfdi;
+        if (!cfdi || typeof cfdi !== 'object' || !cfdi.Issuer || !Array.isArray(cfdi.Items) || !cfdi.Items.length || cfdi.Items.length > 500) return respuesta(400, {error: 'Comprobante no válido'}, ori);
+        const rfc = String(cfdi.Issuer.Rfc || '').toUpperCase();
+        const propios = await deps.db.csd.list(user.id, ambiente);
+        if (!propios.some(c => c.rfc === rfc)) return respuesta(403, {error: `No has cargado el CSD de ${rfc} en este ambiente. Cárgalo en Perfil fiscal.`}, ori);
+        const r = await pac(env.FACTURAMA_RUTA_CFDI || 'api-lite/3/cfdis', {method: 'POST', body: JSON.stringify(cfdi)});
+        if (!r.ok) return respuesta(422, {error: 'El PAC rechazó el comprobante: ' + await errorPac(r)}, ori);
+        const res = await r.json();
+        const id = res.Id, tfd = (res.Complement && res.Complement.TaxStamp) || {};
+        const x = await pac('cfdi/xml/issuedLite/' + encodeURIComponent(id), {method: 'GET'});
+        if (!x.ok) return respuesta(502, {error: 'Se timbró, pero no se pudo descargar el XML. Búscalo en el PAC con el folio ' + (tfd.Uuid || id)}, ori);
+        const xj = await x.json(), xml = new TextDecoder('utf-8').decode(b64aBytes(xj.Content || ''));
+        await deps.db.timbres.insert({owner: user.id, rfc, ambiente, pac_id: id, uuid: tfd.Uuid || '', estado: 'Vigente'});
+        return respuesta(200, {id, uuid: tfd.Uuid || '', fecha: tfd.Date || '', ambiente, xml}, ori);
+      }
+
+      case 'cancelar': {
+        const id = String(body.pacId || ''), motivo = String(body.motivo || ''), sust = String(body.sustituye || '');
+        if (!id || !MOTIVOS.includes(motivo)) return respuesta(400, {error: 'Datos de cancelación no válidos'}, ori);
+        if (motivo === '01' && !/^[0-9A-F-]{36}$/i.test(sust)) return respuesta(400, {error: 'Con motivo 01 indica el UUID que lo sustituye'}, ori);
+        const t = await deps.db.timbres.get(user.id, id);
+        if (!t) return respuesta(404, {error: 'Ese comprobante no fue timbrado desde tu cuenta.'}, ori);
+        const r = await pac(`api-lite/cfdis/${encodeURIComponent(id)}?motive=${motivo}&uuidReplacement=${motivo === '01' ? encodeURIComponent(sust) : 'null'}`, {method: 'DELETE'});
+        if (!r.ok) return respuesta(422, {error: 'El PAC no pudo cancelar: ' + await errorPac(r)}, ori);
+        let res = {}; try { res = await r.json(); } catch (e) { /* sin cuerpo */ }
+        const estado = String(res.Status || res.status || 'en proceso');
+        await deps.db.timbres.update(user.id, id, {estado});
+        return respuesta(200, {ok: true, estado, mensaje: res.Message || ''}, ori);
+      }
+
+      default: return respuesta(400, {error: 'Acción desconocida'}, ori);
+    }
+  } catch (e) {
+    // Nunca se registra el cuerpo de la solicitud (lleva el CSD y la contraseña): solo el tipo de error
+    console.error('pac', body && body.accion, e && e.name);
+    return respuesta(500, {error: 'Error interno del servidor de timbrado.'}, ori);
+  }
+}
+export {b64aBytes, bytesAB64};
