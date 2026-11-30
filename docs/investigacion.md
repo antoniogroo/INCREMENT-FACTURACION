@@ -75,6 +75,19 @@ Fuentes: sitios y blogs de los propios proveedores y reseñas de terceros (novie
 3. **Catálogos del SAT de solo lectura:** se quitaron las cargas de catálogos; se pueden buscar y descargar en CSV.
 4. **Formato para contadores:** tema claro de alto contraste, tablas compactas con importes alineados, fechas dd/mm/aaaa, estados con un punto de color, y en Comprobantes: Serie-Folio, fecha, UUID, RFC, razón social, método/forma, subtotal, IVA, retenciones, total y totales del filtro.
 
+## Servicios de mapas para la distancia de Carta Porte
+
+| Servicio | Cómo funciona | Costo y límites | Uso en Folia |
+|---|---|---|---|
+| **Google Routes API** (`computeRoutes`) | Recibe direcciones de texto y devuelve la distancia de cada tramo. Sustituye a las APIs Directions y Distance Matrix, que ya no reciben funciones nuevas. | Pago por uso, por cada 1,000 solicitudes (nivel Essentials desde unos 5 USD). La clave debe quedarse en el servidor. | Endpoint `/mapas/ruta` cuando existe `GOOGLE_MAPS_API_KEY`. |
+| **OSRM** (OpenStreetMap) | Calcula rutas entre coordenadas. | El servidor público es de demostración: sin garantías, uso moderado, con atribución. Para producción conviene montar uno propio. | Ruta cuando no hay Google. |
+| **Nominatim** (OpenStreetMap) | Convierte CP, calle y municipio en coordenadas. | Capacidad limitada: máximo 1 consulta por segundo, guardar en caché y no usarlo de forma masiva. | Ubicación de cada punto, con caché. |
+| **OpenRouteService / Mapbox** | Alternativas con clave; OpenRouteService tiene perfil para vehículos pesados. | Planes gratuitos con límites y planes de pago. | No integrados; se pueden agregar en `/mapas/ruta`. |
+
+Según el SAT, `DistanciaRecorrida` es la distancia en km desde el punto anterior hasta cada destino, y `TotalDistRec` es la suma de todas. Folia calcula ambas y deja que el usuario las corrija.
+
+Fuentes: [Google Routes API: uso y facturación](https://developers.google.com/maps/documentation/routes/usage-and-billing?authuser=2) · [Precios de Google Maps Platform](https://developers.google.com/maps/billing/pricing) · [Política de uso de OSRM](https://github.com/Project-OSRM/osrm-backend/wiki/API%20Usage%20Policy) · [Política de uso de Nominatim](https://operations.osmfoundation.org/policies/nominatim/) · [SAT: Carta Porte](https://www.sat.gob.mx/minisitio/CartaPorte/documentos/04CartaPorte.pdf) · [Facturama: Carta Porte](https://facturama.mx/docs/es/complementos/carta-porte)
+
 ## Fuentes
 
 Tercera revisión:

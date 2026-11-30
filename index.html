@@ -536,6 +536,22 @@ th.n{font-family:var(--f-body);font-size:.7rem}
 .sugtbl td{vertical-align:top}
 .sugtbl td.small{min-width:18rem}
 
+/* ===== Cobros: filtros por columna · Carta Porte: mapa y carga de factura ===== */
+.cobtbl tr.fil th{background:var(--surface);padding:.3rem .35rem;border-bottom:1px solid #cbd5e1;position:sticky;top:2rem;z-index:2}
+.cobtbl tr.fil input{padding:.28rem .4rem;font-size:.78rem;border-radius:4px;width:100%;min-width:3.2rem;font-family:var(--f-body)}
+.cobtbl td,.cobtbl th{padding-left:.4rem;padding-right:.4rem}
+.cobtbl td span.mono{white-space:nowrap}
+.cobtbl td{vertical-align:middle}
+.cobtbl .rs{display:inline-block;max-width:9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+.cobtbl tr[hidden]{display:none}
+.busqcob .fld{margin-bottom:.6rem;max-width:44rem}
+.mapabox,.mercload{border:1px dashed #cbd5e1;border-radius:6px;padding:.6rem .8rem;margin-top:.6rem;display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .6rem;background:var(--surface)}
+.mapabox>p,.mercload>p{flex-basis:100%;margin:0}
+.mapabox>p:empty,.mercload>p:empty{display:none}
+.mercload{margin:0 0 .6rem}
+@media (max-width:1499px) and (min-width:861px){.eside .sticky{grid-template-columns:minmax(12rem,20rem) minmax(0,1fr) minmax(12rem,auto)}.eside .sumcard p.small{display:none}}
+small.est{display:block;color:var(--warn);font-size:.72rem;line-height:1.3;margin-top:.15rem}
+
 /* ===== Asistente de ayuda ===== */
 .ayfab{position:fixed;right:max(1rem,env(safe-area-inset-right,0px));bottom:calc(1rem + env(safe-area-inset-bottom,0px));z-index:70;display:inline-flex;align-items:center;gap:.45rem;border:0;border-radius:999px;padding:.7rem 1rem;background:var(--fg);color:var(--bg);font:500 .92rem var(--f-body);cursor:pointer;box-shadow:0 8px 24px rgb(0 0 0 / .18)}
 .ayfab:hover{opacity:.9}
@@ -6400,6 +6416,308 @@ VIEWS.comprobantes = () => {
   </tbody><tfoot><tr><td colspan="6">Ingresos menos egresos vigentes (MXN)</td><td class="n">${money(tot.sub)}</td><td class="n">${money(tot.iva)}</td><td></td><td class="n"><b>${money(tot.tot)}</b></td><td colspan="2"></td></tr></tfoot></table></div>` : '<p class="empty">No hay comprobantes con estos filtros.</p>'}
   ${rows.length ? '<p class="muted small" style="margin-top:.5rem">Abre un comprobante para ver el PDF, verificarlo en el SAT, sustituirlo o cancelarlo. El UUID completo aparece al pasar el cursor.</p>' : ''}`;
 };
+/* ============ COBROS: BÚSQUEDA POR COLUMNA ============
+   Dos tablas con un filtro bajo cada encabezado:
+     · Facturas a crédito (PPD): por cobrar, pagadas o todas.
+     · Complementos de pago emitidos.
+   Se busca por serie, folio, UUID, fecha, RFC, nombre, conceptos (clave o descripción), moneda, total, saldo…
+   En los montos se puede escribir 1500, >1000, <500 o 1000-2000. El filtrado es en la página, sin volver a pintarla. */
+
+S.cobF = {estado: 'pend', q: '', f: {}, p: {}};
+const normCob = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function coincideMonto(valor, q) {
+  const t = q.replace(/[$,\s]/g, ''); if (!t) return true;
+  const v = num(valor), m = t.match(/^(>=|<=|>|<)?(\d+(?:\.\d+)?)(?:-(\d+(?:\.\d+)?))?$/);
+  if (!m) return String(valor).includes(t);
+  const a = num(m[2]);
+  if (m[3]) return v >= a && v <= num(m[3]);
+  return m[1] === '>' ? v > a : m[1] === '<' ? v < a : m[1] === '>=' ? v >= a : m[1] === '<=' ? v <= a : String(r2(v)).includes(m[2]) || Math.abs(v - a) < 0.005;
+}
+const conceptosTxt = c => ((c.draft && c.draft.conceptos) || []).map(k => `${k.clave} ${k.descripcion}`).join(' · ');
+const fDia = s => fmtDate(String(s || '').slice(0, 10));
+
+/* Columnas: [clave, encabezado, valor para buscar, celda HTML, tipo] */
+const COLS_PPD = [
+  ['serie', 'Serie', c => c.serie, c => `<span class="mono">${esc(c.serie)}</span>`],
+  ['folio', 'Folio', c => c.folio, c => `<span class="mono">${esc(c.folio)}</span>`],
+  ['uuid', 'UUID', c => c.uuid, c => `<span class="mono small" title="${esc(c.uuid)}">…${esc(String(c.uuid).slice(-8))}</span>`],
+  ['fecha', 'Fecha', c => fDia(c.fecha) + ' ' + String(c.fecha || '').slice(0, 10), c => `<span class="mono nw">${fDia(c.fecha)}</span>`],
+  ['rfc', 'RFC', c => c.receptor.rfc, c => `<span class="mono nw">${esc(c.receptor.rfc)}</span>`],
+  ['nombre', 'Cliente', c => c.receptor.nombre, c => `<span class="rs" title="${esc(c.receptor.nombre)}">${esc(c.receptor.nombre)}</span>`],
+  ['conceptos', 'Conceptos', conceptosTxt, c => `<span class="small rs" title="${esc(conceptosTxt(c))}">${esc(conceptosTxt(c) || '—')}</span>`],
+  ['moneda', 'Mon.', c => c.moneda, c => `<span class="mono">${esc(c.moneda)}</span>`],
+  ['total', 'Total', c => c.total, c => money(c.total, c.moneda), 'monto'],
+  ['saldo', 'Saldo', c => c.saldo, c => `<b>${money(c.saldo, c.moneda)}</b>`, 'monto'],
+  ['parc', 'Pagos', c => (c.pagos || []).length, c => `<span class="mono">${(c.pagos || []).length}</span>`]
+];
+const COLS_REP = [
+  ['serie', 'Serie', c => c.serie, c => `<span class="mono">${esc(c.serie)}</span>`],
+  ['folio', 'Folio', c => c.folio, c => `<span class="mono">${esc(c.folio)}</span>`],
+  ['uuid', 'UUID', c => c.uuid, c => `<span class="mono small" title="${esc(c.uuid)}">…${esc(String(c.uuid).slice(-8))}</span>`],
+  ['fecha', 'Fecha', c => fDia(c.fecha) + ' ' + String(c.fecha || '').slice(0, 10), c => `<span class="mono nw">${fDia(c.fecha)}</span>`],
+  ['rfc', 'RFC', c => c.receptor.rfc, c => `<span class="mono nw">${esc(c.receptor.rfc)}</span>`],
+  ['nombre', 'Cliente', c => c.receptor.nombre, c => `<span class="rs" title="${esc(c.receptor.nombre)}">${esc(c.receptor.nombre)}</span>`],
+  ['facturas', 'Facturas pagadas', c => (c.pagosDe || []).map(p => `${p.folio} ${p.uuid || ''}`).join(' '), c => `<span class="mono small">${esc((c.pagosDe || []).map(p => `${p.folio} (parc. ${p.parc})`).join(', '))}</span>`],
+  ['forma', 'Forma', c => `${c.forma || ''} ${lbl(CAT.formaPago, c.forma)}`, c => `<span class="mono">${esc(c.forma || '')}</span>`],
+  ['monto', 'Monto', c => c.montoPago, c => `<b>${money(c.montoPago, c.moneda)}</b>`, 'monto'],
+  ['estado', 'Estatus', c => c.estado, c => estadoChip(c).replace(/\s*\$[\d,]+\.\d{2}/, '')]
+];
+
+function tablaFiltrable(id, cols, rows, filtros, accion) {
+  const fila = c => `<tr data-id="${c.id}" class="click" data-a="ver" tabindex="0" data-s="${esc(normCob(cols.map(k => k[2](c)).join(' ')))}">${cols.map(k => `<td class="${k[4] === 'monto' ? 'n' : ''}" data-v="${esc(k[4] === 'monto' ? String(k[2](c)) : normCob(k[2](c)))}">${k[3](c)}</td>`).join('')}${accion ? `<td class="acts">${accion(c)}</td>` : ''}</tr>`;
+  return `<div class="tw scroll"><table class="cobtbl" id="${id}"><thead><tr>${cols.map(k => `<th class="${k[4] === 'monto' ? 'n' : ''}">${k[1]}</th>`).join('')}${accion ? '<th></th>' : ''}</tr>
+    <tr class="fil">${cols.map((k, j) => `<th><input data-cf="${id}|${k[0]}|${j}" value="${esc(filtros[k[0]] || '')}" placeholder="${k[4] === 'monto' ? '>1000' : 'Buscar'}" aria-label="Buscar por ${esc(k[1])}" class="${k[4] === 'monto' ? 'r' : ''}"></th>`).join('')}${accion ? '<th></th>' : ''}</tr></thead>
+    <tbody>${rows.map(fila).join('') || `<tr><td colspan="${cols.length + 1}" class="muted">Sin registros.</td></tr>`}</tbody></table></div>
+    <p class="muted small" id="${id}_n"></p>`;
+}
+function aplicarFiltros() {
+  const q = normCob(S.cobF.q).split(/\s+/).filter(Boolean);
+  [['cobppd', COLS_PPD, S.cobF.f], ['cobrep', COLS_REP, S.cobF.p]].forEach(([id, cols, F]) => {
+    const t = document.getElementById(id); if (!t) return; let vis = 0, tot = 0;
+    t.querySelectorAll('tbody tr[data-id]').forEach(tr => {
+      tot++;
+      let ok = q.every(w => tr.dataset.s.includes(w));
+      if (ok) cols.forEach((k, j) => { const f = (F[k[0]] || '').trim(); if (!f || !ok) return; const v = tr.children[j].dataset.v; ok = k[4] === 'monto' ? coincideMonto(v, f) : normCob(f).split(/\s+/).every(w => v.includes(w)); });
+      tr.hidden = !ok; if (ok) vis++;
+    });
+    const n = document.getElementById(id + '_n'); if (n) n.textContent = tot ? `${vis} de ${tot} registros` : '';
+  });
+}
+
+const _pagosCob = VIEWS.pagos;
+VIEWS.pagos = () => {
+  const h = _pagosCob(), em = EM(); if (!em) return h;
+  const F = S.cobF, todas = S.cfdis.filter(c => c.emisorId === em.id && c.tipo === 'I' && c.metodo === 'PPD');
+  const ppd = todas.filter(c => F.estado === 'todas' ? true : F.estado === 'pagadas' ? c.estado !== 'Cancelado' && c.saldo <= 0.009 : c.estado !== 'Cancelado' && c.saldo > 0.009).sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const reps = S.cfdis.filter(c => c.emisorId === em.id && c.tipo === 'P').sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const buscador = `<section class="block busqcob"><div class="bh"><h2>Buscar facturas y pagos</h2>
+    <div class="row wrap"><div class="seg">${[['pend', 'Por cobrar'], ['pagadas', 'Pagadas'], ['todas', 'Todas']].map(([k, t]) => `<button class="${F.estado === k ? 'on' : ''}" data-a="cobEstado" data-v="${k}">${t}</button>`).join('')}</div>
+    <button class="link small" data-a="cobLimpiar">Limpiar filtros</button></div></div>
+    <div class="fld"><label for="cobq">Buscar en todas las columnas</label><input id="cobq" value="${esc(F.q)}" placeholder="UUID, serie, folio, fecha (dd/mm/aaaa), RFC, cliente, concepto, clave SAT o monto"></div>
+    <h3 class="sub">Facturas a crédito (PPD)</h3>
+    ${tablaFiltrable('cobppd', COLS_PPD, ppd, F.f, c => c.saldo > 0.009 && c.estado !== 'Cancelado' ? `<button class="btn sm" data-a="cobCobrar" data-id="${c.id}">Cobrar</button>` : '')}
+    <h3 class="sub">Complementos de pago emitidos</h3>
+    ${tablaFiltrable('cobrep', COLS_REP, reps, F.p)}
+    <p class="muted small">En los montos puedes escribir <span class="mono">1500</span>, <span class="mono">&gt;1000</span>, <span class="mono">&lt;500</span> o <span class="mono">1000-2000</span>. En fecha, <span class="mono">10/2026</span> muestra todo octubre.</p></section>`;
+  return h.replace('<div class="editor">', () => buscador + '<h2 class="sub" style="margin-top:1.5rem">Registrar el pago</h2><div class="editor">');
+};
+AFTER.pagos = (f => () => { if (f) f(); aplicarFiltros(); })(AFTER.pagos);
+
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (el.id === 'cobq') { S.cobF.q = el.value; aplicarFiltros(); }
+  else if (el.dataset.cf) { const [id, k] = el.dataset.cf.split('|'); (id === 'cobppd' ? S.cobF.f : S.cobF.p)[k] = el.value; aplicarFiltros(); }
+});
+Object.assign(A, {
+  cobEstado: el => { S.cobF.estado = el.dataset.v; render(); },
+  cobLimpiar: () => { S.cobF = {estado: S.cobF.estado, q: '', f: {}, p: {}}; render(); },
+  cobCobrar: el => {
+    const c = S.cfdis.find(x => x.id === el.dataset.id); if (!c) return;
+    S.pago = newPago(c.receptor.rfc); S.pago.sel[c.id] = String(r2(c.saldo)); S.pago.monto = String(r2(c.saldo)); render();
+    const n = $('#p_fecha'); if (n) { n.scrollIntoView({block: 'center', behavior: 'smooth'}); n.focus({preventScroll: true}); }
+    toast(`Factura ${c.serie}${c.folio} seleccionada. Revisa fecha, forma y monto del pago.`);
+  }
+});
+/* ============ CARTA PORTE: KILÓMETROS ESTIMADOS CON UN SERVICIO DE MAPAS ============
+   Calcula la DistanciaRecorrida de cada destino (desde el punto anterior) y, con ella, TotalDistRec.
+   Motores, en este orden:
+     1. Tu servidor (FOLIA_CONFIG.mapas.endpoint, o la API FastAPI configurada: POST /mapas/ruta).
+        Con GOOGLE_MAPS_API_KEY usa Google Routes API; sin ella, OpenStreetMap (Nominatim + OSRM).
+     2. Sin servidor: el navegador consulta directo a OpenStreetMap (Nominatim para ubicar y OSRM para la ruta).
+        Son servicios públicos de demostración con uso limitado: solo se llaman al pulsar el botón,
+        una ubicación por segundo, y las coordenadas se guardan en este navegador para no repetir consultas.
+   Siempre es una estimación por carretera para auto: revísala contra la ruta real del vehículo. */
+
+const MAPAS_CFG = () => Object.assign({}, (window.FOLIA_CONFIG && window.FOLIA_CONFIG.mapas) || {});
+const mapasEndpoint = () => { const m = MAPAS_CFG(), api = window.FOLIA_CONFIG && window.FOLIA_CONFIG.api; return m.endpoint || (api && api.baseUrl ? api.baseUrl + '/mapas/ruta' : ''); };
+const pausa = ms => new Promise(r => setTimeout(r, ms));
+
+/* Texto de dirección a partir de los catálogos del SAT */
+function direccionUbic(u) {
+  const g = u.cp && /^\d{5}$/.test(u.cp) ? geoInfo(u.cp) : null;
+  const col = g && u.colonia ? (g.colonias.find(c => c[0] === u.colonia) || [])[1] : '';
+  const est = lbl(CAT.estados, u.estado) || (g && g.estNombre) || '', mun = (g && munNombre(u.estado || g.estado, u.municipio || g.municipio)) || u.municipio || '';
+  return {calle: u.calle || '', colonia: col || '', cp: u.cp || '', municipio: mun, estado: est,
+    texto: [u.calle, col, u.cp ? 'C.P. ' + u.cp : '', mun, est, 'México'].filter(Boolean).join(', ')};
+}
+
+/* ---- OpenStreetMap desde el navegador ---- */
+const GEO_CACHE_KEY = 'folia:geocache';
+const geoCache = () => { try { return JSON.parse(localStorage.getItem(GEO_CACHE_KEY) || '{}'); } catch (e) { return {}; } };
+const geoGuardar = (k, v) => { try { const c = geoCache(); c[k] = v; localStorage.setItem(GEO_CACHE_KEY, JSON.stringify(c)); } catch (e) { /* opcional */ } };
+async function nominatim(params) {
+  const r = await fetch('https://nominatim.openstreetmap.org/search?' + new URLSearchParams(Object.assign({format: 'jsonv2', limit: '1', countrycodes: 'mx', 'accept-language': 'es'}, params)));
+  if (!r.ok) throw new Error('Nominatim respondió ' + r.status);
+  const j = await r.json(); return j[0] ? {lat: +j[0].lat, lon: +j[0].lon, fuente: j[0].display_name} : null;
+}
+async function ubicarOSM(dir) {
+  const k = [dir.calle, dir.cp, dir.municipio, dir.estado].join('|'); const c = geoCache()[k]; if (c) return c;
+  const intentos = [];
+  if (dir.calle && dir.municipio) intentos.push({street: dir.calle, city: dir.municipio, state: dir.estado, postalcode: dir.cp});
+  if (dir.cp) intentos.push({postalcode: dir.cp, state: dir.estado});
+  if (dir.colonia && dir.municipio) intentos.push({q: `${dir.colonia}, ${dir.municipio}, ${dir.estado}, México`});
+  if (dir.municipio) intentos.push({q: `${dir.municipio}, ${dir.estado}, México`});
+  for (const p of intentos) { const x = await nominatim(p); await pausa(1100); if (x) { geoGuardar(k, x); return x; } }
+  return null;
+}
+async function rutaOSM(puntos, avance) {
+  const coords = [];
+  for (let i = 0; i < puntos.length; i++) { avance(`Ubicando ${i + 1} de ${puntos.length}: ${puntos[i].texto}`); const c = await ubicarOSM(puntos[i]); if (!c) throw new Error(`No se pudo ubicar en el mapa: ${puntos[i].texto}. Revisa el CP, municipio o calle.`); coords.push(c); }
+  avance('Calculando la ruta por carretera…');
+  const r = await fetch('https://router.project-osrm.org/route/v1/driving/' + coords.map(c => `${c.lon.toFixed(6)},${c.lat.toFixed(6)}`).join(';') + '?overview=false');
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.code !== 'Ok') throw new Error('El servicio de rutas no respondió (' + (j.message || r.status) + '). Inténtalo en un momento.');
+  return {tramos: j.routes[0].legs.map(l => l.distance / 1000), fuente: 'OpenStreetMap (Nominatim + OSRM)', coords};
+}
+async function rutaServidor(puntos) {
+  const api = window.FOLIA_CONFIG && window.FOLIA_CONFIG.api;
+  const headers = Object.assign({'Content-Type': 'application/json'}, api && api.headers ? await api.headers() : {});
+  const r = await fetch(mapasEndpoint(), {method: 'POST', headers, body: JSON.stringify({puntos})});
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.detail || 'El servidor de mapas no respondió.');
+  return {tramos: j.tramos_km, fuente: j.fuente};
+}
+
+/* Enlace para revisar la ruta en Google Maps (no requiere clave) */
+const gmapsLink = puntos => 'https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=' + encodeURIComponent(puntos[0].texto) + '&destination=' + encodeURIComponent(puntos[puntos.length - 1].texto) + (puntos.length > 2 ? '&waypoints=' + encodeURIComponent(puntos.slice(1, -1).map(p => p.texto).join('|')) : '');
+
+async function calcularDistancias(btn) {
+  const d = S.draft; if (!d || !d.cp) return; const U = d.cp.ubic;
+  const faltan = U.map((u, i) => (!u.cp && !u.municipio) ? i + 1 : 0).filter(Boolean);
+  if (faltan.length) return toast(`Captura al menos el código postal de la ubicación ${faltan.join(', ')}.`, 'warn');
+  const puntos = U.map(direccionUbic), box = $('#mapaest'), avance = t => { if (box) box.textContent = t; };
+  const srv = mapasEndpoint();
+  btn.disabled = true; btn.textContent = 'Calculando…';
+  try {
+    if (!srv && !S._osmOk) { S._osmOk = confirm('Para estimar los kilómetros se enviarán a OpenStreetMap (Nominatim y OSRM) las direcciones de origen y destino (calle, CP, municipio y estado), sin RFC ni nombres. ¿Continuar?'); if (!S._osmOk) return; }
+    const res = srv ? await rutaServidor(puntos) : await rutaOSM(puntos, avance);
+    U.forEach((u, i) => { if (i > 0 && u.tipo === 'Destino') u.dist = String(r2(res.tramos[i - 1] || 0)); });
+    d.cp.mapa = {fuente: res.fuente, fecha: nowLocal(), link: gmapsLink(puntos), total: r2(res.tramos.reduce((a, x) => a + x, 0))};
+    render(); toast(`Distancia estimada: ${f2(d.cp.mapa.total)} km (${res.fuente}). Revísala antes de emitir.`, 'ok');
+  } catch (e) { avance(''); toast(e.message || 'No se pudo calcular la distancia.', 'bad'); }
+  finally { btn.disabled = false; btn.textContent = 'Calcular km con mapa'; }
+}
+A.mapaKm = el => calcularDistancias(el);
+
+/* Botón y resultado en la sección Ruta */
+const _cpHTMLMapa = cartaPorteHTML;
+cartaPorteHTML = function (d) {
+  const h = _cpHTMLMapa(d), m = d.cp.mapa, srv = mapasEndpoint();
+  const panel = `<div class="mapabox"><div class="row wrap"><button class="btn sm" data-a="mapaKm">Calcular km con mapa</button>
+    ${m ? `<span class="small">Última estimación: <b>${f2(m.total)} km</b> · ${esc(m.fuente)} · ${fmtDate(m.fecha)}</span> <a class="link small" href="${esc(m.link)}" target="_blank" rel="noopener">Ver la ruta en Google Maps</a>` : `<span class="muted small">${srv ? 'Usa el servicio de mapas de tu servidor.' : 'Usa OpenStreetMap (gratuito, uso moderado).'} Llena la distancia de cada destino; puedes corregirla a mano.</span>`}</div>
+    <p class="small muted" id="mapaest" role="status" aria-live="polite"></p></div>`;
+  return h.replace('<button class="btn ghost sm" data-a="addUbic">Agregar otro destino</button>', () => '<button class="btn ghost sm" data-a="addUbic">Agregar otro destino</button>' + panel);
+};
+/* ============ CARTA PORTE: MERCANCÍAS DESDE LA FACTURA ============
+   El usuario carga la factura de la mercancía que va a transportar:
+     · XML (CFDI): se lee en el navegador, exacto: clave, descripción, cantidad, unidad y valor de cada concepto.
+     · PDF: lo lee la IA de tu servidor (POST /ia/mercancias); sin servidor, usa el XML.
+   El peso en kg (obligatorio en Carta Porte) casi nunca viene en la factura:
+     · se calcula solo cuando la unidad es de peso (KGM, GRM, TNE…);
+     · en lo demás, la IA da una estimación con su supuesto, marcada para que el usuario la confirme. */
+
+const PESO_UNIDAD = {KGM: 1, GRM: 0.001, TNE: 1000, MGM: 0.000001, LBR: 0.453592, ONZ: 0.0283495};
+function pesoDirecto(unidad, cant) { const f = PESO_UNIDAD[String(unidad || '').toUpperCase()]; return f ? r2(num(cant) * f * 1000) / 1000 : null; }
+
+function leerCFDI(texto) {
+  const x = new DOMParser().parseFromString(texto, 'application/xml');
+  if (x.getElementsByTagName('parsererror').length) throw new Error('El archivo no es un XML válido.');
+  const comp = x.getElementsByTagNameNS('*', 'Comprobante')[0]; if (!comp) throw new Error('El XML no es un CFDI (no tiene nodo Comprobante).');
+  const tc = num(comp.getAttribute('TipoCambio')) || 1, moneda = comp.getAttribute('Moneda') || 'MXN';
+  const tfd = x.getElementsByTagNameNS('*', 'TimbreFiscalDigital')[0], em = x.getElementsByTagNameNS('*', 'Emisor')[0];
+  const nodo = [...comp.children].find(n => n.localName === 'Conceptos');
+  const conceptos = nodo ? [...nodo.children].filter(n => n.localName === 'Concepto') : [];
+  if (!conceptos.length) throw new Error('El CFDI no tiene conceptos.');
+  return {
+    ref: `${comp.getAttribute('Serie') || ''}${comp.getAttribute('Folio') || ''}`, uuid: tfd ? tfd.getAttribute('UUID') : '', emisor: em ? em.getAttribute('Nombre') || em.getAttribute('Rfc') : '', moneda,
+    items: conceptos.map(c => ({clave: c.getAttribute('ClaveProdServ') || '', descripcion: c.getAttribute('Descripcion') || '', cantidad: num(c.getAttribute('Cantidad')), claveUnidad: c.getAttribute('ClaveUnidad') || '', unidad: c.getAttribute('Unidad') || '', valorMXN: r2(num(c.getAttribute('Importe')) * (moneda === 'MXN' ? 1 : tc))}))
+  };
+}
+const leerB64 = f => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => ko(r.error); r.readAsDataURL(f); });
+const iaMercEndpoint = () => { const ia = window.FOLIA_CONFIG && window.FOLIA_CONFIG.ia; return ia && ia.endpoint ? ia.endpoint.replace(/\/chat$/, '/mercancias') : ''; };
+async function iaMercancias(body) {
+  const api = window.FOLIA_CONFIG && window.FOLIA_CONFIG.api;
+  const headers = Object.assign({'Content-Type': 'application/json'}, api && api.headers ? await api.headers() : {});
+  const r = await fetch(iaMercEndpoint(), {method: 'POST', headers, body: JSON.stringify(body)});
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.detail || 'El asistente no respondió.'); return j;
+}
+const PESO_PROMPT = 'Eres un experto en logística de autotransporte en México. Para cada mercancía estima el PESO BRUTO TOTAL en kilogramos de la cantidad indicada (incluye empaque típico). Usa la descripción, la clave SAT y la unidad. Si la unidad ya es de peso, conviértela. Indica en "supuesto" el criterio en pocas palabras (p. ej. "saco de cemento de 50 kg"). Si no hay forma razonable de estimarlo, pon 0 y explica por qué.';
+
+/* Estima pesos faltantes con la IA disponible */
+async function estimarPesos(merc) {
+  const pend = merc.map((m, i) => ({i, m})).filter(x => !(num(x.m.peso) > 0));
+  if (!pend.length) return 0;
+  const items = pend.map(({m}) => ({clave: m.bien, descripcion: m.desc, cantidad: num(m.cant), claveUnidad: m.unidad}));
+  let res;
+  if (iaMercEndpoint()) res = (await iaMercancias({items})).mercancias;
+  else if ((await ayudaMotor()) === 'claude') {
+    const v = await AYUDA.sample.json(`${PESO_PROMPT}\nResponde SOLO con JSON: {"mercancias":[{"pesoKg":número,"supuesto":"texto"}]} en el mismo orden.\n\nMercancías: ${JSON.stringify(items)}`);
+    res = v.mercancias;
+  } else throw new Error('Para estimar pesos con IA configura el servidor (Opción B) o abre la página dentro de claude.ai. Mientras tanto, captura el peso de la remisión o la báscula.');
+  let n = 0;
+  pend.forEach(({m}, k) => { const r = (res || [])[k]; if (r && num(r.pesoKg) > 0) { m.peso = String(r2(num(r.pesoKg))); m.pesoNota = 'Estimado con IA: ' + (r.supuesto || 'sin detalle'); n++; } });
+  return n;
+}
+
+A2.mercFactura = async el => {
+  const d = S.draft; if (!d || !d.cp) return; const files = [...(el.files || [])]; el.value = ''; if (!files.length) return;
+  const info = $('#mercinfo'), avance = t => { if (info) info.textContent = t; };
+  await pscpLoad();
+  try {
+    const nuevas = []; const fuentes = [];
+    for (const f of files) {
+      let datos;
+      if (/\.xml$/i.test(f.name) || f.type.includes('xml')) { avance('Leyendo ' + f.name + '…'); datos = leerCFDI(await f.text()); datos.items.forEach(it => { it.pesoKg = pesoDirecto(it.claveUnidad, it.cantidad); }); }
+      else if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') {
+        if (!iaMercEndpoint()) throw new Error('Para leer un PDF se necesita la IA del servidor (Opción B). Carga el XML de la factura: se lee directo en el navegador.');
+        if (f.size > 20 * 1024 * 1024) throw new Error('El PDF pesa más de 20 MB.');
+        avance('La IA está leyendo ' + f.name + '… (puede tardar un minuto)');
+        const j = await iaMercancias({pdf: await leerB64(f), nombre: f.name});
+        datos = {ref: f.name, items: j.mercancias.map(m => Object.assign(m, {ia: true}))}; if (j.nota) toast(j.nota, 'warn');
+      } else throw new Error(`${f.name}: usa un archivo XML o PDF.`);
+      fuentes.push(datos.uuid ? `${datos.ref || 'CFDI'} (${datos.uuid.slice(0, 8)}…)` : datos.ref);
+      datos.items.forEach(it => {
+        const fl = ccpFlag(it.clave);
+        nuevas.push({bien: it.clave, desc: String(it.descripcion || '').slice(0, 1000), cant: String(it.cantidad || 1), unidad: it.claveUnidad || 'H87', peso: num(it.pesoKg) > 0 ? String(r2(num(it.pesoKg))) : '',
+          pesoNota: num(it.pesoKg) > 0 ? (it.ia ? 'Estimado con IA: ' + (it.supuesto || 'sin detalle') : pesoDirecto(it.claveUnidad, it.cantidad) ? 'Calculado desde la unidad de la factura' : '') : '',
+          valor: it.valorMXN ? String(r2(it.valorMXN)) : '', peligroso: fl === '1' ? 'Sí' : 'No', cvePel: '', embalaje: '', origen: datos.ref || ''});
+      });
+    }
+    const vacias = d.cp.merc.length && d.cp.merc.every(m => !m.bien && !m.desc);
+    d.cp.merc = (vacias ? [] : d.cp.merc).concat(nuevas);
+    const sinPeso = nuevas.filter(m => !(num(m.peso) > 0)).length;
+    avance(`${nuevas.length} mercancías cargadas de ${fuentes.join(', ')}.${sinPeso ? ` ${sinPeso} sin peso: pulsa “Estimar pesos con IA” o captúralo.` : ''}`);
+    render(); toast(`${nuevas.length} mercancías agregadas desde la factura.`, 'ok');
+    if (nuevas.some(m => m.peligroso === 'Sí')) toast('Hay mercancías clasificadas como material peligroso: captura su clave UN y embalaje.', 'warn');
+  } catch (e) { avance(''); toast(e.message || 'No se pudo leer la factura.', 'bad'); }
+};
+A.mercPesosIA = async el => {
+  const d = S.draft; if (!d || !d.cp) return; el.disabled = true; el.textContent = 'Estimando…';
+  try { const n = await estimarPesos(d.cp.merc); render(); toast(n ? `Peso estimado para ${n} mercancía(s). Confírmalo con la remisión o la báscula.` : 'Todas las mercancías ya tienen peso.', n ? 'ok' : ''); }
+  catch (e) { toast(e.message || 'No se pudo estimar.', e.code === 'not_granted' ? 'warn' : 'bad'); }
+  finally { el.disabled = false; el.textContent = 'Estimar pesos con IA'; }
+};
+
+/* Sección Mercancías: botón de carga, notas de peso y aviso de estimación */
+const _cpHTMLMerc = cartaPorteHTML;
+cartaPorteHTML = function (d) {
+  let h = _cpHTMLMerc(d);
+  d.cp.merc.forEach((m, i) => { if (m.pesoNota) h = h.replace(new RegExp(`(<input id="b_cp_merc_${i}_peso"[^>]*>)`), `$1<small class="${/^Estimado/.test(m.pesoNota) ? 'est' : 'muted'}">${esc(m.pesoNota)}</small>`); });
+  const faltan = d.cp.merc.some(m => !(num(m.peso) > 0));
+  const barra = `<div class="mercload"><label class="btn sm" for="mercfile">Cargar factura de la mercancía (XML o PDF)</label><input type="file" id="mercfile" accept=".xml,.pdf,application/pdf,text/xml" multiple hidden data-a2="mercFactura">
+    ${faltan && d.cp.merc.length ? '<button class="btn sm ghost" data-a="mercPesosIA">Estimar pesos con IA</button>' : ''}
+    <span class="muted small">Se llenan clave, descripción, cantidad, unidad y valor de cada concepto${iaMercEndpoint() ? '; el PDF lo lee la IA' : '; para PDF se necesita la IA del servidor'}.</span>
+    <p class="small muted" id="mercinfo" role="status" aria-live="polite"></p></div>`;
+  return h.replace(/(<section class="card cpcard"><h2><span class="n">CP<\/span>Mercancías<\/h2><p class="muted small">[\s\S]*?<\/p>)/, (m0) => m0 + barra);
+};
+/* Al editar el peso a mano se quita la marca de estimado */
+document.addEventListener('input', e => { const m = (e.target.dataset.b || '').match(/^cp\.merc\.(\d+)\.peso$/); if (m && S.draft && S.draft.cp) { const x = S.draft.cp.merc[+m[1]]; if (x) delete x.pesoNota; } });
+/* Aviso antes de emitir si hay pesos estimados */
+const _validarMerc = validar;
+validar = function (d, em) {
+  const v = _validarMerc(d, em);
+  if (d && d.cp && d.cp.merc.some(m => /^Estimado/.test(m.pesoNota || ''))) v.W.push({m: 'Hay pesos de mercancía estimados con IA: confírmalos con la remisión o la báscula antes de emitir (PesoEnKg).', ley: 'Complemento Carta Porte 3.1, Mercancia@PesoEnKg', attr: 'PesoEnKg'});
+  return v;
+};
 /* ============ MODO SENCILLO ============
    Menú corto con lo que se usa a diario; lo especializado queda en "Más opciones".
    No elimina funciones: solo las ordena para que la primera vista sea simple. */
@@ -6463,6 +6781,9 @@ const AYUDA_KB = [
   {k: 'objeto impuesto 01 02 03 iva exento', q: '¿Qué es "objeto de impuesto"?', a: 'Dice si el concepto causa impuestos:\n- **02 · Sí objeto de impuesto**: lo normal; se desglosa IVA (16 %, 0 % o exento).\n- **01 · No objeto de impuesto**: operaciones que no están en la ley del IVA (p. ej. ciertos reembolsos).\n- **03 · Sí objeto, no obligado al desglose**.'},
   {k: 'impuesto impuestos sugerencia aceptar manual iva traslado capturar', q: '¿Cómo se ponen los impuestos de una factura?', a: '1. En **Conceptos** captura clave SAT, descripción, cantidad y precio.\n2. En **Impuestos** el sistema sugiere ObjetoImp, IVA y retenciones de cada concepto y explica **por qué** (clave SAT, tu régimen, tu cliente y la ley).\n3. Pulsa **Aceptar sugerencia**, o **No acepto: capturar impuestos manualmente** y agrega cada traslado o retención.\nSi cambias conceptos o cliente después de aceptar, te pedirá revisarla otra vez.'},
   {k: 'catalogo catalogos descargar subir cargar modificar clave sat', q: '¿Puedo cargar o cambiar el catálogo del SAT?', a: 'No: los catálogos del SAT son oficiales y no se modifican. En **Productos → Catálogos oficiales del SAT** puedes **buscarlos** y **descargarlos** en CSV. Lo que sí administras son **tus productos** frecuentes.'},
+  {k: 'buscar busqueda uuid folio serie fecha monto filtrar cobros cobranza', q: '¿Cómo busco una factura por cobrar?', a: 'En **Cobros**, la sección **Buscar facturas y pagos** tiene un filtro bajo cada encabezado (serie, folio, UUID, fecha, RFC, cliente, conceptos, moneda, total, saldo) y un buscador general. En montos puedes escribir **>1000**, **<500** o **1000-2000**; en fecha, **10/2026** muestra todo octubre. Pulsa **Cobrar** para registrar el pago de esa factura.'},
+  {k: 'kilometros distancia km mapa ruta google carta porte', q: '¿Cómo calculo los kilómetros de la Carta Porte?', a: 'En la sección **Ruta** captura el CP (y si puedes la calle) de origen y destinos, y pulsa **Calcular km con mapa**. Se llena la distancia de cada destino y el total. Con tu servidor usa **Google Maps**; sin servidor, **OpenStreetMap**. Es una estimación por carretera: revísala con **Ver la ruta en Google Maps** y corrígela si tu ruta es otra.'},
+  {k: 'mercancia mercancias factura xml pdf peso cargar carta porte estimar', q: '¿Puedo llenar las mercancías con la factura?', a: 'Sí. En **Mercancías** pulsa **Cargar factura de la mercancía (XML o PDF)**: se llenan clave, descripción, cantidad, unidad y valor. El peso se calcula si la unidad es de peso; si no, pulsa **Estimar pesos con IA**. Los pesos estimados quedan marcados: confírmalos con la remisión o la báscula. El PDF necesita la IA del servidor.'},
   {k: 'retencion isr iva resico persona moral honorarios arrendamiento', q: '¿Cuándo retengo impuestos?', a: 'Si tú (persona física) facturas a una **persona moral**: en servicios profesionales o arrendamiento te retienen **10 % de ISR** y **2/3 del IVA** (10.6667 %). En **RESICO** la retención de ISR es **1.25 %**. Los fletes llevan retención de IVA del **4 %**.'},
   {k: 'clave producto servicio prodserv unidad catalogo sat buscar', q: '¿Cómo encuentro la clave de producto del SAT?', a: 'En el editor de factura, en el campo **Clave** escribe una palabra (p. ej. "consultoría") y elige del buscador. Si no sabes cuál, **01010101 · No existe en el catálogo** es válida en algunos casos, pero es mejor usar la específica. Guarda tus productos frecuentes en **Productos** para no buscarlos otra vez.'},
   {k: 'masiva excel lote plantilla', q: '¿Puedo facturar muchas a la vez?', a: 'Sí: en **Más opciones → Facturación masiva y Excel** descarga la plantilla, llénala (una fila por factura o concepto) y súbela. El programa revisa cada fila antes de emitir y te dice qué corregir.'},

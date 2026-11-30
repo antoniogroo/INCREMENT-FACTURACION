@@ -80,6 +80,18 @@ Al asistente solo se le envía la pantalla actual, el régimen del emisor y los 
 - **Validación del RFC**: avisa si el dígito verificador no coincide (error de captura). Para consultar al SAT o a tu PAC define `FOLIA_CONFIG.validarRFC = async (rfc, nombre, cp) => ({ok, mensaje})`.
 - **Portal de autofacturación** (`autofactura.html`): tus clientes capturan ticket y datos fiscales; tú emites desde *Más opciones → Autofacturación*. Requiere el servidor FastAPI.
 
+## Cobros: búsqueda por columna
+
+En *Cobros* hay un filtro bajo cada encabezado de las facturas PPD y de los complementos emitidos (serie, folio, UUID, fecha, RFC, cliente, conceptos, moneda, total, saldo, forma) y un buscador general. Montos: `1500`, `>1000`, `<500`, `1000-2000`. Fechas: `10/2026`.
+
+## Carta Porte: kilómetros y mercancías
+
+- **Calcular km con mapa** (sección Ruta) llena `DistanciaRecorrida` de cada destino:
+  - Con el servidor FastAPI: `POST /mapas/ruta`. Con `GOOGLE_MAPS_API_KEY` usa **Google Routes API** (la clave queda en el servidor); sin ella, OpenStreetMap.
+  - Sin servidor: el navegador consulta **Nominatim** (ubicar) y **OSRM** (ruta) de OpenStreetMap. Son servicios públicos de uso limitado; se llaman solo al pulsar el botón, a una consulta por segundo, y las coordenadas se guardan en el navegador. Para uso intensivo, usa tu propio servidor o un proveedor de pago.
+  - Es una estimación para auto; Google y OSRM no calculan rutas para camión de carga. Siempre se puede corregir a mano.
+- **Cargar factura de la mercancía**: el XML (CFDI) se lee en el navegador; el PDF lo lee la IA del servidor (`POST /ia/mercancias`). **Estimar pesos con IA** calcula `PesoEnKg` cuando la unidad no es de peso, con su supuesto; los pesos estimados generan un aviso antes de emitir.
+
 ## Catálogos
 
 Los catálogos del SAT son de **solo lectura**: se consultan y se descargan en CSV desde *Productos*, pero no se pueden cargar ni modificar. Los usuarios administran solo sus productos frecuentes.

@@ -531,6 +531,22 @@ th.n{font-family:var(--f-body);font-size:.7rem}
 .sugtbl td{vertical-align:top}
 .sugtbl td.small{min-width:18rem}
 
+/* ===== Cobros: filtros por columna · Carta Porte: mapa y carga de factura ===== */
+.cobtbl tr.fil th{background:var(--surface);padding:.3rem .35rem;border-bottom:1px solid #cbd5e1;position:sticky;top:2rem;z-index:2}
+.cobtbl tr.fil input{padding:.28rem .4rem;font-size:.78rem;border-radius:4px;width:100%;min-width:3.2rem;font-family:var(--f-body)}
+.cobtbl td,.cobtbl th{padding-left:.4rem;padding-right:.4rem}
+.cobtbl td span.mono{white-space:nowrap}
+.cobtbl td{vertical-align:middle}
+.cobtbl .rs{display:inline-block;max-width:9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+.cobtbl tr[hidden]{display:none}
+.busqcob .fld{margin-bottom:.6rem;max-width:44rem}
+.mapabox,.mercload{border:1px dashed #cbd5e1;border-radius:6px;padding:.6rem .8rem;margin-top:.6rem;display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .6rem;background:var(--surface)}
+.mapabox>p,.mercload>p{flex-basis:100%;margin:0}
+.mapabox>p:empty,.mercload>p:empty{display:none}
+.mercload{margin:0 0 .6rem}
+@media (max-width:1499px) and (min-width:861px){.eside .sticky{grid-template-columns:minmax(12rem,20rem) minmax(0,1fr) minmax(12rem,auto)}.eside .sumcard p.small{display:none}}
+small.est{display:block;color:var(--warn);font-size:.72rem;line-height:1.3;margin-top:.15rem}
+
 /* ===== Asistente de ayuda ===== */
 .ayfab{position:fixed;right:max(1rem,env(safe-area-inset-right,0px));bottom:calc(1rem + env(safe-area-inset-bottom,0px));z-index:70;display:inline-flex;align-items:center;gap:.45rem;border:0;border-radius:999px;padding:.7rem 1rem;background:var(--fg);color:var(--bg);font:500 .92rem var(--f-body);cursor:pointer;box-shadow:0 8px 24px rgb(0 0 0 / .18)}
 .ayfab:hover{opacity:.9}
