@@ -28,12 +28,12 @@ window.FOLIA_CONFIG = {
   }
 };
 
-/* ---------------------------------------------------------------------
+---------------------------------------------------------------------
    OPCIÓN A · SUPABASE  (tabla y políticas: backend/supabase/schema.sql)
    ---------------------------------------------------------------------
 (function () {
-  const SUPABASE_URL = 'https://TU-PROYECTO.supabase.co';
-  const SUPABASE_ANON_KEY = 'TU_ANON_KEY_PUBLICA';
+  const SUPABASE_URL = 'https://hcfvcuwqbjpjbbtrdhde.supabase.co/rest/v1/';
+  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhjZnZjdXdxYmpwamJidHJkaGRlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwNjUyNTYsImV4cCI6MjExMTY0MTI1Nn0.8PlqDIyO8F2wAMQQOblVMv5dVNByTDJYn-SrmyIXomA';
   let cliente;
   const sb = () => cliente || (cliente = import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm')
     .then(m => m.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)));
@@ -55,7 +55,7 @@ window.FOLIA_CONFIG = {
     async restore() { return !!(await token()); }
   };
 })();
-*/
+
 
 /* ---------------------------------------------------------------------
    OPCIÓN B · API PROPIA CON FASTAPI  (ejemplo: backend/fastapi/main.py)
