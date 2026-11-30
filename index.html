@@ -551,6 +551,8 @@ th.n{font-family:var(--f-body);font-size:.7rem}
 .mercload{margin:0 0 .6rem}
 @media (max-width:1499px) and (min-width:861px){.eside .sticky{grid-template-columns:minmax(12rem,20rem) minmax(0,1fr) minmax(12rem,auto)}.eside .sumcard p.small{display:none}}
 .prevtbl td{vertical-align:middle;padding:.3rem .4rem}.prevtbl input{padding:.3rem .4rem;font-size:.82rem}.prevtbl td:nth-child(3) input{min-width:17rem}.prevtbl td:nth-child(4) input{width:6rem}.prevtbl tr.rev td{background:var(--warn-bg)}
+.eside .sidebtns .btn.ghost.prevbtn{display:inline-flex}
+.borrbar{margin:-.8rem 0 1rem;display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}
 small.est{display:block;color:var(--warn);font-size:.72rem;line-height:1.3;margin-top:.15rem}
 
 /* ===== Asistente de ayuda ===== */
@@ -6989,6 +6991,164 @@ validar = function (d, em) {
   if (d && d.cp && d.cp.merc.some(m => /^Estimado/.test(m.pesoNota || ''))) v.W.push({m: 'Hay pesos de mercancía estimados (no exactos): confírmalos con la remisión, la lista de empaque o la báscula antes de emitir (PesoEnKg).', ley: 'Complemento Carta Porte 3.1, Mercancia@PesoEnKg', attr: 'PesoEnKg'});
   return v;
 };
+/* ============ VISTA PREVIA DE LA FACTURA ANTES DE EMITIR ============
+   Genera la representación impresa con el mismo motor del PDF real (src/pdf.js: drawDoc),
+   a partir del borrador, sin UUID ni sello, y con la marca de agua "VISTA PREVIA · SIN VALIDEZ FISCAL".
+   Se puede ver aunque haya datos por corregir: sirve justo para revisarlos. */
+
+function recBorrador(d) {
+  const em = EM(), k = calcDoc(d), dd = clone(d); dd.fecha = dd.fecha || nowLocal();
+  return {emisorId: em.id, xml: xmlCFDI(dd, em, k, {}), serie: d.serie, folio: d.folio, uuid: 'VISTA-PREVIA'};
+}
+/* Marca de agua diagonal en cada página, con el mismo API en pantalla (CanvasPainter) y en PDF (PdfPainter) */
+function marcaAgua(P) {
+  // En pantalla, semitransparente para no tapar el texto; en el PDF, un tono muy claro
+  const color = P instanceof CanvasPainter ? 'rgba(180, 35, 24, 0.16)' : '#f8e1de';
+  P.pages.forEach((_, i) => { P.setPage(i); P.rtext('VISTA PREVIA', 306, 380, 40, {size: 64, bold: true, color}); P.rtext('SIN VALIDEZ FISCAL', 330, 450, 40, {size: 30, bold: true, color}); });
+  return P;
+}
+async function vistaPreviaFactura() {
+  const d = S.draft; if (!d) return;
+  const v = validar(d, EM());
+  openModal(`<header class="mh"><div><p class="eyebrow">Vista previa · aún no se emite</p><h3>${esc(lbl(CAT.tipo, d.tipo))}${d.cp ? ' + Carta Porte' : ''} ${esc(d.serie)}${esc(d.folio)}</h3></div><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+  ${v.E.length ? `<div class="alert warn"><span>Faltan ${v.E.length} ${v.E.length === 1 ? 'dato' : 'datos'} por corregir antes de emitir. La vista previa muestra lo capturado hasta ahora.</span></div>` : ''}
+  <div class="pdfpages" id="pdfpages"><p class="muted">Generando vista previa…</p></div>
+  <footer class="mf"><button class="btn ghost" data-a="close">Seguir editando</button><button class="btn ghost" data-a="prevDescargar">Descargar vista previa</button>${v.E.length ? '' : '<button class="btn" data-a="review">Revisar y emitir</button>'}</footer>`, true);
+  const tok = S._pdfTok = Symbol('prev');
+  try {
+    const P = marcaAgua(await renderRec(recBorrador(d), new CanvasPainter(1.6))); const box = $('#pdfpages'); if (!box || S._pdfTok !== tok) return;
+    box.innerHTML = ''; P.pages.forEach(cv => { cv.className = 'pdfpage'; box.appendChild(cv); });
+  } catch (e) { const box = $('#pdfpages'); if (box) box.innerHTML = `<p class="ferr">No se pudo generar la vista previa: ${esc(e.message)}. Revisa que el borrador tenga al menos un concepto.</p>`; }
+}
+A.vistaPrevia = () => vistaPreviaFactura();
+A.prevDescargar = async el => {
+  const d = S.draft; if (!d) return; el.disabled = true;
+  try {
+    const P = marcaAgua(await renderRec(recBorrador(d), new PdfPainter()));
+    await ofrecerArchivo(`VISTA_PREVIA_${d.serie || ''}${d.folio || ''}.pdf`, new Blob([P.build()], {type: 'application/pdf'}));
+  } catch (e) { toast('No se pudo descargar la vista previa: ' + e.message, 'bad'); }
+  finally { el.disabled = false; }
+};
+/* Botón en el panel de resumen del editor */
+const _updSidePrev = updateSide;
+updateSide = function () {
+  _updSidePrev();
+  const b = $('#side .sidebtns'); if (!b || b.querySelector('[data-a="vistaPrevia"]')) return;
+  const r = b.querySelector('[data-a="review"]'); if (r) r.insertAdjacentHTML('afterend', '<button class="btn ghost block prevbtn" data-a="vistaPrevia">Vista previa</button>');
+};
+/* ============ AUTOGUARDADO DEL BORRADOR ============
+   Si la página se cierra por error (pestaña, navegador, se va la luz), no se pierde lo capturado:
+     · Cada cambio en la factura o Carta Porte en edición (y en el pago y la constancia de retenciones) se guarda:
+       al instante en este navegador (localStorage) y, unos segundos después, en la base de datos de la cuenta
+       (Store: IndexedDB, Supabase o tu API), para recuperarlo también desde otro equipo.
+     · Al volver, Inicio avisa que hay un borrador y "Nueva factura" lo recupera; se puede descartar.
+     · Al emitir el comprobante, el borrador guardado se borra. */
+
+const BORR_ID = () => docId('borrador', 'actual');
+const BORR_LS = () => 'folia:borrador:' + S.acct;
+S.borrador = null;
+let borrT = null, borrUltimo = '';
+
+const tieneContenido = d => !!d && (String(d.receptor && d.receptor.rfc || '').trim() !== '' && d.tipo !== 'T' || (d.conceptos || []).some(c => String(c.descripcion || '').trim() || num(c.vu) > 0) || (d.cp && ((d.cp.merc || []).length || (d.cp.ubic || []).some((u, i) => i > 0 && u.cp))));
+const pagoConContenido = P => !!P && (P.rfc || num(P.monto) > 0);
+function fotoBorrador() {
+  const d = ['factura', 'cartaporte'].includes(S.view) || S.draft ? S.draft : null;
+  return {acct: S.acct, coll: 'borrador', t: Date.now(), view: d && d.cp ? 'cartaporte' : 'factura',
+    draft: tieneContenido(d) ? d : null, pago: pagoConContenido(S.pago) ? S.pago : null, ret: S.ret && (S.ret.rfc || num(S.ret.montoOp) > 0) ? S.ret : null};
+}
+function guardarBorrador(inmediato) {
+  if (!S.acct || S._descartando) return;
+  const f = fotoBorrador(); if (!f.draft && !f.pago && !f.ret) return;      // nada que guardar: no se sobrescribe un borrador anterior
+  const sig = JSON.stringify([f.draft, f.pago, f.ret]); if (sig === borrUltimo) return; borrUltimo = sig;
+  try { localStorage.setItem(BORR_LS(), JSON.stringify(f)); } catch (e) { /* sin espacio o sin localStorage: queda la base */ }
+  S.borrador = f; marcarGuardado();
+  clearTimeout(borrT); borrT = setTimeout(() => { Store.put(BORR_ID(), f).catch(() => {}); }, inmediato ? 0 : 2500);
+}
+async function borrarBorrador(parte) {
+  if (!S.acct) return;
+  const f = S.borrador ? Object.assign({}, S.borrador) : null;
+  if (parte && f) { f[parte] = null; if (f.draft || f.pago || f.ret) { S.borrador = f; try { localStorage.setItem(BORR_LS(), JSON.stringify(f)); } catch (e) {} await Store.put(BORR_ID(), f).catch(() => {}); return; } }
+  S.borrador = null; borrUltimo = ''; clearTimeout(borrT);
+  try { localStorage.removeItem(BORR_LS()); } catch (e) {}
+  await Store.del(BORR_ID()).catch(() => {});
+}
+async function cargarBorrador() {
+  let a = null, b = null;
+  try { a = JSON.parse(localStorage.getItem(BORR_LS()) || 'null'); } catch (e) {}
+  try { b = await Store.get(BORR_ID()); } catch (e) {}
+  const f = [a, b].filter(x => x && (x.draft || x.pago || x.ret)).sort((x, y) => y.t - x.t)[0] || null;
+  S.borrador = f; borrUltimo = f ? JSON.stringify([f.draft, f.pago, f.ret]) : '';
+  if (f && f.pago && !S.pago) S.pago = clone(f.pago);
+  if (f && f.ret && !S.ret) S.ret = clone(f.ret);
+}
+const haceCuanto = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'hace un momento' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `el ${fmtDate(nowLocal(new Date(t)).slice(0, 10))}`; };
+function resumenBorrador(d) {
+  const k = calcDoc(d), cli = d.receptor && d.receptor.nombre ? d.receptor.nombre : 'sin cliente';
+  return `${lbl(CAT.tipo, d.tipo)}${d.cp ? ' + Carta Porte' : ''} · ${cli} · ${money(k.total, d.moneda)}`;
+}
+function marcarGuardado() { const el = $('#borrest'); if (el && S.borrador) el.textContent = 'Borrador guardado ' + haceCuanto(S.borrador.t); }
+
+/* Guardar al escribir o elegir, y al cerrar o esconder la pestaña */
+['input', 'change'].forEach(ev => document.addEventListener(ev, () => { if (S.acct && (S.draft || S.pago || S.ret)) setTimeout(() => guardarBorrador(false), 0); }));
+const _renderBorr = render;
+render = function () { _renderBorr(); if (S.acct && ['factura', 'cartaporte', 'pagos', 'retenciones'].includes(S.view)) guardarBorrador(false); };
+window.addEventListener('pagehide', () => guardarBorrador(true));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') guardarBorrador(true); });
+
+/* Al entrar a la cuenta se carga el borrador guardado */
+const _loginBorr = login;
+login = async function (id, u, keep) { const r = await _loginBorr(id, u, keep); await cargarBorrador(); if (S.borrador && S.view === 'inicio') render(); return r; };
+const _logoutBorr = logout;
+logout = function () { guardarBorrador(true); S.borrador = null; borrUltimo = ''; return _logoutBorr.apply(this, arguments); };
+
+/* "Nueva factura" o "Carta Porte" recupera el borrador del mismo tipo */
+const _goBorr = go;
+go = function (v, keep) {
+  const f = S.borrador;
+  if ((v === 'factura' || v === 'cartaporte') && !keep && f && f.draft && (v === 'cartaporte') === !!f.draft.cp && EM()) {
+    S.draft = clone(f.draft); S._recuperado = f.t; _goBorr(v, true);
+    toast('Recuperamos la ' + (v === 'cartaporte' ? 'Carta Porte' : 'factura') + ' que no terminaste.', 'ok'); return;
+  }
+  S._recuperado = null; _goBorr(v, keep);
+};
+
+/* Al emitir, se borra el borrador guardado (solo si lo emitido es el borrador en edición) */
+const _emitirBorr = emitirDraft;
+emitirDraft = async function (d, o = {}) { const rec = await _emitirBorr(d, o); if (rec && d === S.draft) await borrarBorrador('draft'); return rec; };
+const _emitirPagoBorr = emitirPago;
+emitirPago = async function (P) { const r = await _emitirPagoBorr(P); if (r !== false) await borrarBorrador('pago'); return r; };
+
+Object.assign(A, {
+  borrContinuar: () => { const f = S.borrador; if (f && f.draft) go(f.draft.cp ? 'cartaporte' : 'factura'); },
+  borrDescartar: async () => {
+    S._descartando = true;
+    try {
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      if (!confirm('¿Descartar el borrador guardado? Se perderán los datos capturados.')) return;
+      await borrarBorrador('draft'); await new Promise(r => setTimeout(r, 0));
+      if (['factura', 'cartaporte'].includes(S.view)) { const cp = S.view === 'cartaporte'; S.draft = null; _goBorr(cp ? 'cartaporte' : 'factura'); } else render();
+      toast('Borrador descartado.');
+    } finally { S._descartando = false; }
+  }
+});
+const _resetBorr = A.resetDraft;
+A.resetDraft = async el => { S._descartando = true; try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); await borrarBorrador('draft'); await new Promise(r => setTimeout(r, 0)); if (_resetBorr) _resetBorr(el); } finally { S._descartando = false; } };
+
+/* Aviso en Inicio y en el editor */
+const _inicioBorr = VIEWS.inicio;
+VIEWS.inicio = () => {
+  const h = _inicioBorr(), f = S.borrador; if (!f || !f.draft) return h;
+  const aviso = `<section class="alerts"><div class="alert info"><span><b>Tienes una ${f.draft.cp ? 'Carta Porte' : 'factura'} sin terminar</b> (${esc(resumenBorrador(f.draft))}), guardada ${haceCuanto(f.t)}.</span><button class="btn sm" data-a="borrContinuar">Continuar</button><button class="link small" data-a="borrDescartar">Descartar</button></div></section>`;
+  return h.replace('</header>', () => '</header>' + aviso);
+};
+['factura', 'cartaporte'].forEach(v => {
+  const f0 = VIEWS[v];
+  VIEWS[v] = () => {
+    const h = f0(); const rec = S._recuperado;
+    const barra = `<p class="borrbar"><span id="borrest" class="muted small">${S.borrador && S.borrador.draft ? 'Borrador guardado ' + haceCuanto(S.borrador.t) : 'Se guarda automáticamente mientras escribes'}</span>${rec ? ` · <span class="small">Recuperado de tu sesión anterior.</span> <button class="link small" data-a="borrDescartar">Descartar y empezar una nueva</button>` : ''}</p>`;
+    return h.replace('</header>', () => '</header>' + barra);
+  };
+});
 /* ============ MODO SENCILLO ============
    Menú corto con lo que se usa a diario; lo especializado queda en "Más opciones".
    No elimina funciones: solo las ordena para que la primera vista sea simple. */
@@ -7055,6 +7215,7 @@ const AYUDA_KB = [
   {k: 'buscar busqueda uuid folio serie fecha monto filtrar cobros cobranza', q: '¿Cómo busco una factura por cobrar?', a: 'En **Cobros**, la sección **Buscar facturas y pagos** tiene un filtro bajo cada encabezado (serie, folio, UUID, fecha, RFC, cliente, conceptos, moneda, total, saldo) y un buscador general. En montos puedes escribir **>1000**, **<500** o **1000-2000**; en fecha, **10/2026** muestra todo octubre. Pulsa **Cobrar** para registrar el pago de esa factura.'},
   {k: 'kilometros distancia km mapa ruta google carta porte', q: '¿Cómo calculo los kilómetros de la Carta Porte?', a: 'En la sección **Ruta** captura el CP (y si puedes la calle) de origen y destinos, y pulsa **Calcular km con mapa**. Se llena la distancia de cada destino y el total. Con tu servidor usa **Google Maps**; sin servidor, **OpenStreetMap**. Es una estimación por carretera: revísala con **Ver la ruta en Google Maps** y corrígela si tu ruta es otra.'},
   {k: 'mercancia mercancias factura xml pdf peso cargar carta porte estimar', q: '¿Puedo llenar las mercancías con la factura?', a: 'Sí. En **Mercancías** pulsa **Cargar factura de la mercancía (XML o PDF)**. El XML se lee exacto; el PDF se lee en tu navegador y te muestra una **vista previa** para confirmar. Luego **Estimar pesos** calcula el peso sin IA con la unidad, la densidad, la descripción (\"50 kg\"), el peso por unidad de tus **Productos** o tus Carta Portes anteriores; la IA solo para lo que falte. Confirma los pesos estimados con la remisión o la báscula.'},
+  {k: 'vista previa ver antes pdf borrador guardar guardado cerrar perder recuperar', q: '¿Puedo ver la factura antes de emitirla o recuperar una que no terminé?', a: 'Sí. En el editor pulsa **Vista previa**: ves el PDF tal como saldrá, con la marca *VISTA PREVIA · SIN VALIDEZ FISCAL*, y puedes descargarlo. Además, la factura se **guarda sola** mientras escribes: si cierras la página por error, al volver verás en **Inicio** el aviso **Tienes una factura sin terminar** con **Continuar**; también se recupera al abrir **Nueva factura**. Al emitirla, el borrador se borra.'},
   {k: 'retencion isr iva resico persona moral honorarios arrendamiento', q: '¿Cuándo retengo impuestos?', a: 'Si tú (persona física) facturas a una **persona moral**: en servicios profesionales o arrendamiento te retienen **10 % de ISR** y **2/3 del IVA** (10.6667 %). En **RESICO** la retención de ISR es **1.25 %**. Los fletes llevan retención de IVA del **4 %**.'},
   {k: 'clave producto servicio prodserv unidad catalogo sat buscar', q: '¿Cómo encuentro la clave de producto del SAT?', a: 'En el editor de factura, en el campo **Clave** escribe una palabra (p. ej. "consultoría") y elige del buscador. Si no sabes cuál, **01010101 · No existe en el catálogo** es válida en algunos casos, pero es mejor usar la específica. Guarda tus productos frecuentes en **Productos** para no buscarlos otra vez.'},
   {k: 'masiva excel lote plantilla', q: '¿Puedo facturar muchas a la vez?', a: 'Sí: en **Más opciones → Facturación masiva y Excel** descarga la plantilla, llénala (una fila por factura o concepto) y súbela. El programa revisa cada fila antes de emitir y te dice qué corregir.'},

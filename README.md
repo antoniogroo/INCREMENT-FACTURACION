@@ -80,6 +80,11 @@ Al asistente solo se le envía la pantalla actual, el régimen del emisor y los 
 - **Validación del RFC**: avisa si el dígito verificador no coincide (error de captura). Para consultar al SAT o a tu PAC define `FOLIA_CONFIG.validarRFC = async (rfc, nombre, cp) => ({ok, mensaje})`.
 - **Portal de autofacturación** (`autofactura.html`): tus clientes capturan ticket y datos fiscales; tú emites desde *Más opciones → Autofacturación*. Requiere el servidor FastAPI.
 
+## Vista previa y borrador automático
+
+- **Vista previa** (panel del editor): el PDF tal como saldrá, con la marca de agua *VISTA PREVIA · SIN VALIDEZ FISCAL* y sin folio fiscal; se puede descargar. Funciona aunque falten datos.
+- **Borrador automático** (`src/borrador.js`): la factura o Carta Porte en edición, el pago y la constancia de retenciones se guardan al escribir, al instante en el navegador y a los pocos segundos en la base de la cuenta (IndexedDB, Supabase o la API), así que también se recuperan desde otro equipo con backend. Al volver aparece el aviso en Inicio y *Nueva factura* recupera el borrador; se puede descartar. Al emitir, se borra.
+
 ## Cobros: búsqueda por columna
 
 En *Cobros* hay un filtro bajo cada encabezado de las facturas PPD y de los complementos emitidos (serie, folio, UUID, fecha, RFC, cliente, conceptos, moneda, total, saldo, forma) y un buscador general. Montos: `1500`, `>1000`, `<500`, `1000-2000`. Fechas: `10/2026`.
