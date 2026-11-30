@@ -77,7 +77,9 @@ Al asistente solo se le envía la pantalla actual, el régimen del emisor y los 
 ## Catálogos
 
 - `data/prodserv.json`: c_ClaveProdServ (52,513 claves, revisión del 31/12/2025). Para actualizarlo, convierte el Excel del SAT con la primera hoja `c_ClaveProdServ` al formato `[clave, descripción, IVA, IEPS, palabras similares]`.
-- **Falta** `data/prodservcp.json` (c_ClaveProdServCP de Carta Porte, formato `[clave, descripción, material peligroso "0"/"1"/"0,1", palabras similares]`). Mientras no esté, el buscador de bienes de Carta Porte usa el catálogo general y el de materiales peligrosos sigue funcionando.
+- `data/prodservcp.json`: c_ClaveProdServCP de Carta Porte 3.1 (48,757 claves, publicación del 03/09/2025), formato `[clave, descripción, material peligroso "0"/"1"/"0,1", palabras similares]`.
+- `data/ccp_mp.json`: c_MaterialPeligroso (coincide con el Excel de Carta Porte 3.1 publicado en enero de 2026).
+- **Faltan** 30 archivos de códigos postales en `data/geo/` (prefijos 02 04 09 11 14 16 21 22 24 25 27 28 34 37 39 50 51 61 63 64 66 71 77 79 85 86 89 92 95 98). Se generan con c_CodigoPostal y c_Colonia (vienen en el catálogo catCFDI del SAT). Mientras no estén, en esos CP no se autocompletan estado, municipio y colonias en Carta Porte.
 
 ## Seguridad
 - Sin backend, la contraseña se guarda con sal y SHA-256 en el propio navegador: protege contra miradas casuales, no contra alguien con acceso al equipo.
