@@ -4,23 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Facturación CFDI 4.0: ingresos, egresos, traslados, Carta Porte 3.1, complemento de pagos 2.0 y retenciones.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23171717%27/%3E%3Ctext x=%2716%27 y=%2721%27 font-family=%27monospace%27 font-size=%2712%27 font-weight=%27700%27 fill=%27white%27 text-anchor=%27middle%27%3E4.0%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230f172a%27/%3E%3Ctext x=%2716%27 y=%2721%27 font-family=%27monospace%27 font-size=%2712%27 font-weight=%27700%27 fill=%27white%27 text-anchor=%27middle%27%3E4.0%3C/text%3E%3C/svg%3E">
 <title>INCREMENT FACTURACION</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* Layout: barra lateral de libro contable + área de trabajo; el editor usa columna de captura y resumen fijo a la derecha. */
 :root{
-  --bg:#fafafa; --surface:#ffffff; --surface-2:#f2f2f2; --fg:#171717; --muted:#6b6b6b; --line:#e6e6e6;
-  --accent:#171717; --accent-fg:#ffffff; --accent-weak:#f0f0f0; --ink:#3b5bdb;
+  --bg:#f8fafc; --surface:#ffffff; --surface-2:#f1f5f9; --fg:#0f172a; --muted:#475569; --line:#e2e8f0;
+  --accent:#0f172a; --accent-fg:#ffffff; --accent-weak:#e2e8f0; --ink:#1d4ed8;
   --ok:#15703a; --ok-bg:#dff3e6; --warn:#8a5300; --warn-bg:#fcefd6; --bad:#b42318; --bad-bg:#fde4e1; --info-bg:#e1ebfa; --efos:#6a2bb0; --efos-bg:#efe5fb;
-  --f-display:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif; --f-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif; --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --f-display:"IBM Plex Sans","Segoe UI",system-ui,sans-serif; --f-body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif; --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
   --r:8px;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0f0f0f; --surface:#171717; --surface-2:#202020; --fg:#ededed; --muted:#9a9a9a; --line:#2a2a2a;
-  --accent:#ededed; --accent-fg:#111111; --accent-weak:#262626; --ink:#91a7ff;
-  --ok:#5fd68a; --ok-bg:#12331f; --warn:#f2b660; --warn-bg:#3a2a0f; --bad:#ff8577; --bad-bg:#3d1714; --info-bg:#172a45; --efos:#cfa8ff; --efos-bg:#2c1b47; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0f0f0f; --surface:#171717; --surface-2:#202020; --fg:#ededed; --muted:#9a9a9a; --line:#2a2a2a;
   --accent:#ededed; --accent-fg:#111111; --accent-weak:#262626; --ink:#91a7ff;
@@ -491,6 +487,54 @@ th{background:transparent;letter-spacing:.04em;font-weight:500}
   .navmas{margin-top:0;flex-basis:100%}
   .navmas[open] .nav{padding-inline:0;margin:0}
 }
+
+/* ===== Formato contable: alto contraste, densidad compacta y estados sobrios ===== */
+body{font-size:14.5px;color:var(--fg)}
+.side{border-right:1px solid var(--line)}
+.nav button.on{background:var(--surface-2);box-shadow:inset 2px 0 0 var(--fg);border-radius:4px}
+.card,.kpi,.tw,.emcard,.tpl,.prog,.bita,.valid,.qcard{border:1px solid var(--line);box-shadow:none;border-radius:6px}
+.kpi{box-shadow:none}
+.btn{border-radius:6px}
+table{font-size:.86rem}
+th{background:var(--surface-2);color:#334155;font-size:.7rem;letter-spacing:.05em;font-weight:600;padding:.5rem .65rem;border-bottom:1px solid #cbd5e1}
+td{padding:.42rem .65rem;line-height:1.35}
+.n,td.n{font-variant-numeric:tabular-nums;font-family:var(--f-mono);font-size:.84rem;white-space:nowrap}
+.nw{white-space:nowrap}
+td.rs{max-width:16rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tw.scroll{max-height:72vh;overflow:auto}
+.tw.scroll thead th{position:sticky;top:0;z-index:2}
+tfoot td{background:var(--surface-2);font-weight:600;border-top:1px solid #cbd5e1}
+tr.click:hover td{background:#f8fafc}
+.comptbl td{vertical-align:middle;padding:.38rem .42rem}
+.comptbl th{padding:.45rem .42rem}
+.comptbl td.rs{max-width:10rem}
+.comptbl td.n{font-size:.8rem}
+@media (max-width:1599px){.comptbl .uuidc{display:none}}
+.shell{grid-template-columns:14rem minmax(0,1fr)}
+@media (max-width:1499px){.eside{left:14rem}}
+@media (max-width:860px){.shell{grid-template-columns:minmax(0,1fr)}.eside{left:0}}
+.comptbl .sat small{display:none}
+.comptbl .sat{pointer-events:none}
+th.n{font-family:var(--f-body);font-size:.7rem}
+.main{max-width:96rem}
+/* estados: punto de color y texto, sin bloques saturados */
+.chip{background:transparent!important;padding:0;border-radius:0;font-weight:500;color:var(--muted);display:inline-flex;align-items:center;gap:.35rem}
+.chip::before{content:"";width:.45rem;height:.45rem;border-radius:50%;background:currentColor;flex:none;opacity:.85}
+.chip.ok{color:var(--ok)}.chip.warn{color:var(--warn)}.chip.bad{color:var(--bad)}.chip.efos{color:var(--efos)}
+.aysug .chip::before{display:none}
+.sat{background:transparent!important;border:0;padding:0;max-width:13rem}
+.sat b{letter-spacing:.03em;font-size:.7rem}
+.sat small{font-size:.7rem}
+.tag{font-size:.68rem;color:var(--muted);border:1px solid var(--line);border-radius:3px;padding:0 .25rem;font-family:var(--f-body)}
+.estado.ok{color:var(--ok);font-weight:600;display:inline-flex;align-items:center;gap:.35rem}
+.estado.ok::before{content:"✓"}
+.alert{border-radius:4px}
+/* resumen del editor: tarjeta clara en lugar de bloque oscuro */
+.sumcard{background:var(--surface);color:var(--fg);border:1px solid var(--line)}
+.sumcard .eyebrow,.sumcard .muted{opacity:1;color:var(--muted)}
+.tot .grand{border-top:1px solid var(--line)}
+.sugtbl td{vertical-align:top}
+.sugtbl td.small{min-width:18rem}
 
 /* ===== Asistente de ayuda ===== */
 .ayfab{position:fixed;right:max(1rem,env(safe-area-inset-right,0px));bottom:calc(1rem + env(safe-area-inset-bottom,0px));z-index:70;display:inline-flex;align-items:center;gap:.45rem;border:0;border-radius:999px;padding:.7rem 1rem;background:var(--fg);color:var(--bg);font:500 .92rem var(--f-body);cursor:pointer;box-shadow:0 8px 24px rgb(0 0 0 / .18)}
@@ -1005,7 +1049,8 @@ const lbl = (list, k) => { const r = list.find(x => x[0] === k); return r ? r[1]
 const opts = (list, sel, withCode = true, empty) => (empty !== undefined ? `<option value="">${esc(empty)}</option>` : '') + list.map(x => `<option value="${esc(x[0])}"${x[0] === sel ? ' selected' : ''}>${withCode ? esc(x[0]) + ' · ' : ''}${esc(x[1])}</option>`).join('');
 const pad = n => String(n).padStart(2, '0');
 const nowLocal = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-const fmtDate = s => { if (!s) return ''; const d = new Date(s); return isNaN(d) ? s : d.toLocaleDateString('es-MX', {day:'2-digit', month:'short', year:'numeric'}); };
+/* Formato contable dd/mm/aaaa; las fechas AAAA-MM-DD se leen tal cual (sin desfase de zona horaria) */
+const fmtDate = s => { if (!s) return ''; const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[3]}/${m[2]}/${m[1]}`; const d = new Date(s); return isNaN(d) ? s : `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`; };
 const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 
 const RFC_PM = /^[A-ZÑ&]{3}[0-9]{2}(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])[A-Z0-9]{2}[0-9A]$/;
@@ -6090,6 +6135,271 @@ updateSide = function () {
   if (!(window.FOLIA_CONFIG && window.FOLIA_CONFIG.validarRFC) || !S.draft) return;
   const b = $('#side .sidebtns'); if (b && !b.querySelector('[data-a="validarRfcSat"]')) b.insertAdjacentHTML('afterbegin', '<button class="btn ghost block" data-a="validarRfcSat">Validar RFC del cliente con el SAT</button>');
 };
+/* ============ IMPUESTOS EN DOS PASOS: primero los conceptos, después la sugerencia ============
+   1. El usuario captura clave SAT, descripción, cantidad y precio (la cuadrícula ya no muestra IVA ni retenciones).
+   2. Debajo, el sistema sugiere ObjetoImp, IVA y retenciones de cada concepto según:
+        · la clave c_ClaveProdServ (tasa 0 %, exento, flete, personal…),
+        · el régimen y tipo de persona del emisor (actividad económica) y su estímulo fronterizo,
+        · el contexto de la factura: tipo de cliente, su situación habitual, exportación, factura global, Carta Porte.
+      El usuario la acepta o captura sus impuestos a mano (sin valores precargados).
+   Las reglas citan la LIVA, la LISR y el Anexo 20 vigentes; la sugerencia no sustituye la revisión de un contador. */
+
+const PCT = v => v === 'Exento' ? 'Exento' : v === '' || v == null ? '—' : (r2(num(v) * 100 * 10000) / 10000) + '%';
+const segmento = k => num(String(k || '').slice(0, 2));
+const esServicio = k => { const s = segmento(k); return s >= 70 && s <= 94; };
+
+/* Reglas de IVA por clave (de la más específica a la más general) */
+const IVA_CLAVE = [
+  {p: '80131501', iva: 'Exento', r: 'Arrendamiento de casa habitación: exento de IVA.', ley: 'LIVA art. 20 fr. II'},
+  {p: '502017', iva: '0.000000', r: 'Café y té (alimento): tasa 0 %.', ley: 'LIVA art. 2-A fr. I b)'},
+  {p: '5020', iva: '0.160000', r: 'Bebidas distintas de la leche (incluye jugos y néctares): tasa general.', ley: 'LIVA art. 2-A fr. I b) numeral 1'},
+  {p: '5021', iva: '0.160000', r: 'Tabaco: tasa general; además causa IEPS (agrégalo en captura manual).', ley: 'LIVA art. 1; LIEPS art. 2 fr. I c)', ieps: true},
+  {p: '50', iva: '0.000000', r: 'Alimentos: tasa 0 %. Si es comida preparada para consumir en el lugar o para llevar, aplica 16 %.', ley: 'LIVA art. 2-A fr. I b) y último párrafo', verifica: true},
+  {p: '51', iva: '0.000000', r: 'Medicinas de patente: tasa 0 %.', ley: 'LIVA art. 2-A fr. I b)', verifica: true},
+  {p: '10', iva: '0.000000', r: 'Animales y vegetales no industrializados: tasa 0 % (excepto mascotas y hule).', ley: 'LIVA art. 2-A fr. I a)', verifica: true},
+  {p: '5510', iva: '0.000000', r: 'Libros, periódicos y revistas: tasa 0 % (exento si los vende el propio editor).', ley: 'LIVA art. 2-A fr. I i); art. 9 fr. III', verifica: true},
+  {p: '8612', iva: 'Exento', r: 'Enseñanza con reconocimiento de validez oficial (RVOE): exenta.', ley: 'LIVA art. 15 fr. IV', verifica: true},
+  {p: '8611', iva: 'Exento', r: 'Enseñanza con reconocimiento de validez oficial (RVOE): exenta.', ley: 'LIVA art. 15 fr. IV', verifica: true}
+];
+const MEDICOS = ['8510', '8512', '8513'];
+const IEPS_PREF = [['5016', 'Dulces y chocolates'], ['5019', 'Botanas y alimentos preparados'], ['5020', 'Bebidas']];
+
+function sugerirConcepto(d, c, em, cli) {
+  const R = [], add = (t, ley) => R.push({t, ley});
+  const et = rfcTipo(em.rfc), rt = rfcTipo(d.receptor.rfc), k = String(c.clave || '');
+  const s = {objeto: '02', iva: '0.160000', retIsr: '', retIva: '', razones: R, verifica: false, ieps: ''};
+  // Sin clave SAT no hay de dónde inferir: se usa la situación habitual del cliente, si la tiene
+  const hab = cli && cli.preset && cli.preset !== 'normal' && PRESETS[cli.preset] && !d.global.on ? PRESETS[cli.preset] : null;
+  if (hab && !k) { Object.assign(s, {objeto: hab.obj, iva: hab.iva, retIsr: hab.isr, retIva: hab.riva}); add(`Concepto sin clave SAT: se usa la situación habitual de ${cli.nombre} (${hab.t}).`, hab.ley); s.verifica = true; return s; }
+  if (d.global.on) add('Factura global a público en general: IVA trasladado sin retenciones.', 'Anexo 20, InformacionGlobal; LIVA art. 1');
+  // 1) Tasa o exención de IVA
+  const exp = d.exportacion && d.exportacion !== '01';
+  if (exp || rt === 'EXT') { s.iva = '0.000000'; add(exp ? 'Exportación: tasa 0 % de IVA.' : 'Cliente en el extranjero: si el servicio o bien se aprovecha fuera de México, tasa 0 %.', 'LIVA art. 29'); if (!exp) s.verifica = true; }
+  else {
+    const regla = IVA_CLAVE.find(x => k.startsWith(x.p));
+    if (regla) { s.iva = regla.iva; add(regla.r, regla.ley); if (regla.verifica) s.verifica = true; if (regla.ieps) s.ieps = 'Causa IEPS'; }
+    else if (MEDICOS.some(p => k.startsWith(p)) && et === 'F') { s.iva = 'Exento'; add('Servicios médicos profesionales prestados por persona física: exentos.', 'LIVA art. 15 fr. XIV'); }
+    else add(k ? 'Venta de bienes o servicios gravados: tasa general.' : 'Sin clave SAT: se toma la tasa general; captura la clave para afinar la sugerencia.', 'LIVA art. 1');
+    if (s.iva === '0.160000' && em.frontera) { s.iva = '0.080000'; add('Estás inscrito en el padrón de la región fronteriza: IVA 8 %.', 'Decreto de estímulos fiscales región fronteriza (DOF 31/12/2025)'); }
+  }
+  const iep = IEPS_PREF.find(x => k.startsWith(x[0]));
+  if (iep && !s.ieps) s.ieps = `${iep[1]}: revisa si causa IEPS`;
+  // 2) Retenciones: solo cuando el cliente es persona moral (y no en factura global)
+  if (rt === 'M' && !d.global.on) {
+    const flete = k.startsWith('781018') || k === '78101802' || (d.cp && d.tipo === 'I' && k.startsWith('7810'));
+    const personal = k.startsWith('801116');
+    const arrend = k.startsWith('8013') || em.regimen === '606';
+    const ivaGrav = s.iva !== 'Exento' && num(s.iva) > 0;
+    if (flete) { if (ivaGrav) s.retIva = '0.040000'; add('Autotransporte terrestre de bienes a persona moral: retención de IVA de 4 %.', 'LIVA art. 1-A fr. II c); RLIVA art. 3 fr. II'); }
+    else if (personal) { if (ivaGrav) s.retIva = '0.060000'; add('Personal puesto a disposición del cliente: retención de IVA de 6 %.', 'LIVA art. 1-A fr. IV'); }
+    if (et === 'F') {
+      if (em.regimen === '626') {
+        s.retIsr = '0.012500'; add('Eres RESICO persona física y facturas a persona moral: te retienen 1.25 % de ISR.', 'LISR art. 113-J');
+        if ((esServicio(k) || arrend) && ivaGrav && !flete && !personal) { s.retIva = '0.106667'; add('Servicio o arrendamiento de persona física a persona moral: retención de 2/3 del IVA.', 'LIVA art. 1-A fr. II a); RLIVA art. 3 fr. I'); }
+      } else if (arrend && !flete) {
+        s.retIsr = '0.100000'; add('Arrendamiento de persona física a persona moral: retención de ISR de 10 %.', 'LISR art. 116');
+        if (ivaGrav) { s.retIva = '0.106667'; add('Y retención de 2/3 del IVA.', 'LIVA art. 1-A fr. II a); RLIVA art. 3 fr. I'); }
+      } else if (em.regimen === '612' && esServicio(k) && !flete && !personal) {
+        s.retIsr = '0.100000'; add('Servicio profesional (honorarios) de persona física a persona moral: retención de ISR de 10 %.', 'LISR art. 106 último párrafo');
+        if (ivaGrav) { s.retIva = '0.106667'; add('Y retención de 2/3 del IVA.', 'LIVA art. 1-A fr. II a); RLIVA art. 3 fr. I'); }
+      } else if (em.regimen === '612' && !esServicio(k)) add('Venta de bienes de persona física con actividad empresarial: sin retenciones.', 'LISR art. 106; LIVA art. 1-A');
+    }
+  }
+  if (s.iva === 'Exento' && (s.retIva)) s.retIva = '';
+  if (hab && (hab.iva !== s.iva || hab.isr !== s.retIsr || hab.riva !== s.retIva)) add(`Nota: con este cliente sueles usar “${hab.t}”. Si esta operación es de ese tipo, captura los impuestos manualmente.`, 'Situación habitual guardada en Clientes');
+  return s;
+}
+const conceptoListo = c => String(c.descripcion || '').trim() && num(c.vu) > 0 && num(c.cantidad) > 0;
+function sugerenciaDoc(d) {
+  const em = EM(), cli = S.clientes.find(x => x.rfc === String(d.receptor.rfc || '').toUpperCase());
+  return d.conceptos.map(c => sugerirConcepto(d, c, em, cli));
+}
+const firmaSug = sug => JSON.stringify(sug.map(s => [s.objeto, s.iva, s.retIsr, s.retIva]));
+
+/* ---- Tarjeta de impuestos (paso posterior a los conceptos) ---- */
+function impuestosHTML(d) {
+  const em = EM(), listos = d.conceptos.filter(conceptoListo).length, man = d.taxMode === 'manual';
+  const head = `<section class="card taxcard" id="taxcard"><div class="bh"><h2><span class="n">4</span>Impuestos</h2>${man ? '<button class="btn ghost sm" data-a="taxMode" data-v="auto">Ver la sugerencia del sistema</button>' : ''}</div>`;
+  if (man) { const h = taxCardHTML(d); return head + h.replace(/^[\s\S]*?<\/div>\s*(?=<div class="alert warn">)/, '').replace(/<button class="btn sm ghost" data-a="taxMode" data-v="auto">Volver a la sugerencia<\/button>/, ''); }
+  if (!listos) return head + `<p class="note">Primero captura en <b>Conceptos</b> la descripción, la cantidad y el precio. Con esos datos y la clave SAT te sugerimos los impuestos que corresponden.</p></section>`;
+  const sug = sugerenciaDoc(d), firma = firmaSug(sug), ok = d.taxSig === firma, cambio = d.taxSig && !ok;
+  const rt = rfcTipo(d.receptor.rfc), quien = rt === 'M' ? 'persona moral' : rt === 'F' ? 'persona física' : rt === 'PG' ? 'público en general' : rt === 'EXT' ? 'extranjero' : 'sin RFC capturado';
+  const rows = d.conceptos.map((c, i) => { const s = sug[i]; return `<tr><td class="mono">${i + 1}</td><td><b>${esc(c.descripcion || 'Sin descripción')}</b><br><span class="mono small muted">${esc(c.clave || 'sin clave SAT')}</span></td>
+    <td class="mono">${s.objeto}</td><td class="mono">${PCT(s.iva)}</td><td class="mono">${PCT(s.retIsr)}</td><td class="mono">${PCT(s.retIva)}</td>
+    <td class="small">${s.razones.map(r => `${esc(r.t)} <span class="muted">(${esc(r.ley)})</span>`).join('<br>')}${s.ieps ? `<br><b>${esc(s.ieps)}.</b>` : ''}${s.verifica ? '<br><span class="muted">Confírmalo con tu contador según el producto exacto.</span>' : ''}</td></tr>`; }).join('');
+  return head + `<p class="muted small">Sugerencia según la clave SAT de cada concepto, tu régimen <b>${esc(em.regimen)} · ${esc(lbl(CAT.regimen, em.regimen))}</b>${em.frontera ? ' (región fronteriza)' : ''} y tu cliente (<b>${quien}</b>).</p>
+  ${cambio ? '<div class="alert warn"><span>Cambiaste los conceptos o el cliente después de aceptar: la sugerencia es distinta. Revísala y acéptala otra vez.</span></div>' : ''}
+  <div class="tw"><table class="sugtbl"><thead><tr><th>#</th><th>Concepto</th><th>ObjetoImp</th><th>IVA</th><th>Ret. ISR</th><th>Ret. IVA</th><th>Por qué</th></tr></thead><tbody>${rows}</tbody></table></div>
+  ${d.conceptos.length > listos ? `<p class="muted small">${d.conceptos.length - listos} concepto(s) aún sin descripción, cantidad o precio.</p>` : ''}
+  <div class="row wrap">${ok ? `<span class="estado ok">Sugerencia aceptada</span>` : `<button class="btn" data-a="taxAceptar">Aceptar sugerencia</button>`}<button class="btn ghost" data-a="taxManual">No acepto: capturar impuestos manualmente</button></div>
+  ${ok ? `<p class="eyebrow" style="margin-top:.6rem">Desglose</p><div id="taxsum">${resumenImpHTML(calcDoc(d), d)}</div>` : ''}</section>`;
+}
+
+/* Reordena el editor: Conceptos (3) → Impuestos (4) → Relacionados */
+const CONC_RE = /<section class="card"><h2><span class="n">\d+<\/span>Conceptos<\/h2>[\s\S]*?<\/section>/;
+const TAXC_RE = /<section class="card taxcard" id="taxcard">[\s\S]*?<\/section>/;
+['factura', 'cartaporte'].forEach(v => {
+  const f = VIEWS[v];
+  VIEWS[v] = () => {
+    let h = f(); const d = S.draft; if (!d || d.tipo === 'T') return h;
+    const conc = h.match(CONC_RE); if (!conc) return h;
+    h = h.replace(TAXC_RE, '').replace(CONC_RE, () => conc[0] + impuestosHTML(d));
+    let n = 0; return h.replace(/<h2><span class="n">\d+<\/span>/g, () => `<h2><span class="n">${++n}</span>`);
+  };
+});
+
+/* La cuadrícula de conceptos ya no pide impuestos: muestra su estado en una sola columna */
+const _gridImp = conceptGrid;
+conceptGrid = function (d) {
+  let h = _gridImp(d); if (d.tipo === 'T') return h;
+  h = h.replace('<th>Objeto</th><th>IVA</th><th>Ret. ISR</th><th>Ret. IVA</th>', '<th>Impuestos</th>');
+  const firma = d.taxMode !== 'manual' && d.taxSig ? firmaSug(sugerenciaDoc(d)) : null, ok = d.taxMode === 'manual' || (d.taxSig && firma === d.taxSig);
+  return h.replace(/<td><select id="b_conceptos_(\d+)_objeto"[\s\S]*?<\/select><\/td>(?:<td><select id="b_conceptos_\1_iva"[\s\S]*?<\/select><\/td><td><select id="b_conceptos_\1_retIsr"[\s\S]*?<\/select><\/td><td><select id="b_conceptos_\1_retIva"[\s\S]*?<\/select><\/td>|<td class="muted small" colspan="3">Sin impuestos<\/td>|<td colspan="3" class="small">[\s\S]*?<\/td>)/g, (m, i) => {
+    const c = d.conceptos[+i]; if (!ok) return `<td class="small muted">${conceptoListo(c) ? 'Por confirmar' : '—'}</td>`;
+    const k = calcConcepto(Object.assign({}, c, {_tm: d.taxMode === 'manual'}), d.tipo);
+    const t = k.tras.map(x => `${IMP_TXT[x.imp]} ${x.factor === 'Exento' ? 'exento' : x.factor === 'Cuota' ? '$' + num(x.tasa) : PCT(x.tasa)}`).concat(k.ret.map(x => `Ret. ${IMP_TXT[x.imp]} ${PCT(x.tasa)}`));
+    return `<td class="small"><button class="link" data-a="taxGo">${esc(t.join(' · ') || 'Sin impuestos')}</button></td>`;
+  });
+};
+
+/* ---- Acciones ---- */
+A.taxAceptar = () => {
+  const d = S.draft; if (!d) return; const sug = sugerenciaDoc(d);
+  d.conceptos.forEach((c, i) => { const s = sug[i]; Object.assign(c, {objeto: s.objeto, iva: s.iva, retIsr: s.retIsr, retIva: s.retIva}); delete c.taxMan; });
+  d.taxMode = 'auto'; d.taxSig = firmaSug(sug); delete d.taxPend; render(); toast('Impuestos aplicados según la sugerencia.', 'ok');
+};
+A.taxManual = () => {
+  const d = S.draft; if (!d) return; const sug = sugerenciaDoc(d);
+  // Se guarda la sugerencia en los campos base para que el monitoreo de excepciones compare contra ella
+  d.conceptos.forEach((c, i) => { const s = sug[i]; Object.assign(c, {objeto: s.objeto, iva: s.iva, retIsr: s.retIsr, retIva: s.retIva}); c.taxMan = {tras: [], ret: []}; });
+  d.taxMode = 'manual'; delete d.taxSig; delete d.taxPend; render(); A.taxGo(); toast('Captura los traslados y retenciones de cada concepto con “+ Traslado” y “+ Retención”.');
+};
+A.taxMode = el => { const d = S.draft; if (!d) return; if (el.dataset.v === 'manual') return A.taxManual(); d.conceptos.forEach(c => { delete c.taxMan; }); d.taxMode = 'auto'; delete d.taxSig; d.taxPend = true; render(); A.taxGo(); };
+
+/* ---- Validación: sin impuestos confirmados no se emite ---- */
+const _validarImp = validar;
+validar = function (d, em) {
+  const v = _validarImp(d, em); if (!d || d.tipo === 'T' || d.tipo === 'P' || S._enDry) return v;
+  if (d.taxMode === 'manual') {
+    d.conceptos.forEach((c, i) => { if (['02', '05', '07'].includes(c.objeto) && c.taxMan && !c.taxMan.tras.length && !c.taxMan.ret.some(t => t.on !== false)) v.E.push({m: `Concepto ${i + 1}: es objeto de impuesto (${c.objeto}) pero no capturaste ningún impuesto. Agrega un traslado o cambia ObjetoImp.`, ley: 'Anexo 20, ObjetoImp', attr: 'Impuestos', code: 'CFDI40171'}); });
+  } else if (d.taxPend || d.taxSig) {
+    if (!d.conceptos.some(conceptoListo)) return v;
+    if (!d.taxSig) v.E.push({m: 'Falta confirmar los impuestos: acepta la sugerencia o captúralos manualmente en la sección Impuestos.', ley: 'Anexo 20, nodo Impuestos', attr: 'Impuestos'});
+    else if (firmaSug(sugerenciaDoc(d)) !== d.taxSig) v.E.push({m: 'Los conceptos o el cliente cambiaron después de aceptar los impuestos: revisa la sugerencia y acéptala otra vez.', ley: 'Anexo 20, nodo Impuestos', attr: 'Impuestos'});
+  }
+  return v;
+};
+
+/* Borradores nuevos desde la interfaz: los impuestos se confirman en el paso 4 */
+const _goImp = go;
+go = function (v, keep) { _goImp(v, keep); if ((v === 'factura' || v === 'cartaporte') && !keep && S.draft && S.draft.tipo !== 'T') { S.draft.taxPend = true; render(); } };
+const _aplicarBorradorImp = aplicarBorrador;
+aplicarBorrador = function (b) { _aplicarBorradorImp(b); if (S.draft) { S.draft.taxPend = true; delete S.draft.taxSig; render(); } };
+
+/* ============ FACTURA GLOBAL: Meses según Periodicidad ============
+   c_Periodicidad 05 (bimestral) solo para régimen 621 y con c_Meses 13-18; las demás periodicidades usan 01-12. */
+const mesesDe = per => CAT.meses.filter(m => per === '05' ? num(m[0]) >= 13 : num(m[0]) <= 12);
+const periodicidadesDe = em => CAT.periodicidad.filter(p => p[0] !== '05' || (em && em.regimen === '621'));
+function ajustarMeses(g) {
+  const m = num(g.meses), hoy = new Date().getMonth() + 1;
+  if (g.periodicidad === '05') { if (!(m >= 13 && m <= 18)) g.meses = String(13 + Math.floor(((m >= 1 && m <= 12 ? m : hoy) - 1) / 2)); }
+  else if (!(m >= 1 && m <= 12)) g.meses = pad(m >= 13 && m <= 18 ? (m - 13) * 2 + 1 : hoy);
+}
+['factura', 'cartaporte'].forEach(v => {
+  const f = VIEWS[v];
+  VIEWS[v] = () => {
+    const d = S.draft, em = EM();
+    if (d && d.global && d.global.on) { if (!periodicidadesDe(em).some(p => p[0] === d.global.periodicidad)) d.global.periodicidad = '04'; ajustarMeses(d.global); }
+    let h = f(); if (!d || !d.global || !d.global.on) return h;
+    const per = sel('global.periodicidad', periodicidadesDe(em), d.global.periodicidad, true, undefined, 'data-r="1"');
+    const mes = sel('global.meses', mesesDe(d.global.periodicidad), d.global.meses, true);
+    h = h.replace(/<select id="b_global_periodicidad"[\s\S]*?<\/select>/, () => per).replace(/<select id="b_global_meses"[\s\S]*?<\/select>/, () => mes);
+    return h.replace('<label>Mes o bimestre</label>', `<label>${d.global.periodicidad === '05' ? 'Bimestre' : 'Mes'}</label>`);
+  };
+});
+document.addEventListener('change', e => {
+  const el = e.target, d = S.draft;
+  if (d && d.global && el.dataset.b === 'global.periodicidad') { d.global.periodicidad = el.value; ajustarMeses(d.global); setTimeout(render, 0); }
+});
+/* ============ CATÁLOGOS DEL SAT DE SOLO LECTURA Y FORMATO CONTABLE ============
+   · Los catálogos oficiales (c_ClaveProdServ, c_ClaveUnidad, c_CodigoPostal y c_Colonia) son universales:
+     se consultan y se descargan, pero no se cargan ni se modifican. Lo que el usuario sí administra son SUS productos.
+   · La tabla de comprobantes muestra los datos de control fiscal que revisa un contador. */
+
+/* ---- Desactiva cualquier catálogo subido antes por el usuario ---- */
+const _loginFormal = login;
+login = async function (id, u, keep) {
+  const r = await _loginFormal(id, u, keep);
+  S.catImport = []; S.geoImport = null;
+  if (S.user && S.user.unidMeta) { try { unidadAplicar(null); } catch (e) { /* catálogo integrado */ } }
+  return r;
+};
+const sinCarga = () => toast('Los catálogos del SAT son oficiales y no se pueden cargar ni modificar. Puedes descargarlos desde Productos.', 'warn');
+['importCat', 'clearCat', 'geoClear', 'unidadReset'].forEach(k => { A[k] = sinCarga; });
+['importCat', 'importGeo', 'unidadFile'].forEach(k => { A2[k] = sinCarga; });
+
+const csvCelda = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const csv = filas => '﻿' + filas.map(f => f.map(csvCelda).join(',')).join('\r\n');
+Object.assign(A, {
+  dlProdServ: async el => {
+    el.disabled = true; el.textContent = 'Preparando…';
+    try { await psLoad(); if (!PS.list) throw new Error(PS.err || 'catálogo no disponible');
+      await ofrecerArchivo('c_ClaveProdServ.csv', csv([['c_ClaveProdServ', 'Descripción', 'Incluir IVA trasladado', 'Incluir IEPS trasladado', 'Palabras similares']].concat(PS.list.map(x => [x[0], x[1], x[2], x[3], x[4]])))); }
+    catch (e) { toast('No se pudo preparar el catálogo: ' + (e.message || e), 'bad'); }
+    finally { el.disabled = false; el.textContent = 'Descargar c_ClaveProdServ (CSV)'; }
+  },
+  dlUnidad: () => ofrecerArchivo('c_ClaveUnidad.csv', csv([['c_ClaveUnidad', 'Nombre']].concat(CATSAT.unidad.map(x => [x[0], x[1]])))),
+  dlProdServCP: async () => { await pscpLoad(); if (!PSCP.list) return toast('No se pudo leer el catálogo de Carta Porte.', 'bad'); ofrecerArchivo('c_ClaveProdServCP.csv', csv([['c_ClaveProdServ', 'Descripción', 'Material peligroso', 'Palabras similares']].concat(PSCP.list.map(x => [x[0], x[1], x[2], x[3]])))); }
+});
+
+VIEWS.productos = () => {
+  psLoad();
+  if (!PSCP.list && !PSCP.loading && !PSCP.err) { const pr = pscpLoad(); if (pr) pr.then(() => { if (S.view === 'productos' && PSCP.list) render(); }); }
+  return `<header class="ph"><div><p class="eyebrow">Tus productos y servicios frecuentes</p><h1>Productos</h1></div><button class="btn" data-a="edit" data-c="producto">Agregar producto</button></header>
+  ${tablaRec('producto', [['clave', 'Clave SAT', 'mono'], ['descripcion', 'Descripción'], ['unidad', 'Unidad', 'mono'], [r => money(num(r.precio)), 'Precio', 'n']], 'Registra los productos o servicios que facturas seguido y agrégalos a una factura con un clic.')}
+  <section class="block"><div class="bh"><h2>Catálogos oficiales del SAT</h2><span class="muted small">Solo consulta · no se pueden modificar</span></div>
+  <div class="tw"><table><thead><tr><th>Catálogo</th><th>Contenido</th><th class="n">Claves</th><th></th></tr></thead><tbody>
+    <tr><td class="mono">c_ClaveProdServ</td><td>Productos y servicios (CFDI 4.0)</td><td class="n">${PS.list ? PS.list.length.toLocaleString('es-MX') : '…'}</td><td class="acts"><button class="btn sm ghost" data-a="openCat">Buscar</button><button class="btn sm ghost" data-a="dlProdServ">Descargar c_ClaveProdServ (CSV)</button></td></tr>
+    <tr><td class="mono">c_ClaveUnidad</td><td>Unidades de medida</td><td class="n">${CATSAT.unidad.length.toLocaleString('es-MX')}</td><td class="acts"><button class="btn sm ghost" data-a="unidadVer">Buscar</button><button class="btn sm ghost" data-a="dlUnidad">Descargar (CSV)</button></td></tr>
+    <tr><td class="mono">c_ClaveProdServCP</td><td>Bienes transportados (Carta Porte 3.1)</td><td class="n">${PSCP.list ? PSCP.list.length.toLocaleString('es-MX') : '—'}</td><td class="acts"><button class="btn sm ghost" data-a="dlProdServCP">Descargar (CSV)</button></td></tr>
+  </tbody></table></div>
+  <p class="muted small" style="margin-top:.5rem">Son los catálogos publicados por el SAT y se actualizan junto con el sistema. Para usar una clave en tus facturas, agrégala como producto propio o búscala al capturar el concepto.</p></section>`;
+};
+/* Flota: quita la carga de catálogos geográficos y deja solo la consulta */
+const _flotaFormal = VIEWS.flota;
+VIEWS.flota = () => _flotaFormal()
+  .replace(/<div class="row wrap"><label class="btn ghost" for="geofile">[\s\S]*?<\/div>\s*(?=<div class="row wrap"><div class="fld"><label for="geoq">)/, '')
+  .replace(/ Si el SAT publica una versión más nueva, puedes importar sus hojas en CSV\./, ' Es el catálogo oficial del SAT y no se puede modificar.');
+
+/* ---- Fechas en formato contable dd/mm/aaaa ---- */
+const fechaCorta = s => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : (s || ''); };
+
+/* ---- Comprobantes: columnas de control fiscal ---- */
+const ivaDe = c => r2(((c.imp && c.imp.tras) || []).filter(t => t.imp === '002').reduce((a, t) => a + num(t.importe), 0));
+const retDe = c => r2(((c.imp && c.imp.ret) || []).reduce((a, t) => a + num(t.importe), 0));
+VIEWS.comprobantes = () => {
+  const f = S.f, rows = comprobantesFiltrados();
+  const tot = rows.filter(c => ['I', 'E'].includes(c.tipo) && c.estado !== 'Cancelado').reduce((a, c) => { const s = c.tipo === 'E' ? -1 : 1, tc = c.tc || 1; a.sub += s * num(c.subtotal) * tc; a.iva += s * ivaDe(c) * tc; a.tot += s * num(c.total) * tc; return a; }, {sub: 0, iva: 0, tot: 0});
+  const monto = c => c.tipo === 'P' ? money(c.montoPago, c.moneda) : c.tipo === 'R' ? money(c.totalRet) : money(c.total, c.moneda);
+  return `<header class="ph"><div><p class="eyebrow">Base de datos de CFDI</p><h1>Comprobantes</h1></div><div class="row wrap"><button class="btn" data-a="satSync" ${rows.length ? '' : 'disabled'}>Sincronizar estatus SAT (${rows.length})</button><button class="btn ghost" data-a="exportCSV">Exportar a CSV</button></div></header>
+  <div id="satprog">${S.satProg ? progHTML(S.satProg) : ''}</div>
+  <div class="filters"><div class="fld grow"><label for="fq">Buscar</label><input id="fq" data-f="q" value="${esc(f.q)}" placeholder="Folio, UUID, RFC, cliente o monto"></div>
+  <div class="fld"><label for="ft">Tipo</label><select id="ft" data-f="tipo">${opts([['I', 'Ingreso'], ['E', 'Egreso'], ['T', 'Traslado'], ['P', 'Pago'], ['R', 'Retenciones'], ['CP', 'Con Carta Porte']], f.tipo, false, 'Todos')}</select></div>
+  <div class="fld"><label for="fe">Estatus</label><select id="fe" data-f="estado">${opts([['Vigente', 'Vigentes'], ['proc', 'En proceso de cancelación'], ['Cancelado', 'Cancelados'], ['efos', 'Alerta EFOS 69-B'], ['nf', 'No encontrados en el SAT'], ['sinver', 'Sin verificar en el SAT'], ['PPD', 'Por cobrar (PPD)']], f.estado, false, 'Todos')}</select></div></div>
+  ${rows.length ? `<div class="tw scroll"><table class="comptbl"><thead><tr><th>Serie-Folio</th><th>Fecha</th><th class="uuidc">UUID</th><th>RFC receptor</th><th>Razón social</th><th>Mét./Forma</th><th class="n">Subtotal</th><th class="n">IVA</th><th class="n" title="Retenciones">Ret.</th><th class="n">Total</th><th>Cobranza</th><th>Estatus SAT</th></tr></thead><tbody>
+  ${rows.map(c => { const fis = ['I', 'E'].includes(c.tipo); return `<tr class="click" data-a="ver" data-id="${c.id}" tabindex="0">
+    <td class="mono nw" title="UUID ${esc(c.uuid)}">${esc(c.serie)}-${esc(c.folio)}<span class="muted"> · ${esc(c.tipo)}${c.cp ? '+CP' : ''}</span>${c.demo ? ' <span class="tag" title="Dato de ejemplo">EJ</span>' : ''}${c.externo ? ' <span class="tag" title="Importado de XML">XML</span>' : ''}</td>
+    <td class="mono nw">${fechaCorta(c.fecha)}</td>
+    <td class="mono nw small uuidc" title="${esc(c.uuid)}">…${esc(String(c.uuid || '').slice(-8))}</td>
+    <td class="mono nw">${esc(c.receptor.rfc)}</td>
+    <td class="rs" title="${esc(c.receptor.nombre)}">${esc(c.receptor.nombre)}</td>
+    <td class="mono nw">${fis ? `${esc(c.metodo || '')}/${esc(c.forma || '')}` : '—'}</td>
+    <td class="n">${fis ? money(c.subtotal, c.moneda) : '—'}</td><td class="n">${fis ? money(ivaDe(c), c.moneda) : '—'}</td><td class="n">${fis && retDe(c) ? '−' + money(retDe(c), c.moneda) : '—'}</td>
+    <td class="n"><b>${monto(c)}</b></td><td class="nw"${c.saldo > 0.009 ? ` title="Saldo ${money(c.saldo, c.moneda)}"` : ''}>${estadoChip(c).replace(/\s*\$[\d,]+\.\d{2}/, '')}</td><td>${satBadge(c)}</td>
+  </tr>`; }).join('')}
+  </tbody><tfoot><tr><td colspan="6">Ingresos menos egresos vigentes (MXN)</td><td class="n">${money(tot.sub)}</td><td class="n">${money(tot.iva)}</td><td></td><td class="n"><b>${money(tot.tot)}</b></td><td colspan="2"></td></tr></tfoot></table></div>` : '<p class="empty">No hay comprobantes con estos filtros.</p>'}
+  ${rows.length ? '<p class="muted small" style="margin-top:.5rem">Abre un comprobante para ver el PDF, verificarlo en el SAT, sustituirlo o cancelarlo. El UUID completo aparece al pasar el cursor.</p>' : ''}`;
+};
 /* ============ MODO SENCILLO ============
    Menú corto con lo que se usa a diario; lo especializado queda en "Más opciones".
    No elimina funciones: solo las ordena para que la primera vista sea simple. */
@@ -6145,12 +6455,14 @@ const AYUDA_KB = [
   {k: 'cancel cancelar motivo sustitu', q: '¿Cómo cancelo una factura?', a: 'Abre la factura en **Comprobantes** y pulsa **Cancelar**. Elige el motivo:\n- **01** Con errores y la sustituyes (primero emite la nueva).\n- **02** Con errores sin sustitución.\n- **03** No se llevó a cabo la operación.\n- **04** Operación nominativa en factura global.\nPlazo: a más tardar en la declaración anual del ejercicio en que se emitió.'},
   {k: 'uso cfdi g03 g01 s01 gastos', q: '¿Qué uso de CFDI pongo?', a: 'Lo decide tu **cliente**, según cómo deducirá el gasto. Los más comunes: **G03** Gastos en general, **G01** Adquisición de mercancías, **I04** Equipo de cómputo. Si el cliente no lo va a deducir o es público en general, usa **S01 · Sin efectos fiscales**.'},
   {k: 'regimen fiscal receptor cliente constancia 612 626 601', q: '¿Qué régimen fiscal tiene mi cliente?', a: 'Viene en su **Constancia de Situación Fiscal** (CSF). En CFDI 4.0 el **nombre**, **RFC**, **código postal** y **régimen** del cliente deben coincidir exactamente con esa constancia, o el PAC rechaza la factura. Pídele la CSF actualizada y guárdalo en **Clientes**.'},
-  {k: 'publico general xaxx generico global mostrador', q: '¿Cómo facturo a público en general?', a: 'Usa el RFC genérico **XAXX010101000**, nombre **PUBLICO EN GENERAL**, régimen **616**, uso **S01** y tu propio código postal. Para juntar las ventas de mostrador del día, semana o mes usa la **factura global** (en Inicio → "Ventas del día a público en general").'},
+  {k: 'publico general xaxx generico global mostrador periodicidad bimestral', q: '¿Cómo facturo a público en general?', a: 'Usa el RFC genérico **XAXX010101000**, nombre **PUBLICO EN GENERAL**, régimen **616**, uso **S01** y tu propio código postal. Para juntar las ventas de mostrador usa la **factura global**: eliges periodicidad (diaria, semanal, quincenal o mensual) y el mes. La periodicidad **bimestral** solo aparece si tu régimen es **621** y entonces eliges el bimestre (13 enero-febrero … 18 noviembre-diciembre).'},
   {k: 'extranjero xexx exportacion', q: '¿Cómo facturo a un cliente extranjero?', a: 'RFC genérico **XEXX010101000**, régimen **616**, uso **S01**, tu código postal como domicilio, y captura el **país de residencia** y su **número de identificación fiscal**. Si es exportación de mercancías, puede requerir el complemento de comercio exterior.'},
   {k: 'csd certificado sello firma fiel efirma timbrar pac', q: '¿Qué es el CSD y para qué sirve?', a: 'El **Certificado de Sello Digital** es distinto a tu e.firma: sirve solo para sellar facturas. Se tramita gratis en el portal del SAT (con tu e.firma) y dura 4 años. Captura su número en **Perfil fiscal**; el programa te avisa cuando esté por vencer.'},
   {k: 'egreso nota credito devolucion descuento bonificacion', q: '¿Cómo hago una nota de crédito?', a: 'Es un **CFDI de egreso**. En Inicio elige "Devolución, descuento o bonificación". Relaciónalo con la factura original (tipo de relación **01 · Nota de crédito**) y usa el mismo método de pago de la factura original.'},
   {k: 'carta porte traslado flete transporte mercancia', q: '¿Necesito Carta Porte?', a: 'Sí, si transportas mercancía por **carreteras federales** (propia o de terceros). Si mueves tu propia mercancía: **CFDI de traslado + Carta Porte**. Si cobras el flete: **CFDI de ingreso + Carta Porte**. Excepción: vehículos ligeros (clase C2 o menor) en tramos que no son federales.'},
   {k: 'objeto impuesto 01 02 03 iva exento', q: '¿Qué es "objeto de impuesto"?', a: 'Dice si el concepto causa impuestos:\n- **02 · Sí objeto de impuesto**: lo normal; se desglosa IVA (16 %, 0 % o exento).\n- **01 · No objeto de impuesto**: operaciones que no están en la ley del IVA (p. ej. ciertos reembolsos).\n- **03 · Sí objeto, no obligado al desglose**.'},
+  {k: 'impuesto impuestos sugerencia aceptar manual iva traslado capturar', q: '¿Cómo se ponen los impuestos de una factura?', a: '1. En **Conceptos** captura clave SAT, descripción, cantidad y precio.\n2. En **Impuestos** el sistema sugiere ObjetoImp, IVA y retenciones de cada concepto y explica **por qué** (clave SAT, tu régimen, tu cliente y la ley).\n3. Pulsa **Aceptar sugerencia**, o **No acepto: capturar impuestos manualmente** y agrega cada traslado o retención.\nSi cambias conceptos o cliente después de aceptar, te pedirá revisarla otra vez.'},
+  {k: 'catalogo catalogos descargar subir cargar modificar clave sat', q: '¿Puedo cargar o cambiar el catálogo del SAT?', a: 'No: los catálogos del SAT son oficiales y no se modifican. En **Productos → Catálogos oficiales del SAT** puedes **buscarlos** y **descargarlos** en CSV. Lo que sí administras son **tus productos** frecuentes.'},
   {k: 'retencion isr iva resico persona moral honorarios arrendamiento', q: '¿Cuándo retengo impuestos?', a: 'Si tú (persona física) facturas a una **persona moral**: en servicios profesionales o arrendamiento te retienen **10 % de ISR** y **2/3 del IVA** (10.6667 %). En **RESICO** la retención de ISR es **1.25 %**. Los fletes llevan retención de IVA del **4 %**.'},
   {k: 'clave producto servicio prodserv unidad catalogo sat buscar', q: '¿Cómo encuentro la clave de producto del SAT?', a: 'En el editor de factura, en el campo **Clave** escribe una palabra (p. ej. "consultoría") y elige del buscador. Si no sabes cuál, **01010101 · No existe en el catálogo** es válida en algunos casos, pero es mejor usar la específica. Guarda tus productos frecuentes en **Productos** para no buscarlos otra vez.'},
   {k: 'masiva excel lote plantilla', q: '¿Puedo facturar muchas a la vez?', a: 'Sí: en **Más opciones → Facturación masiva y Excel** descarga la plantilla, llénala (una fila por factura o concepto) y súbela. El programa revisa cada fila antes de emitir y te dice qué corregir.'},

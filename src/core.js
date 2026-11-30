@@ -15,7 +15,8 @@ const lbl = (list, k) => { const r = list.find(x => x[0] === k); return r ? r[1]
 const opts = (list, sel, withCode = true, empty) => (empty !== undefined ? `<option value="">${esc(empty)}</option>` : '') + list.map(x => `<option value="${esc(x[0])}"${x[0] === sel ? ' selected' : ''}>${withCode ? esc(x[0]) + ' · ' : ''}${esc(x[1])}</option>`).join('');
 const pad = n => String(n).padStart(2, '0');
 const nowLocal = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-const fmtDate = s => { if (!s) return ''; const d = new Date(s); return isNaN(d) ? s : d.toLocaleDateString('es-MX', {day:'2-digit', month:'short', year:'numeric'}); };
+/* Formato contable dd/mm/aaaa; las fechas AAAA-MM-DD se leen tal cual (sin desfase de zona horaria) */
+const fmtDate = s => { if (!s) return ''; const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[3]}/${m[2]}/${m[1]}`; const d = new Date(s); return isNaN(d) ? s : `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`; };
 const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 
 const RFC_PM = /^[A-ZÑ&]{3}[0-9]{2}(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])[A-Z0-9]{2}[0-9A]$/;
