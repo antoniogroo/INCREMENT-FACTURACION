@@ -31,3 +31,39 @@ create policy "folia: leer lo propio"   on public.folia_docs for select to authe
 create policy "folia: crear lo propio"  on public.folia_docs for insert to authenticated with check (owner = auth.uid());
 create policy "folia: editar lo propio" on public.folia_docs for update to authenticated using (owner = auth.uid()) with check (owner = auth.uid());
 create policy "folia: borrar lo propio" on public.folia_docs for delete to authenticated using (owner = auth.uid());
+
+-- =====================================================================
+-- Timbrado real (función supabase/functions/pac)
+-- El CSD (.cer, .key y contraseña) vive solo en la bóveda del PAC: aquí se guardan metadatos.
+-- Estas tablas solo las escribe la función con la service_role; cada usuario puede LEER lo suyo.
+-- =====================================================================
+create table if not exists public.folia_csd (
+  owner          uuid        not null references auth.users (id) on delete cascade,
+  rfc            text        not null,
+  ambiente       text        not null check (ambiente in ('pruebas', 'produccion')),
+  no_certificado text        not null,
+  vence          timestamptz,
+  nombre         text,
+  cargado        timestamptz not null default now(),
+  primary key (owner, rfc, ambiente)
+);
+alter table public.folia_csd enable row level security;
+drop policy if exists "folia_csd: leer lo propio" on public.folia_csd;
+create policy "folia_csd: leer lo propio" on public.folia_csd for select to authenticated using (owner = auth.uid());
+
+create table if not exists public.folia_timbres (
+  pac_id   text        primary key,
+  owner    uuid        not null references auth.users (id) on delete cascade,
+  rfc      text        not null,
+  ambiente text        not null,
+  uuid     text        not null default '',
+  estado   text        not null default 'Vigente',
+  creado   timestamptz not null default now()
+);
+create index if not exists folia_timbres_owner on public.folia_timbres (owner, creado desc);
+alter table public.folia_timbres enable row level security;
+drop policy if exists "folia_timbres: leer lo propio" on public.folia_timbres;
+create policy "folia_timbres: leer lo propio" on public.folia_timbres for select to authenticated using (owner = auth.uid());
+
+-- Sin políticas de insert/update/delete: desde el navegador nadie puede escribir en estas tablas.
+revoke insert, update, delete on public.folia_csd, public.folia_timbres from anon, authenticated;

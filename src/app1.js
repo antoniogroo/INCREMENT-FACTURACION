@@ -397,12 +397,14 @@ function review() {
 }
 async function emitirDraft(d, o = {}) {
   const em = EM(); const k = calcDoc(d);
-  d.fecha = o.fecha || nowLocal();
-  const uuid = uid().toUpperCase(), tfd = {uuid, fecha: d.fecha};
-  const xml = xmlCFDI(d, em, k, {tfd});
+  // o.timbre = {uuid, fecha, xml, pac} cuando un PAC real timbró el comprobante (src/timbrado.js); si no, timbre de demostración
+  const T = o.timbre || null;
+  d.fecha = T ? String(T.fecha || nowLocal()).slice(0, 19) : (o.fecha || nowLocal());
+  const uuid = T ? String(T.uuid).toUpperCase() : uid().toUpperCase(), tfd = {uuid, fecha: d.fecha};
+  const xml = T ? T.xml : xmlCFDI(d, em, k, {tfd});
   const rec = {emisorId: em.id, tipo: d.tipo, serie: d.serie, folio: d.folio, fecha: d.fecha, uuid, estado: 'Vigente', receptor: clone(d.receptor), moneda: d.moneda, tc: d.moneda === 'MXN' ? 1 : num(d.tipoCambio),
     total: k.total, subtotal: k.sub, metodo: d.metodoPago, forma: d.formaPago, cp: !!d.cp, global: d.global.on, saldo: d.tipo === 'I' && d.metodoPago === 'PPD' ? k.total : 0, pagos: [],
-    imp: {tras: k.tras, ret: k.ret, total: k.total}, relacion: clone(d.relacion), draft: clone(d), xml, demo: !!o.demo};
+    imp: {tras: k.tras, ret: k.ret, total: k.total}, relacion: clone(d.relacion), draft: clone(d), xml, demo: !!o.demo, pac: T ? T.pac : null};
   await saveRec('cfdi', rec);
   em.folios = em.folios || {}; em.folios[d.tipo] = (num(d.folio) || 0) + 1; await saveRec('emisor', em);
   if (d.sustituye) { const o = S.cfdis.find(x => x.id === d.sustituye); if (o && o.estado !== 'Cancelado') { o.estado = 'Cancelado'; o.cancel = {motivo: '01', sust: uuid, fecha: nowLocal(), auto: true}; if (o.tipo === 'I') o.saldo = 0; await saveRec('cfdi', o); rec.sustituyo = o.serie + o.folio; } }

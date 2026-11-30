@@ -1,0 +1,39 @@
+// Supabase Edge Function "pac": carga del CSD en la bóveda del PAC, timbrado y cancelación.
+// La lógica (con todas las validaciones) está en handler.js; aquí solo se conectan Supabase y las variables secretas.
+// Despliegue y secretos: docs/facturacion-real.md
+import { createClient } from "jsr:@supabase/supabase-js@2";
+import { manejar } from "./handler.js";
+import { leerCertificado } from "../_shared/certsat.js";
+
+const env = Deno.env.toObject();
+// SUPABASE_URL, SUPABASE_ANON_KEY y SUPABASE_SERVICE_ROLE_KEY los inyecta Supabase en cada función.
+const anon = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, { auth: { persistSession: false } });
+const admin = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+
+const db = {
+  csd: {
+    async list(owner: string, ambiente: string) {
+      const { data, error } = await admin.from("folia_csd").select("rfc, ambiente, no_certificado, vence, nombre").eq("owner", owner).eq("ambiente", ambiente);
+      if (error) throw error; return data ?? [];
+    },
+    async upsert(row: Record<string, unknown>) {
+      const { error } = await admin.from("folia_csd").upsert({ ...row, cargado: new Date().toISOString() }, { onConflict: "owner,rfc,ambiente" });
+      if (error) throw error;
+    },
+  },
+  timbres: {
+    async insert(row: Record<string, unknown>) { const { error } = await admin.from("folia_timbres").insert(row); if (error) throw error; },
+    async get(owner: string, pacId: string) {
+      const { data, error } = await admin.from("folia_timbres").select("pac_id, rfc, ambiente, estado").eq("owner", owner).eq("pac_id", pacId).maybeSingle();
+      if (error) throw error; return data;
+    },
+    async update(owner: string, pacId: string, cambios: Record<string, unknown>) {
+      const { error } = await admin.from("folia_timbres").update(cambios).eq("owner", owner).eq("pac_id", pacId); if (error) throw error;
+    },
+  },
+};
+
+Deno.serve((req) => manejar(req, {
+  env, fetch, db, leerCertificado,
+  async getUser(jwt: string) { const { data, error } = await anon.auth.getUser(jwt); return error ? null : data.user; },
+}));

@@ -12,6 +12,9 @@ Página estática: no necesita compilación para publicarse.
 | `data/` | Catálogos del SAT que se cargan bajo demanda (c_CodigoPostal, c_ClaveProdServ, c_ClaveProdServCP, c_MaterialPeligroso) |
 | `src/` | Código fuente por módulos. `sh src/build.sh` regenera `index.html` |
 | `backend/supabase/schema.sql` | Tabla y políticas para guardar en Supabase |
+| `supabase/functions/pac/` | Función de timbrado: CSD en la bóveda del PAC, timbrar y cancelar |
+| `vendor/` | supabase-js, pdf.js y qrcode-generator incluidos (sin CDN) |
+| `tests/` | Pruebas de seguridad de la función de timbrado |
 | `backend/fastapi/` | API de ejemplo en FastAPI (incluye el endpoint del asistente con IA) |
 | `docs/investigacion.md` | Comparativa con otros programas de facturación y siguientes mejoras |
 
@@ -79,6 +82,13 @@ Al asistente solo se le envía la pantalla actual, el régimen del emisor y los 
 - **Enviar al cliente / Recordar cobro**: mensaje listo para WhatsApp o correo desde cada comprobante.
 - **Validación del RFC**: avisa si el dígito verificador no coincide (error de captura). Para consultar al SAT o a tu PAC define `FOLIA_CONFIG.validarRFC = async (rfc, nombre, cp) => ({ok, mensaje})`.
 - **Portal de autofacturación** (`autofactura.html`): tus clientes capturan ticket y datos fiscales; tú emites desde *Más opciones → Autofacturación*. Requiere el servidor FastAPI.
+
+## Timbrado real y seguridad
+
+- **Facturar con validez:** carga el CSD en *Perfil fiscal → Timbrado ante el SAT*. Se guarda en la bóveda del PAC (Facturama, API Multiemisor) a través de la función de Supabase `supabase/functions/pac`. Guía completa y elección de PAC: [docs/facturacion-real.md](docs/facturacion-real.md).
+- **Seguridad:** el CSD nunca se guarda en el navegador ni en la base; CSP con huella del script; sin código de terceros (`vendor/`); falla cerrada si la nube no conecta; cierre de sesión por inactividad. Evaluación de riesgos: [docs/seguridad.md](docs/seguridad.md).
+- Pruebas: `node tests/seguridad.test.mjs`.
+- Si conectas tu propia API (Opción B), agrega su dominio a la CSP: `FOLIA_CONNECT_EXTRA="https://api.tu-dominio.com" sh src/build.sh`.
 
 ## Vista previa y borrador automático
 

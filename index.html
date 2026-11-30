@@ -2,6 +2,8 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-P6US7CO+CgVKD97RDfZqk+PMsccJF1Xz0toR0hitY+A='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Facturación CFDI 4.0: ingresos, egresos, traslados, Carta Porte 3.1, complemento de pagos 2.0 y retenciones.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230f172a%27/%3E%3Ctext x=%2716%27 y=%2721%27 font-family=%27monospace%27 font-size=%2712%27 font-weight=%27700%27 fill=%27white%27 text-anchor=%27middle%27%3E4.0%3C/text%3E%3C/svg%3E">
@@ -558,6 +560,7 @@ th.n{font-family:var(--f-body);font-size:.7rem}
 .espera h2{font-size:1.25rem}
 .pulso{display:inline-block;width:.55rem;height:.55rem;border-radius:50%;background:var(--ok);margin-right:.2rem;animation:satpulse 1.4s ease-in-out infinite;vertical-align:middle}
 @media (prefers-reduced-motion:reduce){.pulso{animation:none}}
+.modotimbre{margin:0 0 .3rem;line-height:1.4}
 small.est{display:block;color:var(--warn);font-size:.72rem;line-height:1.3;margin-top:.15rem}
 
 /* ===== Asistente de ayuda ===== */
@@ -592,6 +595,17 @@ small.est{display:block;color:var(--warn);font-size:.72rem;line-height:1.3;margi
 <div id="toasts" aria-live="polite"></div>
 <script src="folia.config.js"></script>
 <script>
+/* ============ PROTECCIÓN TEMPRANA ============
+   Anti-clickjacking: GitHub Pages no permite enviar la cabecera frame-ancestors, así que si otra página
+   intenta mostrar Folia dentro de un marco oculto, se oculta y se abre en su propia ventana.
+   (Excepción: el visor de claude.ai, que expone window.claude.) */
+(function () {
+  let enMarco = false; try { enMarco = window.top !== window.self; } catch (e) { enMarco = true; }
+  if (enMarco && !window.claude) {
+    document.documentElement.style.display = 'none';
+    try { window.top.location.href = window.location.href; } catch (e) { /* el marco lo impide: la página queda oculta */ }
+  }
+})();
 /* ============ CATÁLOGOS SAT (Anexo 20, CFDI 4.0 — selección vigente 2026) ============ */
 const CAT = {
   regimen: [
@@ -1477,12 +1491,12 @@ async function fileToPng(file, max = 360) {
   return {png, w, h};
 }
 
-/* QR del SAT: se carga la librería qrcode-generator bajo demanda */
+/* QR del SAT: se carga la librería qrcode-generator 1.4.4 (MIT, incluida en vendor/qrcode) bajo demanda */
 let QRLIB = null;
 function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = () => res(); s.onerror = () => rej(new Error('load')); document.head.appendChild(s); }); }
 function qrLib() {
   if (window.qrcode) return Promise.resolve(window.qrcode);
-  if (!QRLIB) QRLIB = (async () => { for (const u of ['https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js', 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js']) { try { await loadScript(u); if (window.qrcode) return window.qrcode; } catch (e) {} } return null; })();
+  if (!QRLIB) QRLIB = (async () => { for (const u of ['vendor/qrcode/qrcode.js']) { try { await loadScript(u); if (window.qrcode) return window.qrcode; } catch (e) {} } return null; })();
   return QRLIB;
 }
 async function qrMatrix(text) { const q = await qrLib(); if (!q) return null; try { const o = q(0, 'M'); o.addData(text); o.make(); const n = o.getModuleCount(); return Array.from({length: n}, (_, r) => Array.from({length: n}, (_, c) => o.isDark(r, c))); } catch (e) { return null; } }
@@ -2194,12 +2208,14 @@ function review() {
 }
 async function emitirDraft(d, o = {}) {
   const em = EM(); const k = calcDoc(d);
-  d.fecha = o.fecha || nowLocal();
-  const uuid = uid().toUpperCase(), tfd = {uuid, fecha: d.fecha};
-  const xml = xmlCFDI(d, em, k, {tfd});
+  // o.timbre = {uuid, fecha, xml, pac} cuando un PAC real timbró el comprobante (src/timbrado.js); si no, timbre de demostración
+  const T = o.timbre || null;
+  d.fecha = T ? String(T.fecha || nowLocal()).slice(0, 19) : (o.fecha || nowLocal());
+  const uuid = T ? String(T.uuid).toUpperCase() : uid().toUpperCase(), tfd = {uuid, fecha: d.fecha};
+  const xml = T ? T.xml : xmlCFDI(d, em, k, {tfd});
   const rec = {emisorId: em.id, tipo: d.tipo, serie: d.serie, folio: d.folio, fecha: d.fecha, uuid, estado: 'Vigente', receptor: clone(d.receptor), moneda: d.moneda, tc: d.moneda === 'MXN' ? 1 : num(d.tipoCambio),
     total: k.total, subtotal: k.sub, metodo: d.metodoPago, forma: d.formaPago, cp: !!d.cp, global: d.global.on, saldo: d.tipo === 'I' && d.metodoPago === 'PPD' ? k.total : 0, pagos: [],
-    imp: {tras: k.tras, ret: k.ret, total: k.total}, relacion: clone(d.relacion), draft: clone(d), xml, demo: !!o.demo};
+    imp: {tras: k.tras, ret: k.ret, total: k.total}, relacion: clone(d.relacion), draft: clone(d), xml, demo: !!o.demo, pac: T ? T.pac : null};
   await saveRec('cfdi', rec);
   em.folios = em.folios || {}; em.folios[d.tipo] = (num(d.folio) || 0) + 1; await saveRec('emisor', em);
   if (d.sustituye) { const o = S.cfdis.find(x => x.id === d.sustituye); if (o && o.estado !== 'Cancelado') { o.estado = 'Cancelado'; o.cancel = {motivo: '01', sust: uuid, fecha: nowLocal(), auto: true}; if (o.tipo === 'I') o.saldo = 0; await saveRec('cfdi', o); rec.sustituyo = o.serie + o.folio; } }
@@ -7240,6 +7256,322 @@ Object.assign(A, {
   try { await entrarConServidor(r.email, r.nombre, true); toast('Correo confirmado. Ya puedes usar Folia aquí y en el dispositivo donde te registraste.', 'ok'); }
   catch (e) { viewAuth('login', 'Tu correo quedó confirmado. Inicia sesión para entrar.'); }
 })();
+/* Lector del certificado .cer del SAT en el navegador (copia de supabase/functions/_shared/certsat.js; tests/certsat.test.mjs comprueba que coinciden). */
+
+function tlv(b, o) {
+  const tag = b[o]; let len = b[o + 1], p = o + 2;
+  if (len & 0x80) { const n = len & 0x7f; if (n < 1 || n > 4) throw new Error('Longitud DER no válida'); len = 0; for (let i = 0; i < n; i++) len = len * 256 + b[p + i]; p += n; }
+  if (p + len > b.length) throw new Error('Certificado incompleto o dañado');
+  return {tag, start: p, end: p + len};
+}
+function hijos(b, n) { const out = []; let o = n.start; while (o < n.end) { const c = tlv(b, o); out.push(c); o = c.end; } return out; }
+function oid(b, n) {
+  const v = b.subarray(n.start, n.end), out = [Math.floor(v[0] / 40), v[0] % 40]; let x = 0;
+  for (let i = 1; i < v.length; i++) { x = x * 128 + (v[i] & 0x7f); if (!(v[i] & 0x80)) { out.push(x); x = 0; } }
+  return out.join('.');
+}
+function texto(b, n) {
+  const v = b.subarray(n.start, n.end);
+  if (n.tag === 0x1e) { let s = ''; for (let i = 0; i + 1 < v.length; i += 2) s += String.fromCharCode(v[i] << 8 | v[i + 1]); return s; }
+  return new TextDecoder(n.tag === 0x0c ? 'utf-8' : 'latin1').decode(v);
+}
+function fecha(b, n) {
+  let s = texto(b, n);
+  if (n.tag === 0x17) s = (parseInt(s.slice(0, 2), 10) < 50 ? '20' : '19') + s;
+  return new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8), +s.slice(8, 10), +s.slice(10, 12), +s.slice(12, 14) || 0));
+}
+function nombre(b, n) {
+  const r = {};
+  hijos(b, n).forEach(set => hijos(b, set).forEach(atv => { const [o, v] = hijos(b, atv); r[oid(b, o)] = texto(b, v); }));
+  return r;
+}
+
+function leerCertificado(bytes) {
+  try { return leer(bytes); }
+  catch (e) { throw new Error(/no es un certificado/.test(e.message) ? e.message : 'El archivo no parece un certificado .cer válido del SAT'); }
+}
+function leer(bytes) {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  if (b[0] !== 0x30) throw new Error('El archivo no es un certificado .cer (DER)');
+  const cert = tlv(b, 0), [tbs] = hijos(b, cert); let campos = hijos(b, tbs);
+  if (campos[0].tag === 0xa0) campos = campos.slice(1);              // versión explícita
+  const [serial, , emisor, vigencia, titular] = campos;
+  let sb = b.subarray(serial.start, serial.end); while (sb.length > 1 && sb[0] === 0) sb = sb.subarray(1);
+  const esAscii = [...sb].every(x => x >= 0x30 && x <= 0x39);
+  const noCertificado = esAscii ? new TextDecoder('latin1').decode(sb) : [...sb].map(x => x.toString(16).padStart(2, '0')).join('');
+  const [nb, na] = hijos(b, vigencia), sub = nombre(b, titular), iss = nombre(b, emisor);
+  const uid = (sub['2.5.4.45'] || '').split('/').map(x => x.trim()).filter(Boolean);
+  return {
+    noCertificado, rfc: (uid[0] || '').toUpperCase(), rfcRepresentante: (uid[1] || '').toUpperCase(),
+    nombre: sub['2.5.4.3'] || sub['2.5.4.10'] || '', sucursal: sub['2.5.4.11'] || '',
+    // El CSD trae el nombre de la sucursal o unidad (OU); la e.firma (FIEL) no.
+    tipo: sub['2.5.4.11'] ? 'CSD' : 'FIEL', emisorSAT: /SAT|SERVICIO DE ADMINISTRACION TRIBUTARIA/i.test(iss['2.5.4.10'] || iss['2.5.4.3'] || ''),
+    desde: nb && fecha(b, nb).toISOString(), hasta: na && fecha(b, na).toISOString()
+  };
+}
+/* ============ TIMBRADO REAL CON PAC (Facturama, API Multiemisor) ============
+   La página nunca conoce las credenciales del PAC: habla con la función de servidor "pac" (supabase/functions/pac).
+   · Carga del CSD: el .cer se lee aquí para validar RFC, tipo y vigencia ANTES de enviarlo. El .cer, el .key y la
+     contraseña viajan una sola vez por HTTPS a la función, que los entrega a la bóveda del PAC. No se guardan en el
+     navegador, en el borrador automático ni en la base de datos; los campos se vacían al terminar.
+   · Timbrado: el comprobante se arma aquí (mismo cálculo que la vista previa) y la función lo timbra con el CSD del
+     emisor guardado en el PAC. Se recibe el XML timbrado y el folio fiscal real.
+   · Ambiente: "pruebas" (sandbox del PAC, sin validez) o "produccion" (válido ante el SAT). Lo decide el servidor.
+   · Sin función desplegada, con la cuenta de ejemplo o sin CSD cargado, todo sigue en modo demostración. */
+
+const PAC = {estado: null, cargando: null};
+const pacCfg = () => (window.FOLIA_CONFIG && window.FOLIA_CONFIG.pac) || null;
+const esDemo = () => { try { return !!localStorage.getItem('cfdi26:__demo'); } catch (e) { return false; } };
+
+async function pacLlamar(accion, datos) {
+  const c = pacCfg(); if (!c) throw new Error('El timbrado real no está configurado.');
+  const t = c.getToken ? await c.getToken() : null; if (!t) throw new Error('Tu sesión expiró. Vuelve a iniciar sesión para timbrar.');
+  const sb = window.FOLIA_CONFIG.supabase;
+  let r;
+  try { r = await fetch(c.endpoint, {method: 'POST', headers: Object.assign({'Content-Type': 'application/json', Authorization: 'Bearer ' + t}, sb && sb.anonKey ? {apikey: sb.anonKey} : {}), body: JSON.stringify(Object.assign({accion}, datos || {}))}); }
+  catch (e) { throw Object.assign(new Error('No se pudo conectar con el servidor de timbrado.'), {status: 0}); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || (r.status === 404 ? 'La función de timbrado no está desplegada en Supabase.' : `El servidor de timbrado respondió ${r.status}.`)), {status: r.status});
+  return j;
+}
+async function pacEstado(forzar) {
+  if (!pacCfg() || !S.acct || esDemo()) return null;
+  if (PAC.estado && !forzar) return PAC.estado;
+  if (PAC.cargando && !forzar) return PAC.cargando;
+  PAC.cargando = pacLlamar('estado').then(e => { if (!e || !MODO_TXT[e.ambiente] || e.ambiente === 'demo') throw new Error('El servidor de timbrado dio una respuesta inesperada.'); return (PAC.estado = Object.assign({ok: true}, e)); }).catch(e => (PAC.estado = {ok: false, error: e.message, status: e.status})).finally(() => { PAC.cargando = null; });
+  return PAC.cargando;
+}
+const csdDe = rfc => PAC.estado && PAC.estado.ok ? (PAC.estado.csd || []).find(c => c.rfc === String(rfc || '').toUpperCase()) : null;
+const modoTimbrado = () => { const em = EM(); return !esDemo() && em && csdDe(em.rfc) ? PAC.estado.ambiente : 'demo'; };
+const MODO_TXT = {demo: ['Demostración', 'sin validez fiscal', 'warn'], pruebas: ['Pruebas del PAC', 'sandbox, sin validez fiscal', 'warn'], produccion: ['Producción', 'válido ante el SAT', 'ok']};
+
+/* ---------- Carga del CSD ---------- */
+let CSD_TMP = null;   // solo durante el formulario; se borra al cerrar
+function abrirCSD() {
+  const em = EM(); if (!em) return;
+  CSD_TMP = {cer: null, key: null, info: null};
+  openModal(`<header class="mh"><div><p class="eyebrow">${esc(em.rfc)} · ${esc(em.nombre)}</p><h3>Certificado de sello digital (CSD)</h3></div><button class="x" data-a="csdCerrar" aria-label="Cerrar">×</button></header>
+  <div class="note small">Usa el <b>CSD</b> (sello digital), no tu e.firma. Tus archivos y la contraseña se envían cifrados <b>directo a la bóveda del PAC</b> (Facturama) para sellar tus facturas. Folia no los guarda en tu navegador ni en su base de datos, y nadie más puede timbrar con ellos.</div>
+  <div class="grid2">
+    <div class="fld"><label for="csd_cer">Certificado (.cer)</label><input type="file" id="csd_cer" accept=".cer" data-a2="csdCer"></div>
+    <div class="fld"><label for="csd_key">Llave privada (.key)</label><input type="file" id="csd_key" accept=".key" data-a2="csdKey"></div>
+    <div class="fld wide"><label for="csd_pass">Contraseña de la llave privada</label><input type="password" id="csd_pass" autocomplete="off" spellcheck="false" maxlength="100"></div>
+  </div>
+  <div id="csd_info"></div>
+  <label class="check"><input type="checkbox" id="csd_ok"> Autorizo que mi CSD se resguarde en el PAC para timbrar los comprobantes que yo emita desde Folia. Puedo revocarlo en el portal del SAT en cualquier momento.</label>
+  <p class="ferr" id="csd_err" hidden></p>
+  <footer class="mf"><button class="btn ghost" data-a="csdCerrar">Cancelar</button><button class="btn" data-a="csdSubir">Validar y guardar en el PAC</button></footer>`);
+}
+function limpiarCSD() {
+  ['csd_cer', 'csd_key', 'csd_pass'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  if (CSD_TMP) { CSD_TMP.cer = CSD_TMP.key = null; } CSD_TMP = null;
+}
+const leerB64Archivo = f => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => ko(r.error); r.readAsDataURL(f); });
+function csdError(m) { const e = $('#csd_err'); if (e) { e.hidden = !m; e.textContent = m || ''; } }
+
+A2.csdCer = async el => {
+  const f = el.files && el.files[0], box = $('#csd_info'); csdError('');
+  if (!f || !CSD_TMP) return;
+  if (f.size > 10000) { csdError('El .cer pesa demasiado: ¿es el archivo correcto?'); el.value = ''; return; }
+  try {
+    const info = leerCertificado(new Uint8Array(await f.arrayBuffer())), em = EM(), avisos = [];
+    if (info.tipo !== 'CSD') avisos.push(['bad', 'Este certificado es de e.firma (FIEL). Para facturar necesitas el CSD; se tramita en el portal del SAT con tu e.firma.']);
+    if (info.rfc !== em.rfc.toUpperCase()) avisos.push(['bad', `El certificado es del RFC ${info.rfc}, pero el emisor activo es ${em.rfc}.`]);
+    if (info.hasta && new Date(info.hasta) < new Date()) avisos.push(['warn', `El certificado venció el ${fmtDate(info.hasta)}. En producción no se podrá usar.`]);
+    CSD_TMP.info = info; CSD_TMP.cer = f;
+    box.innerHTML = `<div class="tw"><table><tbody><tr><th>Titular</th><td>${esc(info.nombre)}</td></tr><tr><th>RFC</th><td class="mono">${esc(info.rfc)}</td></tr><tr><th>Sucursal</th><td>${esc(info.sucursal || '—')}</td></tr><tr><th>No. de certificado</th><td class="mono">${esc(info.noCertificado)}</td></tr><tr><th>Vigencia</th><td>${fmtDate(info.desde)} a ${fmtDate(info.hasta)}</td></tr><tr><th>Tipo</th><td>${info.tipo === 'CSD' ? chip('CSD (sello digital)', 'ok') : chip('e.firma (FIEL)', 'bad')}</td></tr></tbody></table></div>
+      ${avisos.map(a => `<div class="alert ${a[0]}"><span>${esc(a[1])}</span></div>`).join('')}`;
+  } catch (e) { CSD_TMP.cer = null; CSD_TMP.info = null; box.innerHTML = ''; csdError(e.message); el.value = ''; }
+};
+A2.csdKey = el => { const f = el.files && el.files[0]; csdError(''); if (!f || !CSD_TMP) return; if (f.size > 10000 || !/\.key$/i.test(f.name)) { csdError('Elige el archivo .key de tu CSD.'); el.value = ''; return; } CSD_TMP.key = f; };
+Object.assign(A, {
+  csdAbrir: () => abrirCSD(),
+  csdCerrar: () => { limpiarCSD(); closeModal(); },
+  csdSubir: async el => {
+    const T = CSD_TMP, em = EM(), pass = ($('#csd_pass') || {}).value || '';
+    if (!T || !T.cer || !T.info) return csdError('Elige tu archivo .cer.');
+    if (T.info.tipo !== 'CSD') return csdError('Ese certificado es de e.firma (FIEL), no un CSD.');
+    if (T.info.rfc !== em.rfc.toUpperCase()) return csdError(`El certificado es del RFC ${T.info.rfc}, no de ${em.rfc}.`);
+    if (!T.key) return csdError('Elige tu archivo .key.');
+    if (!pass) return csdError('Escribe la contraseña de la llave privada.');
+    if (!$('#csd_ok').checked) return csdError('Marca la autorización para resguardar el CSD en el PAC.');
+    el.disabled = true; el.textContent = 'Validando con el PAC…';
+    try {
+      const [cer, key] = await Promise.all([leerB64Archivo(T.cer), leerB64Archivo(T.key)]);
+      const r = await pacLlamar('csd_guardar', {rfc: em.rfc.toUpperCase(), cer, key, password: pass});
+      em.csdNo = r.csd.no_certificado; em.csdVence = String(r.csd.vence || '').slice(0, 10); await saveRec('emisor', em);
+      await pacEstado(true); limpiarCSD(); closeModal(); render();
+      toast(`CSD de ${em.rfc} guardado en el PAC (${MODO_TXT[r.csd.ambiente || 'pruebas'][0]}). Ya puedes timbrar.`, 'ok');
+    } catch (e) { csdError(e.message); el.disabled = false; el.textContent = 'Validar y guardar en el PAC'; const p = $('#csd_pass'); if (p) p.value = ''; }
+  },
+  pacReintentar: async () => { await pacEstado(true); render(); }
+});
+
+/* Perfil fiscal: sección de timbrado */
+function timbradoHTML() {
+  const em = EM(), cfg = pacCfg();
+  if (!cfg) return `<section class="block"><h2>Timbrado ante el SAT</h2><p class="muted">Modo demostración: los comprobantes llevan un folio fiscal de prueba sin validez. Para timbrar de verdad se necesita Supabase y la función de timbrado (ver <span class="mono">docs/facturacion-real.md</span>).</p></section>`;
+  if (esDemo()) return `<section class="block"><h2>Timbrado ante el SAT</h2><p class="muted">La cuenta de ejemplo solo emite en modo demostración.</p></section>`;
+  const E = PAC.estado;
+  if (!E) { pacEstado().then(() => { if (S.view === 'perfil') render(); }); return `<section class="block"><h2>Timbrado ante el SAT</h2><p class="muted">Consultando el servidor de timbrado…</p></section>`; }
+  if (!E.ok) return `<section class="block"><h2>Timbrado ante el SAT</h2><div class="alert warn"><span>${esc(E.error)} Mientras tanto se emite en modo demostración.</span><button class="link" data-a="pacReintentar">Reintentar</button></div></section>`;
+  const c = em && csdDe(em.rfc), m = MODO_TXT[E.ambiente];
+  return `<section class="block"><div class="bh"><h2>Timbrado ante el SAT</h2><span class="chip ${m[2]}">${m[0]} · ${m[1]}</span></div>
+  ${c ? `<div class="tw"><table><tbody><tr><th>CSD en el PAC</th><td>${chip('Cargado', 'ok')} <span class="mono">${esc(c.no_certificado)}</span></td></tr><tr><th>Titular</th><td>${esc(c.nombre || em.nombre)}</td></tr><tr><th>Vence</th><td>${c.vence ? fmtDate(c.vence) : '—'}</td></tr></tbody></table></div>
+    <div class="row wrap" style="margin-top:.6rem"><button class="btn ghost sm" data-a="csdAbrir">Actualizar CSD</button><span class="muted small">Los comprobantes de ${esc(em.rfc)} se timbran con el PAC${E.ambiente === 'pruebas' ? ' en su ambiente de pruebas (sin validez fiscal)' : ' y son válidos ante el SAT'}.</span></div>`
+  : `<p>Para emitir facturas válidas carga el <b>certificado de sello digital (CSD)</b> de ${esc(em ? em.rfc : 'tu emisor')}: archivos <span class="mono">.cer</span> y <span class="mono">.key</span> y su contraseña. Se tramita gratis en el portal del SAT con tu e.firma.</p>
+    <div class="row wrap" style="margin-top:.6rem"><button class="btn" data-a="csdAbrir">Cargar CSD</button><span class="muted small">Mientras no lo cargues, se emite en modo demostración.</span></div>`}
+  ${E.ambiente === 'pruebas' ? '<p class="muted small" style="margin-top:.5rem">En el ambiente de pruebas solo se aceptan los RFC y CSD de prueba del SAT (por ejemplo EKU9003173C9, contraseña 12345678a).</p>' : ''}</section>`;
+}
+const _perfilPac = VIEWS.perfil;
+VIEWS.perfil = () => _perfilPac().replace(/<section class="block"><h2>Timbrado ante el SAT<\/h2>[\s\S]*?<\/section>/, () => timbradoHTML());
+
+/* ---------- Comprobante en el formato del PAC (Facturama, CFDI 4.0) ---------- */
+const IMP_NOM = {'001': 'ISR', '002': 'IVA', '003': 'IEPS'};
+function noSoportadoPac(d) {
+  if (d.cp) return 'El complemento Carta Porte todavía no se timbra con el PAC desde Folia. Emítelo en el portal de tu PAC o usa el modo demostración.';
+  if ((d.locales || []).length) return 'Los impuestos locales todavía no se timbran con el PAC desde Folia.';
+  if (!['I', 'E', 'T'].includes(d.tipo)) return 'Este tipo de comprobante todavía no se timbra con el PAC desde Folia.';
+  return '';
+}
+function aFacturama(d, em) {
+  const k = calcDoc(d), r = d.receptor, ext = rfcTipo(r.rfc) === 'EXT';
+  const items = d.conceptos.map((c, i) => {
+    const l = k.lines[i];
+    const taxes = l.tras.map(t => t.factor === 'Exento' ? {Name: 'IVA Exento', Base: r2(t.base), Rate: 0, Total: 0, IsRetention: false}
+      : {Name: IMP_NOM[t.imp], Base: r2(t.base), Rate: num(t.tasa), Total: r2(t.importe), IsRetention: false, IsQuota: t.factor === 'Cuota'})
+      .concat(l.ret.map(t => ({Name: IMP_NOM[t.imp], Base: r2(t.base), Rate: num(t.tasa), Total: r2(t.importe), IsRetention: true})));
+    const total = r2(l.importe - l.desc + l.tras.reduce((a, t) => a + t.importe, 0) - l.ret.reduce((a, t) => a + t.importe, 0));
+    const it = {ProductCode: c.clave, Description: c.descripcion, UnitCode: c.unidad, Unit: (UNIDAD_MAP.get(c.unidad) || '').slice(0, 20) || undefined, Quantity: num(c.cantidad), UnitPrice: num(c.vu), Subtotal: r2(l.importe), TaxObject: c.objeto, Total: total};
+    if (c.noIdent) it.IdentificationNumber = c.noIdent;
+    if (l.desc > 0) it.Discount = r2(l.desc);
+    if (taxes.length) it.Taxes = taxes;
+    return it;
+  });
+  const o = {CfdiType: d.tipo, Currency: d.moneda, ExpeditionPlace: d.lugarExp, Folio: String(d.folio), Exportation: d.exportacion || '01',
+    Issuer: {Rfc: em.rfc.toUpperCase(), Name: em.nombre, FiscalRegime: em.regimen},
+    Receiver: {Rfc: r.rfc.toUpperCase(), Name: r.nombre, CfdiUse: r.uso, FiscalRegime: r.regimen, TaxZipCode: r.cp}, Items: items};
+  if (d.serie) o.Serie = d.serie;
+  if (d.tipo !== 'T') { o.PaymentForm = d.formaPago; o.PaymentMethod = d.metodoPago; }
+  if (d.condiciones) o.PaymentConditions = d.condiciones;
+  if (d.moneda !== 'MXN' && num(d.tipoCambio) > 0) o.ExchangeRate = num(d.tipoCambio);
+  if (ext) { if (r.residencia) o.Receiver.TaxResidence = r.residencia; if (r.numRegId) o.Receiver.TaxRegistrationNumber = r.numRegId; }
+  if (d.global && d.global.on) o.GlobalInformation = {Periodicity: d.global.periodicidad, Months: d.global.meses, Year: num(d.global.anio)};
+  const uuids = String((d.relacion || {}).uuids || '').split(/[\s,]+/).filter(Boolean);
+  if (d.relacion && d.relacion.tipo && uuids.length) o.Relations = {Type: d.relacion.tipo, Cfdis: uuids.map(u => ({Uuid: u.toUpperCase()}))};
+  return o;
+}
+/* Revisa que lo timbrado coincida con lo capturado (RFC, total, UUID) */
+function revisarTimbrado(xml, d, uuid) {
+  const x = new DOMParser().parseFromString(xml, 'application/xml'), comp = x.getElementsByTagNameNS('*', 'Comprobante')[0], tfd = x.getElementsByTagNameNS('*', 'TimbreFiscalDigital')[0];
+  const dif = [];
+  if (!comp || !tfd) return ['El PAC no devolvió un XML con timbre fiscal.'];
+  if ((tfd.getAttribute('UUID') || '').toUpperCase() !== String(uuid).toUpperCase()) dif.push('El UUID del XML no coincide con la respuesta del PAC.');
+  const tot = num(comp.getAttribute('Total')), esperado = calcDoc(d).total;
+  if (Math.abs(tot - esperado) > 0.011) dif.push(`El total timbrado (${money(tot, d.moneda)}) no coincide con el capturado (${money(esperado, d.moneda)}).`);
+  return dif;
+}
+
+/* ---------- Emisión: timbra con el PAC cuando el emisor tiene CSD ---------- */
+const _emitirPac = emitirDraft;
+emitirDraft = async function (d, o = {}) {
+  if (o.timbre || o.silent || o.demo || d !== S.draft) return _emitirPac(d, o);
+  await pacEstado();
+  const modo = modoTimbrado(); if (modo === 'demo') return _emitirPac(d, o);
+  const no = noSoportadoPac(d); if (no) throw new Error(no);
+  const res = await pacLlamar('timbrar', {cfdi: aFacturama(d, EM())});
+  const dif = revisarTimbrado(res.xml, d, res.uuid);
+  if (dif.length) bitaLog({fuente: 'timbrado', sev: 'warn', origen: `Editor · ${d.serie}${d.folio}`, ref: res.uuid, code: 'DIFERENCIA_PAC', diag: dif.join(' ') + ' Revisa el comprobante y, si es necesario, cancélalo con motivo 01.'});
+  const fecha = (res.xml.match(/FechaTimbrado="([^"]+)"/) || [])[1] || res.fecha || nowLocal();
+  return _emitirPac(d, Object.assign({}, o, {timbre: {uuid: res.uuid, fecha, xml: res.xml, pac: {id: res.id, ambiente: res.ambiente}}}));
+};
+/* Pagos y retenciones: todavía no se timbran con el PAC; no se mezclan comprobantes reales con demostración */
+const bloqueaReal = tipo => { const m = modoTimbrado(); if (m !== 'demo') throw new Error(`${tipo} todavía no se timbra con el PAC desde Folia. Emítelo en el portal de tu PAC mientras se agrega.`); };
+const _emitirPagoPac = emitirPago; emitirPago = async function (P) { await pacEstado(); bloqueaReal('El complemento de pagos'); return _emitirPagoPac(P); };
+if (typeof emitirRet === 'function') { const _emitirRetPac = emitirRet; emitirRet = async function (R) { await pacEstado(); bloqueaReal('La constancia de retenciones'); return _emitirRetPac(R); }; }
+
+/* Cancelación real: primero el PAC; si acepta, se actualiza el estado local */
+const _doCancelPac = A.doCancel;
+A.doCancel = async el => {
+  const c = S.cfdis.find(x => x.id === el.dataset.id);
+  if (!c || !c.pac || !c.pac.id) return _doCancelPac(el);
+  const mot = $('#cmot').value, sust = $('#csust') ? $('#csust').value : '', err = $('#cerr');
+  if (mot === '01' && !sust) { err.hidden = false; err.textContent = 'Con motivo 01 selecciona el CFDI que lo sustituye.'; return; }
+  el.disabled = true; el.textContent = 'Cancelando con el PAC…';
+  try { const r = await pacLlamar('cancelar', {pacId: c.pac.id, motivo: mot, sustituye: sust}); c.pac.cancelacion = {estado: r.estado, fecha: nowLocal()}; }
+  catch (e) { err.hidden = false; err.textContent = e.message; el.disabled = false; el.textContent = 'Cancelar CFDI'; return; }
+  el.disabled = false; return _doCancelPac(el);
+};
+
+/* Indicador del modo de timbrado en el editor */
+const _updSidePac = updateSide;
+updateSide = function () {
+  _updSidePac();
+  const b = $('#side .sidebtns'); if (!b || b.querySelector('.modotimbre')) return;
+  if (pacCfg() && !PAC.estado && !esDemo()) pacEstado().then(() => { if (['factura', 'cartaporte'].includes(S.view)) updateSide(); });
+  const m = modoTimbrado(), t = MODO_TXT[m], no = m !== 'demo' && S.draft ? noSoportadoPac(S.draft) : '';
+  b.insertAdjacentHTML('afterbegin', `<p class="modotimbre small"><span class="chip ${t[2]}">Timbrado: ${t[0]}</span> <span class="muted">${t[1]}</span>${no ? `<br><span style="color:var(--warn)">${esc(no)}</span>` : ''}</p>`);
+};
+/* Al cambiar de cuenta se olvida el estado del PAC */
+const _logoutPac = logout;
+logout = function () { PAC.estado = null; PAC.cargando = null; limpiarCSD(); return _logoutPac.apply(this, arguments); };
+
+/* En el ambiente de pruebas el PAC acepta los CSD de prueba del SAT aunque estén vencidos: ahí es aviso, no bloqueo */
+const _validarPac = validar;
+validar = function (d, em) {
+  const v = _validarPac(d, em);
+  if (modoTimbrado() === 'pruebas') { const i = v.E.findIndex(e => /CSD está vencido/.test(e.m)); if (i >= 0) { const [e] = v.E.splice(i, 1); v.W.push(Object.assign({}, e, {m: e.m + ' (ambiente de pruebas: se permite).'})); } }
+  return v;
+};
+/* ============ SEGURIDAD DE LA SESIÓN Y DEL ALMACENAMIENTO ============
+   1. Falla cerrada: si hay una base en la nube configurada (Supabase o API) pero no conecta, NO se entra guardando
+      en el navegador sin avisar (así se perdían datos o se mezclaban equipos). Se muestra el problema.
+   2. Si folia.config.js tiene un error de sintaxis, la página lo avisa en lugar de ignorar la configuración.
+   3. Cierre de sesión por inactividad (30 min) en cuentas con servidor: la sesión de un equipo compartido no queda abierta.
+   4. Al cerrar sesión se borra del navegador la copia local del borrador (la de la nube se conserva). */
+
+const INACTIVIDAD_MIN = 30;
+const nubeConfigurada = () => !!(window.FOLIA_CONFIG && (window.FOLIA_CONFIG.supabase || window.FOLIA_CONFIG.api));
+const configRota = () => typeof window.FOLIA_CONFIG === 'undefined';
+const demoActiva = () => { try { return !!localStorage.getItem('cfdi26:__demo'); } catch (e) { return false; } };
+
+/* 1 y 2: avisos en la pantalla de acceso y bloqueo de entrada si la nube no conecta */
+const _viewAuthSeg = viewAuth;
+viewAuth = function (mode, msg) {
+  _viewAuthSeg(mode, msg);
+  const card = $('.auth-card'); if (!card) return;
+  let aviso = '';
+  if (configRota()) aviso = 'La configuración (folia.config.js) tiene un error y no se pudo leer. Las cuentas se crearían solo en este navegador: corrígela antes de usar Folia con datos reales.';
+  else if (nubeConfigurada() && !(Store.adapter && Store.adapter.remote)) aviso = `No se pudo conectar con la base de datos en la nube. Para no guardar tus datos solo en este navegador, el acceso queda bloqueado. Revisa tu conexión y recarga la página.`;
+  if (aviso) card.insertAdjacentHTML('afterbegin', `<div class="alert bad" role="alert"><span>${esc(aviso)}</span></div>`);
+};
+const _loginSeg = login;
+login = async function (id, u, keep) {
+  if (!demoActiva() && nubeConfigurada() && !(Store.adapter && Store.adapter.remote)) { viewAuth('login', 'No se pudo conectar con la base de datos en la nube. Recarga la página.'); return; }
+  const r = await _loginSeg(id, u, keep); reiniciarInactividad(); return r;
+};
+
+/* 3: inactividad */
+let inactT = null;
+function reiniciarInactividad() {
+  clearTimeout(inactT);
+  if (!S.acct || demoActiva() || !(window.FOLIA_CONFIG && window.FOLIA_CONFIG.auth)) return;
+  inactT = setTimeout(() => {
+    if (!S.acct) return;
+    logout(); viewAuth('login', `Cerramos tu sesión después de ${INACTIVIDAD_MIN} minutos sin actividad. Tu trabajo en curso quedó guardado.`);
+  }, INACTIVIDAD_MIN * 60000);
+}
+let ultimaActividad = 0;
+['click', 'keydown', 'pointerdown', 'touchstart', 'scroll'].forEach(ev => document.addEventListener(ev, () => { const t = Date.now(); if (t - ultimaActividad > 15000) { ultimaActividad = t; if (S.acct) reiniciarInactividad(); } }, {passive: true, capture: true}));
+
+/* 4: limpieza local al salir */
+const _logoutSeg = logout;
+logout = function () {
+  const acct = S.acct; clearTimeout(inactT);
+  const r = _logoutSeg.apply(this, arguments);
+  if (acct && !demoActiva()) { try { localStorage.removeItem('folia:borrador:' + acct); } catch (e) { /* sin localStorage */ } }
+  return r;
+};
 /* ============ MODO SENCILLO ============
    Menú corto con lo que se usa a diario; lo especializado queda en "Más opciones".
    No elimina funciones: solo las ordena para que la primera vista sea simple. */
@@ -7307,6 +7639,7 @@ const AYUDA_KB = [
   {k: 'kilometros distancia km mapa ruta google carta porte', q: '¿Cómo calculo los kilómetros de la Carta Porte?', a: 'En la sección **Ruta** captura el CP (y si puedes la calle) de origen y destinos, y pulsa **Calcular km con mapa**. Se llena la distancia de cada destino y el total. Con tu servidor usa **Google Maps**; sin servidor, **OpenStreetMap**. Es una estimación por carretera: revísala con **Ver la ruta en Google Maps** y corrígela si tu ruta es otra.'},
   {k: 'mercancia mercancias factura xml pdf peso cargar carta porte estimar', q: '¿Puedo llenar las mercancías con la factura?', a: 'Sí. En **Mercancías** pulsa **Cargar factura de la mercancía (XML o PDF)**. El XML se lee exacto; el PDF se lee en tu navegador y te muestra una **vista previa** para confirmar. Luego **Estimar pesos** calcula el peso sin IA con la unidad, la densidad, la descripción (\"50 kg\"), el peso por unidad de tus **Productos** o tus Carta Portes anteriores; la IA solo para lo que falte. Confirma los pesos estimados con la remisión o la báscula.'},
   {k: 'vista previa ver antes pdf borrador guardar guardado cerrar perder recuperar', q: '¿Puedo ver la factura antes de emitirla o recuperar una que no terminé?', a: 'Sí. En el editor pulsa **Vista previa**: ves el PDF tal como saldrá, con la marca *VISTA PREVIA · SIN VALIDEZ FISCAL*, y puedes descargarlo. Además, la factura se **guarda sola** mientras escribes: si cierras la página por error, al volver verás en **Inicio** el aviso **Tienes una factura sin terminar** con **Continuar**; también se recupera al abrir **Nueva factura**. Al emitirla, el borrador se borra.'},
+  {k: 'csd sello digital cer key timbrar timbrado pac validez real facturama certificado', q: '¿Cómo empiezo a facturar con validez ante el SAT?', a: 'En **Perfil fiscal → Timbrado ante el SAT** pulsa **Cargar CSD** y elige tus archivos **.cer** y **.key** del **certificado de sello digital** (no la e.firma) y su contraseña. Se guardan en la bóveda del PAC, no en Folia. Desde ese momento tus facturas de ingreso, egreso y traslado se timbran de verdad. El CSD se tramita gratis en el portal del SAT con tu e.firma.'},
   {k: 'retencion isr iva resico persona moral honorarios arrendamiento', q: '¿Cuándo retengo impuestos?', a: 'Si tú (persona física) facturas a una **persona moral**: en servicios profesionales o arrendamiento te retienen **10 % de ISR** y **2/3 del IVA** (10.6667 %). En **RESICO** la retención de ISR es **1.25 %**. Los fletes llevan retención de IVA del **4 %**.'},
   {k: 'clave producto servicio prodserv unidad catalogo sat buscar', q: '¿Cómo encuentro la clave de producto del SAT?', a: 'En el editor de factura, en el campo **Clave** escribe una palabra (p. ej. "consultoría") y elige del buscador. Si no sabes cuál, **01010101 · No existe en el catálogo** es válida en algunos casos, pero es mejor usar la específica. Guarda tus productos frecuentes en **Productos** para no buscarlos otra vez.'},
   {k: 'masiva excel lote plantilla', q: '¿Puedo facturar muchas a la vez?', a: 'Sí: en **Más opciones → Facturación masiva y Excel** descarga la plantilla, llénala (una fila por factura o concepto) y súbela. El programa revisa cada fila antes de emitir y te dice qué corregir.'},

@@ -1,0 +1,64 @@
+// Pruebas de la función de timbrado (supabase/functions/pac) y del lector de certificados.
+// Ejecuta: node tests/seguridad.test.mjs   (Node 20 o superior; no necesita dependencias)
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {manejar} from '../supabase/functions/pac/handler.js';
+import {leerCertificado} from '../supabase/functions/_shared/certsat.js';
+
+const dir = new URL('./fixtures/', import.meta.url);
+const cerBytes = fs.readFileSync(new URL('EKU9003173C9.cer', dir)), keyBytes = fs.readFileSync(new URL('EKU9003173C9.key', dir));
+const cer = cerBytes.toString('base64'), key = keyBytes.toString('base64');
+let ok = 0; const prueba = async (nombre, fn) => { await fn(); ok++; console.log('✓', nombre); };
+
+await prueba('lee el CSD de pruebas del SAT', () => {
+  const c = leerCertificado(cerBytes);
+  assert.equal(c.noCertificado, '30001000000400002434'); assert.equal(c.rfc, 'EKU9003173C9'); assert.equal(c.tipo, 'CSD'); assert.ok(c.emisorSAT);
+});
+await prueba('rechaza un .key o datos que no son certificado', () => {
+  assert.throws(() => leerCertificado(keyBytes), /no parece un certificado/); assert.throws(() => leerCertificado(Buffer.from('hola')), /no es un certificado/);
+});
+await prueba('la copia del navegador (src/certsat.js) da el mismo resultado', () => {
+  const ctx = {TextDecoder, Uint8Array, Date}; vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(new URL('../src/certsat.js', import.meta.url), 'utf8') + '\nthis.f = leerCertificado;', ctx);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.f(new Uint8Array(cerBytes)))), JSON.parse(JSON.stringify(leerCertificado(cerBytes))));
+});
+
+const filas = {csd: [], timbres: []}, logs = [];
+console.error = (...a) => logs.push(a.join(' '));
+const deps = {
+  env: {FOLIA_ORIGINS: 'https://app.ejemplo.mx', FACTURAMA_USUARIO: 'u', FACTURAMA_PASSWORD: 'p'}, leerCertificado,
+  getUser: async jwt => ({tokA: {id: 'A'}, tokB: {id: 'B'}})[jwt] || null,
+  db: {csd: {list: async (o, a) => filas.csd.filter(r => r.owner === o && r.ambiente === a), upsert: async r => { filas.csd = filas.csd.filter(x => !(x.owner === r.owner && x.rfc === r.rfc)).concat([r]); }},
+       timbres: {insert: async r => filas.timbres.push(r), get: async (o, id) => filas.timbres.find(t => t.owner === o && t.pac_id === id) || null, update: async (o, id, c) => Object.assign(filas.timbres.find(t => t.pac_id === id), c)}},
+  fetch: async (url, opt) => {
+    assert.equal(opt.headers.Authorization, 'Basic ' + Buffer.from('u:p').toString('base64'));
+    assert.ok(url.startsWith('https://apisandbox.facturama.mx/'), 'por omisión usa el ambiente de pruebas');
+    if (url.endsWith('api-lite/csds')) { const b = JSON.parse(opt.body); const bien = b.PrivateKeyPassword === '12345678a'; return new Response(JSON.stringify(bien ? {} : {Message: 'Contraseña incorrecta'}), {status: bien ? 200 : 400}); }
+    if (url.includes('api-lite/csds/')) return new Response('{}', {status: 404});
+    if (url.endsWith('api-lite/3/cfdis')) return new Response(JSON.stringify({Id: 'F1', Complement: {TaxStamp: {Uuid: 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE'}}}), {status: 201});
+    if (url.includes('cfdi/xml/issuedLite/')) return new Response(JSON.stringify({Content: Buffer.from('<x/>').toString('base64')}));
+    if (opt.method === 'DELETE') return new Response(JSON.stringify({Status: 'canceled'}));
+    return new Response('{}', {status: 500});
+  }
+};
+const pedir = async (body, {jwt = 'tokA', origin = 'https://app.ejemplo.mx', method = 'POST'} = {}) => {
+  const r = await manejar(new Request('https://x/functions/v1/pac', {method, headers: Object.assign({'content-type': 'application/json', origin}, jwt ? {authorization: 'Bearer ' + jwt} : {}), body: method === 'POST' ? JSON.stringify(body) : undefined}), deps);
+  return {status: r.status, cors: r.headers.get('access-control-allow-origin'), j: r.status === 204 ? null : await r.json()};
+};
+await prueba('CORS solo para el origen de la aplicación', async () => { assert.equal((await pedir({accion: 'estado'}, {origin: 'https://malo.com'})).status, 403); assert.equal((await pedir(null, {method: 'OPTIONS'})).cors, 'https://app.ejemplo.mx'); });
+await prueba('sin sesión no hay acceso', async () => assert.equal((await pedir({accion: 'estado'}, {jwt: ''})).status, 401));
+await prueba('no acepta un CSD de otro RFC', async () => assert.equal((await pedir({accion: 'csd_guardar', rfc: 'XIA190128J61', cer, key, password: '12345678a'})).status, 400));
+await prueba('el PAC valida la contraseña', async () => assert.equal((await pedir({accion: 'csd_guardar', rfc: 'EKU9003173C9', cer, key, password: 'mala'})).status, 422));
+await prueba('guarda el CSD en el PAC y solo metadatos en la base', async () => {
+  const r = await pedir({accion: 'csd_guardar', rfc: 'EKU9003173C9', cer, key, password: '12345678a'});
+  assert.equal(r.status, 200); assert.equal(r.j.csd.no_certificado, '30001000000400002434');
+  assert.ok(!JSON.stringify(filas).includes('12345678a') && !JSON.stringify(filas).includes(key.slice(0, 40)));
+});
+await prueba('otro usuario no puede timbrar con ese RFC', async () => assert.equal((await pedir({accion: 'timbrar', cfdi: {Issuer: {Rfc: 'EKU9003173C9'}, Items: [{}]}}, {jwt: 'tokB'})).status, 403));
+await prueba('el dueño sí timbra y se registra el timbre', async () => { const r = await pedir({accion: 'timbrar', cfdi: {Issuer: {Rfc: 'EKU9003173C9'}, Items: [{}]}}); assert.equal(r.status, 200); assert.equal(r.j.uuid, 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE'); assert.equal(filas.timbres.length, 1); });
+await prueba('otro usuario no puede cancelar lo ajeno', async () => assert.equal((await pedir({accion: 'cancelar', pacId: 'F1', motivo: '02'}, {jwt: 'tokB'})).status, 404));
+await prueba('motivo 01 exige el UUID sustituto', async () => assert.equal((await pedir({accion: 'cancelar', pacId: 'F1', motivo: '01'})).status, 400));
+await prueba('el dueño cancela', async () => assert.equal((await pedir({accion: 'cancelar', pacId: 'F1', motivo: '02'})).status, 200));
+await prueba('los registros de error nunca llevan el CSD ni la contraseña', () => assert.ok(!logs.join(' ').includes('12345678a')));
+console.log(`\n${ok} pruebas correctas`);

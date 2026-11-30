@@ -122,12 +122,12 @@ async function fileToPng(file, max = 360) {
   return {png, w, h};
 }
 
-/* QR del SAT: se carga la librería qrcode-generator bajo demanda */
+/* QR del SAT: se carga la librería qrcode-generator 1.4.4 (MIT, incluida en vendor/qrcode) bajo demanda */
 let QRLIB = null;
 function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = () => res(); s.onerror = () => rej(new Error('load')); document.head.appendChild(s); }); }
 function qrLib() {
   if (window.qrcode) return Promise.resolve(window.qrcode);
-  if (!QRLIB) QRLIB = (async () => { for (const u of ['https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js', 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js']) { try { await loadScript(u); if (window.qrcode) return window.qrcode; } catch (e) {} } return null; })();
+  if (!QRLIB) QRLIB = (async () => { for (const u of ['vendor/qrcode/qrcode.js']) { try { await loadScript(u); if (window.qrcode) return window.qrcode; } catch (e) {} } return null; })();
   return QRLIB;
 }
 async function qrMatrix(text) { const q = await qrLib(); if (!q) return null; try { const o = q(0, 'M'); o.addData(text); o.make(); const n = o.getModuleCount(); return Array.from({length: n}, (_, r) => Array.from({length: n}, (_, c) => o.isDark(r, c))); } catch (e) { return null; } }

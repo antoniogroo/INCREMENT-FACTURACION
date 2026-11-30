@@ -37,11 +37,19 @@ window.FOLIA_CONFIG = {
   const SUPABASE_URL = 'https://hcfvcuwqbjpjbbtrdhde.supabase.co';
   const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhjZnZjdXdxYmpwamJidHJkaGRlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwNjUyNTYsImV4cCI6MjExMTY0MTI1Nn0.8PlqDIyO8F2wAMQQOblVMv5dVNByTDJYn-SrmyIXomA';
   let cliente;
-  const sb = () => cliente || (cliente = import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm')
-    .then(m => m.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)));
+  // supabase-js 2.45.4 va incluido en vendor/supabase (sin CDN de terceros: nadie más puede servir código a esta página)
+  const cargar = () => window.supabase ? Promise.resolve(window.supabase) : new Promise((ok, ko) => {
+    const s = document.createElement('script'); s.src = 'vendor/supabase/supabase.js';
+    s.onload = () => window.supabase ? ok(window.supabase) : ko(new Error('No se pudo cargar supabase-js'));
+    s.onerror = () => ko(new Error('No se pudo cargar supabase-js')); document.head.appendChild(s);
+  });
+  const sb = () => cliente || (cliente = cargar().then(m => m.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)));
   const token = async () => { const {data} = await (await sb()).auth.getSession(); return data.session ? data.session.access_token : null; };
 
   window.FOLIA_CONFIG.supabase = {url: SUPABASE_URL, anonKey: SUPABASE_ANON_KEY, table: 'folia_docs', getToken: token};
+  // Timbrado real: función de servidor "pac" (supabase/functions/pac). Guarda el CSD en la bóveda del PAC y timbra.
+  // Mientras no esté desplegada, la página sigue emitiendo en modo demostración.
+  window.FOLIA_CONFIG.pac = {endpoint: SUPABASE_URL + '/functions/v1/pac', getToken: token};
   // La contraseña la valida Supabase Auth (nunca el navegador) cuando hay base compartida:
   window.FOLIA_CONFIG.auth = {
     async signUp({email, password, nombre}) {
