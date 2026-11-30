@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Solicita tu factura</title>
+<meta name="description" content="Captura tus datos fiscales y el número de tu ticket para recibir tu factura CFDI 4.0.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#fafafa;--surface:#fff;--surface-2:#f2f2f2;--fg:#171717;--muted:#6b6b6b;--line:#e6e6e6;--bad:#b42318;--bad-bg:#fde4e1;--ok:#15703a;--ok-bg:#dff3e6}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f0f0f;--surface:#171717;--surface-2:#202020;--fg:#ededed;--muted:#9a9a9a;--line:#2a2a2a;--bad:#ff8577;--bad-bg:#3d1714;--ok:#5fd68a;--ok-bg:#12331f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f0f0f;--surface:#171717;--surface-2:#202020;--fg:#ededed;--muted:#9a9a9a;--line:#2a2a2a;--bad:#ff8577;--bad-bg:#3d1714;--ok:#5fd68a;--ok-bg:#12331f;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "Inter",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:34rem;margin:0 auto;padding:2.5rem max(16px,env(safe-area-inset-left,0px)) 3rem max(16px,env(safe-area-inset-right,0px))}
+h1{font-size:1.7rem;letter-spacing:-.02em;margin:.3rem 0 .4rem;line-height:1.2}
+.eyebrow{font-size:.75rem;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:0}
+p{margin:0}.muted{color:var(--muted)}
+form{margin-top:1.6rem;display:grid;gap:1rem;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:1.3rem}
+fieldset{border:0;padding:0;margin:0;display:grid;gap:.85rem}
+legend{font-weight:600;margin-bottom:.6rem}
+.fld{display:grid;gap:.3rem;min-width:0}
+.fld label{font-size:.8rem;font-weight:500;color:var(--muted)}
+.fld small{color:var(--muted);font-size:.78rem}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem}
+input,select{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:.6rem .7rem;width:100%;min-width:0}
+input:focus,select:focus{outline:none;border-color:var(--fg);box-shadow:0 0 0 3px var(--surface-2)}
+.up{text-transform:uppercase;font-family:ui-monospace,Menlo,Consolas,monospace}
+button{font:inherit;font-weight:500;border:0;border-radius:8px;padding:.75rem 1rem;background:var(--fg);color:var(--bg);cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}
+.msg{border-radius:10px;padding:.8rem 1rem;font-size:.92rem}
+.msg.bad{background:var(--bad-bg);color:var(--bad)}.msg.ok{background:var(--ok-bg);color:var(--ok)}
+.hr{height:1px;background:var(--line)}
+footer{margin-top:1.4rem;font-size:.8rem;color:var(--muted);text-align:center}
+@media (max-width:480px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">Factura electrónica CFDI 4.0</p>
+  <h1 id="titulo">Solicita tu factura</h1>
+  <p class="muted" id="intro">Escribe los datos tal como aparecen en tu Constancia de Situación Fiscal.</p>
+  <div id="estado" class="msg bad" hidden style="margin-top:1.2rem"></div>
+  <form id="f" novalidate hidden>
+    <fieldset><legend>Tu compra</legend>
+      <div class="two">
+        <div class="fld"><label for="ticket">Número de ticket o de pedido</label><input id="ticket" required maxlength="40" autocomplete="off"></div>
+        <div class="fld"><label for="total">Total pagado (con IVA)</label><input id="total" required inputmode="decimal" placeholder="0.00"></div>
+      </div>
+      <div class="two">
+        <div class="fld"><label for="fecha">Fecha de compra</label><input id="fecha" type="date"></div>
+        <div class="fld"><label for="forma">¿Cómo pagaste?</label><select id="forma"><option value="">Selecciona…</option><option value="01">Efectivo</option><option value="04">Tarjeta de crédito</option><option value="28">Tarjeta de débito</option><option value="03">Transferencia</option></select></div>
+      </div>
+    </fieldset>
+    <div class="hr"></div>
+    <fieldset><legend>Tus datos fiscales</legend>
+      <div class="fld"><label for="rfc">RFC</label><input id="rfc" class="up" required maxlength="13" autocomplete="off"></div>
+      <div class="fld"><label for="nombre">Nombre o razón social</label><input id="nombre" class="up" required maxlength="254"><small>Sin "S.A. de C.V." ni otro régimen societario.</small></div>
+      <div class="two">
+        <div class="fld"><label for="cp">Código postal fiscal</label><input id="cp" required inputmode="numeric" maxlength="5"></div>
+        <div class="fld"><label for="regimen">Régimen fiscal</label><select id="regimen" required></select></div>
+      </div>
+      <div class="fld"><label for="uso">Uso del CFDI</label><select id="uso" required></select></div>
+      <div class="fld"><label for="email">Correo para recibir tu factura</label><input id="email" type="email" autocomplete="email"></div>
+    </fieldset>
+    <div id="err" class="msg bad" hidden></div>
+    <button id="enviar">Solicitar factura</button>
+  </form>
+  <footer>Tus datos se envían solo al negocio que emitirá tu factura.</footer>
+</main>
+<script src="folia.config.js"></script>
+<script>
+(function () {
+  var REGIMEN = [['601','General de Ley Personas Morales','M'],['603','Personas Morales con Fines no Lucrativos','M'],['605','Sueldos y Salarios e Ingresos Asimilados a Salarios','F'],['606','Arrendamiento','F'],['607','Régimen de Enajenación o Adquisición de Bienes','F'],['608','Demás ingresos','F'],['610','Residentes en el Extranjero sin Establecimiento Permanente en México','A'],['611','Ingresos por Dividendos (socios y accionistas)','F'],['612','Personas Físicas con Actividades Empresariales y Profesionales','F'],['614','Ingresos por intereses','F'],['615','Régimen de los ingresos por obtención de premios','F'],['616','Sin obligaciones fiscales','F'],['620','Sociedades Cooperativas de Producción que optan por diferir sus ingresos','M'],['621','Incorporación Fiscal','F'],['622','Actividades Agrícolas, Ganaderas, Silvícolas y Pesqueras','M'],['623','Opcional para Grupos de Sociedades','M'],['624','Coordinados','M'],['625','Régimen de las Actividades Empresariales con ingresos a través de Plataformas Tecnológicas','F'],['626','Régimen Simplificado de Confianza','A']];
+  var USO = [['G01','Adquisición de mercancías'],['G02','Devoluciones, descuentos o bonificaciones'],['G03','Gastos en general'],['I01','Construcciones'],['I02','Mobiliario y equipo de oficina por inversiones'],['I04','Equipo de computo y accesorios'],['I08','Otra maquinaria y equipo'],['D01','Honorarios médicos, dentales y gastos hospitalarios'],['D02','Gastos médicos por incapacidad o discapacidad'],['D10','Pagos por servicios educativos (colegiaturas)'],['S01','Sin efectos fiscales'],['CP01','Pagos']];
+  var $ = function (id) { return document.getElementById(id); };
+  var api = (window.FOLIA_CONFIG && window.FOLIA_CONFIG.api && window.FOLIA_CONFIG.api.baseUrl) || '';
+  var codigo = new URLSearchParams(location.search).get('c') || '';
+  function aviso(t) { var e = $('estado'); e.textContent = t; e.hidden = false; }
+  function tipoRfc(r) { return /^[A-ZÑ&]{4}\d{6}[A-Z0-9]{3}$/.test(r) ? 'F' : /^[A-ZÑ&]{3}\d{6}[A-Z0-9]{3}$/.test(r) ? 'M' : ''; }
+  function llenar(sel, list) { sel.innerHTML = '<option value="">Selecciona…</option>' + list.map(function (x) { return '<option value="' + x[0] + '">' + x[0] + ' · ' + x[1].replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</option>'; }).join(''); }
+  function regimenes() { var t = tipoRfc($('rfc').value.trim().toUpperCase()), v = $('regimen').value; llenar($('regimen'), REGIMEN.filter(function (x) { return !t || x[2] === 'A' || x[2] === t; })); $('regimen').value = v; }
+  llenar($('uso'), USO); $('uso').value = 'G03'; regimenes();
+  $('rfc').addEventListener('input', regimenes);
+  if (!api || !codigo) { aviso(!codigo ? 'Este enlace está incompleto. Pide al negocio su enlace de facturación.' : 'Este sitio aún no tiene configurado su servidor de facturación.'); return; }
+  fetch(api + '/portal/' + encodeURIComponent(codigo)).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.detail || 'Enlace no válido.'); return j; }); })
+    .then(function (j) { $('titulo').textContent = 'Solicita tu factura a ' + j.nombre; document.title = 'Factura · ' + j.nombre; $('f').hidden = false; })
+    .catch(function (e) { aviso(e.message || 'No se pudo abrir el portal. Inténtalo más tarde.'); });
+  $('f').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var err = $('err'); err.hidden = true;
+    var d = {ticket: $('ticket').value.trim(), total: Number($('total').value.replace(/[$,\s]/g, '')), fecha: $('fecha').value || null, forma: $('forma').value || null,
+      rfc: $('rfc').value.trim().toUpperCase(), nombre: $('nombre').value.trim().toUpperCase(), cp: $('cp').value.trim(), regimen: $('regimen').value, uso: $('uso').value, email: $('email').value.trim() || null};
+    var falta = [];
+    if (!d.ticket) falta.push('número de ticket'); if (!(d.total > 0)) falta.push('total'); if (!tipoRfc(d.rfc)) falta.push('RFC válido');
+    if (!d.nombre) falta.push('nombre'); if (!/^\d{5}$/.test(d.cp)) falta.push('código postal de 5 dígitos'); if (!d.regimen) falta.push('régimen'); if (!d.uso) falta.push('uso del CFDI');
+    if (falta.length) { err.textContent = 'Revisa: ' + falta.join(', ') + '.'; err.hidden = false; return; }
+    var b = $('enviar'); b.disabled = true; b.textContent = 'Enviando…';
+    fetch(api + '/portal/' + encodeURIComponent(codigo) + '/solicitudes', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(d)})
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : 'Revisa que los datos estén completos y bien escritos.'); }); })
+      .then(function () { $('f').hidden = true; var e = $('estado'); e.className = 'msg ok'; e.textContent = 'Listo. Recibimos tu solicitud' + (d.email ? ' y te enviaremos la factura a ' + d.email : '') + '.'; e.hidden = false; })
+      .catch(function (e) { err.textContent = e.message; err.hidden = false; b.disabled = false; b.textContent = 'Solicitar factura'; });
+  });
+})();
+</script>
+</body>
+</html>

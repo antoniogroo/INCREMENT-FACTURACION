@@ -42,7 +42,8 @@ const CB_LISTS = {
 };
 /* Sugerencias para campos de texto libre con catálogo enorme */
 const CB_SUGGEST = {
-  bienes: q => { if (!PSCP.list) { const pr = pscpLoad(); if (pr && pr.then) pr.then(() => cbRefresh()); return null; } if (!cbNorm(q)) return []; return psCpBuscar(q, 60).map(p => [p[0], p[1] + (p[2] === '1' ? ' · material peligroso' : p[2] === '0,1' ? ' · puede ser peligroso' : '')]); },
+  bienes: q => { if (!PSCP.list && PSCP.err) { psLoad(); return cbNorm(q) ? psBuscar(q, 60).map(p => [p[0], p[1]]) : []; } /* sin c_ClaveProdServCP: busca en c_ClaveProdServ */
+    if (!PSCP.list) { const pr = pscpLoad(); if (pr && pr.then) pr.then(() => cbRefresh()); return null; } if (!cbNorm(q)) return []; return psCpBuscar(q, 60).map(p => [p[0], p[1] + (p[2] === '1' ? ' · material peligroso' : p[2] === '0,1' ? ' · puede ser peligroso' : '')]); },
   mp: q => {
     if (!PSCP.mp) { const pr = pscpLoad(); if (pr && pr.then) pr.then(() => cbRefresh()); return null; }
     const qn = cbNorm(q).replace(/^un\s*/, ''), out = [];

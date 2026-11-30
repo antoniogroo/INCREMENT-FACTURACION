@@ -11,6 +11,13 @@ Implementa exactamente lo que espera el adaptador 'api' de src/storage.js:
   DELETE /docs/{id}
   GET    /docs?acct=&coll=         -> [{data}, ...]
   POST   /ia/chat  {messages, contexto}  -> {respuesta}   (asistente de ayuda; requiere ANTHROPIC_API_KEY)
+  POST   /ia/borrador {texto}            -> {cliente, conceptos, metodoPago, formaPago, nota}
+  GET|PUT /portal                        -> {codigo, nombre}   (portal de autofacturación del usuario)
+  GET    /portal/solicitudes             -> [solicitud, ...]
+  DELETE /portal/solicitudes/{id}
+  Públicos (sin sesión, para autofactura.html):
+  GET    /portal/{codigo}                -> {nombre}
+  POST   /portal/{codigo}/solicitudes    {ticket, total, rfc, nombre, regimen, cp, uso, email, forma}
 
 Ejecutar:
   pip install -r requirements.txt
@@ -26,7 +33,7 @@ import secrets
 import sqlite3
 import time
 from contextlib import contextmanager
-from typing import Literal
+from typing import Literal, Optional
 
 import anthropic
 
@@ -62,6 +69,9 @@ with db() as c:
         create table if not exists docs (user_id integer not null, id text not null, acct text not null default '', coll text not null default '',
                                          data text not null, updated real, primary key (user_id, id));
         create index if not exists docs_ac on docs (user_id, acct, coll);
+        create table if not exists portales (user_id integer primary key, codigo text unique not null, nombre text not null);
+        create table if not exists solicitudes (id text primary key, user_id integer not null, data text not null, creada real not null);
+        create index if not exists solicitudes_u on solicitudes (user_id, creada);
         """
     )
 
@@ -183,7 +193,9 @@ Responde en español de México, en lenguaje sencillo para alguien que no es con
 (máximo unas 120 palabras salvo que pidan detalle). Usa listas cortas cuando haya pasos.
 Cuando la pregunta sea sobre cómo hacer algo en el programa, indica dónde: el menú tiene Inicio, Nueva factura, \
 Cobros (complemento de pago), Comprobantes, Clientes, Productos y "Más opciones" (Carta Porte, Retenciones, \
-Series y folios, Facturación masiva, Flota y rutas, Guía, Perfil fiscal).
+Series y folios, Recurrentes, Autofacturación, Facturación masiva, Flota y rutas, Guía, Perfil fiscal). \
+Funciones útiles: en Inicio "Crear una factura escribiéndola" y "Cobros vencidos"; en cada comprobante \
+"Enviar al cliente", "Recordar cobro", "Hacer recurrente" y "Duplicar".
 Si algo depende de la situación fiscal particular, dilo y sugiere confirmarlo con su contador. \
 No inventes claves ni reglas del SAT: si no estás seguro, dilo.
 El mensaje del sistema puede incluir el contexto de la pantalla del usuario en JSON; úsalo solo como referencia."""
@@ -236,3 +248,156 @@ def ia_chat(body: Chat, uid: int = Depends(current_user)):
         return {"respuesta": "No puedo ayudarte con esa pregunta. Intenta reformularla o consulta a tu contador."}
     texto = "".join(b.text for b in resp.content if b.type == "text").strip()
     return {"respuesta": texto or "No obtuve respuesta. Inténtalo de nuevo."}
+
+
+BORRADOR_ESQUEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["cliente", "conceptos", "metodoPago", "formaPago", "nota"],
+    "properties": {
+        "cliente": {"type": "string", "description": "Nombre o RFC del cliente tal como lo escribió la persona; vacío si no lo dijo"},
+        "conceptos": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["descripcion", "cantidad", "precioUnitario"],
+                "properties": {
+                    "descripcion": {"type": "string"},
+                    "cantidad": {"type": "number"},
+                    "precioUnitario": {"type": "number", "description": "Precio por unidad sin IVA; 0 si no lo dijo"},
+                },
+            },
+        },
+        "metodoPago": {"type": "string", "enum": ["PUE", "PPD", ""]},
+        "formaPago": {"type": "string", "description": "Clave c_FormaPago de dos dígitos (01 efectivo, 03 transferencia, 04 tarjeta de crédito, 28 tarjeta de débito, 99 por definir) o vacío"},
+        "nota": {"type": "string", "description": "Aclaración breve si algo no quedó claro; vacío si todo está claro"},
+    },
+}
+BORRADOR_INSTRUCCIONES = (
+    "Convierte la descripción de una factura mexicana (CFDI 4.0) en datos estructurados. "
+    'Si el precio incluye IVA ("con IVA", "IVA incluido"), divídelo entre 1.16. '
+    '"A crédito", "me paga después" o "en parcialidades" es PPD con forma 99; "ya me pagó" o "de contado" es PUE. '
+    "No inventes datos que no estén en el texto. La nota va en español de México."
+)
+
+
+class Borrador(BaseModel):
+    texto: str = Field(min_length=3, max_length=2000)
+
+
+@app.post("/ia/borrador")
+def ia_borrador(body: Borrador, uid: int = Depends(current_user)):
+    try:
+        resp = ia_client().beta.messages.create(
+            model=IA_MODEL,
+            max_tokens=16000,
+            system=BORRADOR_INSTRUCCIONES,
+            output_config={"effort": "low", "format": {"type": "json_schema", "schema": BORRADOR_ESQUEMA}},
+            betas=["server-side-fallback-2026-07-01"],
+            fallbacks="default",
+            messages=[{"role": "user", "content": body.texto}],
+        )
+    except anthropic.AuthenticationError:
+        raise HTTPException(503, "El asistente no está configurado (revisa ANTHROPIC_API_KEY en el servidor).")
+    except anthropic.RateLimitError:
+        raise HTTPException(429, "Hay muchas solicitudes seguidas. Espera unos segundos e inténtalo de nuevo.")
+    except anthropic.APIStatusError as e:
+        raise HTTPException(502, f"El asistente no respondió ({e.status_code}). Inténtalo de nuevo.")
+    except anthropic.APIConnectionError:
+        raise HTTPException(503, "No se pudo conectar con el asistente. Inténtalo de nuevo.")
+    if resp.stop_reason == "refusal":
+        raise HTTPException(422, "No se pudo interpretar ese texto. Escríbelo de otra forma.")
+    if resp.stop_reason == "max_tokens":
+        raise HTTPException(422, "El texto es demasiado largo. Divide la factura en partes más cortas.")
+    texto = next((b.text for b in resp.content if b.type == "text"), "")
+    try:
+        return json.loads(texto)
+    except json.JSONDecodeError:
+        raise HTTPException(502, "El asistente devolvió una respuesta incompleta. Inténtalo de nuevo.")
+
+
+# ------------------------------------------------------------------
+# Portal de autofacturación: tus clientes envían sus datos desde
+# autofactura.html y tú emites desde la vista "Autofacturación".
+# ------------------------------------------------------------------
+MAX_PENDIENTES = 500
+
+
+class Portal(BaseModel):
+    nombre: str = Field(min_length=1, max_length=254)
+
+
+class Solicitud(BaseModel):
+    ticket: str = Field(min_length=1, max_length=40)
+    total: float = Field(gt=0, le=1_000_000_000)
+    rfc: str = Field(pattern=r"^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$")
+    nombre: str = Field(min_length=1, max_length=254)
+    regimen: str = Field(pattern=r"^\d{3}$")
+    cp: str = Field(pattern=r"^\d{5}$")
+    uso: str = Field(pattern=r"^[A-Z]\d{2}$|^CP01$|^CN01$")
+    email: Optional[EmailStr] = None
+    forma: Optional[str] = Field(default=None, pattern=r"^\d{2}$")
+    fecha: Optional[str] = Field(default=None, max_length=10)
+
+
+def portal_de(uid: int):
+    with db() as c:
+        return c.execute("select codigo, nombre from portales where user_id = ?", (uid,)).fetchone()
+
+
+@app.get("/portal")
+def get_portal(uid: int = Depends(current_user)):
+    p = portal_de(uid)
+    return {"codigo": p["codigo"], "nombre": p["nombre"]} if p else {}
+
+
+@app.put("/portal")
+def put_portal(body: Portal, uid: int = Depends(current_user)):
+    p = portal_de(uid)
+    codigo = p["codigo"] if p else secrets.token_urlsafe(8)
+    with db() as c:
+        c.execute("insert into portales values (?,?,?) on conflict(user_id) do update set nombre = excluded.nombre", (uid, codigo, body.nombre.strip()))
+    return {"codigo": codigo, "nombre": body.nombre.strip()}
+
+
+@app.get("/portal/solicitudes")
+def list_solicitudes(uid: int = Depends(current_user)):
+    with db() as c:
+        rows = c.execute("select id, data, creada from solicitudes where user_id = ? order by creada desc", (uid,)).fetchall()
+    return [dict(json.loads(r["data"]), id=r["id"], creada=time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(r["creada"]))) for r in rows]
+
+
+@app.delete("/portal/solicitudes/{sol_id}", status_code=204)
+def del_solicitud(sol_id: str, uid: int = Depends(current_user)):
+    with db() as c:
+        c.execute("delete from solicitudes where user_id = ? and id = ?", (uid, sol_id))
+    return Response(status_code=204)
+
+
+@app.get("/portal/{codigo}")
+def info_portal(codigo: str):
+    with db() as c:
+        p = c.execute("select nombre from portales where codigo = ?", (codigo,)).fetchone()
+    if not p:
+        raise HTTPException(404, "Este enlace de facturación no existe o ya no está activo.")
+    return {"nombre": p["nombre"]}
+
+
+@app.post("/portal/{codigo}/solicitudes", status_code=201)
+def crear_solicitud(codigo: str, body: Solicitud):
+    with db() as c:
+        p = c.execute("select user_id from portales where codigo = ?", (codigo,)).fetchone()
+        if not p:
+            raise HTTPException(404, "Este enlace de facturación no existe o ya no está activo.")
+        n = c.execute("select count(*) from solicitudes where user_id = ?", (p["user_id"],)).fetchone()[0]
+        if n >= MAX_PENDIENTES:
+            raise HTTPException(429, "El negocio tiene muchas solicitudes pendientes. Inténtalo más tarde.")
+        dup = c.execute("select 1 from solicitudes where user_id = ? and json_extract(data, '$.ticket') = ?", (p["user_id"], body.ticket.strip())).fetchone()
+        if dup:
+            raise HTTPException(409, "Ya recibimos una solicitud para ese ticket.")
+        data = body.model_dump()
+        data["ticket"] = body.ticket.strip()
+        data["nombre"] = body.nombre.strip().upper()
+        c.execute("insert into solicitudes values (?,?,?,?)", (secrets.token_urlsafe(12), p["user_id"], json.dumps(data, ensure_ascii=False), time.time()))
+    return {"ok": True}

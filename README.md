@@ -65,9 +65,19 @@ Al asistente solo se le envía la pantalla actual, el régimen del emisor y los 
 - En Inicio se ven cuatro accesos directos en lenguaje simple ("Vendí y ya me pagaron"…); el resto, con "Ver más tipos de comprobante".
 - Diseño minimalista en blanco y negro con modo oscuro automático. Los estilos están en `src/head.html`.
 
-## Pendiente
+## Funciones para cobrar y facturar más rápido
 
-- Faltan en `data/` los catálogos `prodserv.json` (c_ClaveProdServ) y `prodservcp.json` (c_ClaveProdServCP): sin ellos, el buscador completo de claves del SAT no carga (el resto funciona).
+- **Crear una factura escribiéndola** (Inicio): "Factura a Xenon 3 horas de consultoría a 1,200, transferencia" arma un borrador con tus clientes y productos guardados. Con IA si está configurada (`POST /ia/borrador`); si no, con un lector simple.
+- **Facturas recurrentes**: en un comprobante, *Hacer recurrente*. Aparecen en Inicio cuando toca emitirlas y la siguiente fecha se programa sola al emitir.
+- **Cobros vencidos** (Inicio): facturas PPD que pasaron los días de crédito del cliente (30 si no tiene).
+- **Enviar al cliente / Recordar cobro**: mensaje listo para WhatsApp o correo desde cada comprobante.
+- **Validación del RFC**: avisa si el dígito verificador no coincide (error de captura). Para consultar al SAT o a tu PAC define `FOLIA_CONFIG.validarRFC = async (rfc, nombre, cp) => ({ok, mensaje})`.
+- **Portal de autofacturación** (`autofactura.html`): tus clientes capturan ticket y datos fiscales; tú emites desde *Más opciones → Autofacturación*. Requiere el servidor FastAPI.
+
+## Catálogos
+
+- `data/prodserv.json`: c_ClaveProdServ (52,513 claves, revisión del 31/12/2025). Para actualizarlo, convierte el Excel del SAT con la primera hoja `c_ClaveProdServ` al formato `[clave, descripción, IVA, IEPS, palabras similares]`.
+- **Falta** `data/prodservcp.json` (c_ClaveProdServCP de Carta Porte, formato `[clave, descripción, material peligroso "0"/"1"/"0,1", palabras similares]`). Mientras no esté, el buscador de bienes de Carta Porte usa el catálogo general y el de materiales peligrosos sigue funcionando.
 
 ## Seguridad
 - Sin backend, la contraseña se guarda con sal y SHA-256 en el propio navegador: protege contra miradas casuales, no contra alguien con acceso al equipo.
