@@ -17,7 +17,7 @@ La librería `phpcfdi/finkok` decidió **no** implementar `sign_stamp` porque im
 |---|---|---|---|
 | 1 | **Robo o uso indebido del CSD** | El `.cer`, el `.key` y la contraseña viajan una sola vez por HTTPS a la función `pac`, que los entrega a la bóveda del PAC. No se guardan en el navegador, en el borrador automático, en la base ni en los registros. Los campos se vacían al terminar. | Hecho |
 | 2 | **Un usuario timbra con el CSD de otro** (todos los CSD están en la misma cuenta del PAC) | La función solo timbra con un RFC cuyo CSD cargó ese mismo usuario (tabla `folia_csd`, que solo escribe la función). Solo se puede cancelar lo que el mismo usuario timbró (`folia_timbres`). | Hecho |
-| 3 | **Credenciales del PAC expuestas** | Viven solo como secretos de la función en Supabase y nunca llegan al navegador. La clave `anon` es pública por diseño; la `service_role` solo la usa la función. | Hecho |
+| 3 | **Credenciales del PAC expuestas** | Viven solo como secretos de la función en Supabase y nunca llegan al navegador. La clave `anon` es pública por diseño; la `service_role` solo la usa la función. Con Facturapi, la llave Live de cada organización se guarda cifrada (AES-GCM, secreto `FOLIA_CIFRADO`) en `folia_pac_orgs`, una tabla sin acceso desde el navegador; la de pruebas no se guarda. | Hecho |
 | 4 | **XSS** (código inyectado que robe la sesión o la contraseña del CSD) | Todo texto se escapa al pintarse y no hay manejadores en línea ni `eval`. La **CSP** solo permite el script de la página (por su huella SHA-256) y archivos propios, y las conexiones quedan limitadas a Supabase y OpenStreetMap. | Hecho |
 | 5 | **Cadena de suministro** (una CDN comprometida que sirva código malicioso) | supabase-js, pdf.js y qrcode-generator van incluidos en `vendor/`, con versión fija. La página ya no carga código de terceros. | Hecho |
 | 6 | **Clickjacking** (incrustar la página en un marco oculto) | Protección en el script; GitHub Pages no permite la cabecera `frame-ancestors`. | Hecho (parcial, ver recomendaciones) |
@@ -28,7 +28,7 @@ La librería `phpcfdi/finkok` decidió **no** implementar `sign_stamp` porque im
 | 11 | **Comprobante distinto a lo capturado** (error de mapeo hacia el PAC) | Tras timbrar se comparan el UUID y el total del XML. Si no coinciden, se registra en la bitácora para cancelar con motivo 01. Primero se prueba todo en el sandbox. | Hecho |
 | 12 | **Mezclar comprobantes reales con de demostración** | Con CSD cargado, los tipos que aún no se timbran con el PAC (pagos, retenciones, Carta Porte, impuestos locales) quedan bloqueados en lugar de emitirse en modo demostración. | Hecho |
 | 13 | **Contraseñas débiles o fuerza bruta** | Supabase Auth aplica límites de intentos. Ver recomendaciones. | Configurar en Supabase |
-| 14 | **Datos personales** (RFC, nombres, domicilios fiscales; LFPDPPP) | Cada cuenta ve solo lo suyo. Falta el aviso de privacidad y documentar a los encargados (Supabase, Facturama). | Pendiente |
+| 14 | **Datos personales** (RFC, nombres, domicilios fiscales; LFPDPPP) | Cada cuenta ve solo lo suyo. Falta el aviso de privacidad y documentar a los encargados (Supabase y el PAC: Facturapi o Facturama). | Pendiente |
 
 ## Recomendaciones (por prioridad)
 
@@ -39,18 +39,19 @@ La librería `phpcfdi/finkok` decidió **no** implementar `sign_stamp` porque im
    - SMTP propio y **Confirm email** activo.
    - En plan de pago, protección contra contraseñas filtradas.
 2. **Hosting con cabeceras.** Para tener `Content-Security-Policy` y `frame-ancestors 'none'` como cabeceras HTTP, publica en Cloudflare Pages, Netlify o Vercel. GitHub Pages no permite cabeceras propias.
-3. **Facturama**
+3. **Cuenta del PAC (Facturapi o Facturama)**
    - Activa alertas de consumo de folios.
    - Usa una contraseña única y fuerte para la cuenta API.
    - Cambia las credenciales de la función si alguien deja el equipo.
+   - Nunca pongas una llave `sk_…` de Facturapi en `folia.config.js` ni la compartas en capturas: si se expone, usa **Renovar** en el panel.
 4. **Límite de timbrado por usuario y día** en la función, para acotar el daño si se roba una sesión.
 5. **Aviso de privacidad** en la página de acceso y en `autofactura.html`.
 6. **Respaldo:** activa los respaldos de Supabase y descarga periódicamente el respaldo JSON de cada cuenta.
-7. **Si se compromete un CSD**, revócalo de inmediato en el portal del SAT y elimínalo del PAC (`DELETE api-lite/csds/{rfc}`).
+7. **Si se compromete un CSD**, revócalo de inmediato en el portal del SAT y elimínalo del PAC (Facturama: `DELETE api-lite/csds/{rfc}`; Facturapi: `DELETE organizations/{id}/certificate`).
 
 ## Pruebas
 
-`node tests/seguridad.test.mjs` revisa los controles 1, 2, 3, 7 y 10 de la función de timbrado con el CSD de pruebas del SAT.
+`node tests/seguridad.test.mjs` y `node tests/facturapi.test.mjs` revisan los controles 1, 2, 3, 7 y 10 de la función de timbrado con el CSD de pruebas del SAT, con Facturama y con Facturapi.
 
 ## Fuentes
 

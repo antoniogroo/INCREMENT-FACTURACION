@@ -1,0 +1,180 @@
+/* ============ ADAPTADOR FACTURAPI (www.facturapi.io/v2) ============
+   Folia arma el comprobante en un solo formato (el de Facturama, ver aFacturama en src/timbrado.js) y aquí se traduce
+   al de Facturapi. Referencia: especificación OpenAPI oficial (FacturAPI/facturapi-docs, website/openapi_v2.yaml).
+
+   Modelo multi-RFC de Facturapi:
+   · La "User Secret Key" (sk_user_…) de la cuenta crea una organización por RFC, le pone datos fiscales y le sube el CSD.
+   · Cada organización tiene su llave de pruebas (sk_test_…) y sus llaves Live (sk_live_…). Las facturas se emiten con
+     la llave de la organización. La de pruebas se consulta cuando se necesita; la Live solo se entrega al crearla,
+     así que se guarda CIFRADA (AES-GCM) en folia_pac_orgs, una tabla que solo lee la función. */
+
+export const FACTURAPI = 'https://www.facturapi.io/v2/';
+
+const PERIODICIDAD = {'01': 'day', '02': 'week', '03': 'fortnight', '04': 'month', '05': 'two_months'};
+const r2 = n => Math.round((+n || 0) * 100) / 100;
+
+/* ---------- Comprobante: formato Folia/Facturama → Facturapi ---------- */
+function impuestosItem(it) {
+  const t = Array.isArray(it.Taxes) ? it.Taxes : [];
+  const iva = t.find(x => !x.IsRetention && x.Name === 'IVA');
+  const ieps = t.find(x => !x.IsRetention && x.Name === 'IEPS');
+  // Si la base del IVA incluye el IEPS, Facturapi lo calcula con "sum_before_taxes"; si no, se desglosa al mismo nivel
+  const modoIeps = ieps && iva && Math.abs(r2(iva.Base) - r2(r2(it.Subtotal) - r2(it.Discount) + r2(ieps.Total))) < 0.02 ? 'sum_before_taxes' : 'break_down';
+  return t.map(x => {
+    if (x.Name === 'IVA Exento') return {type: 'IVA', factor: 'Exento'};
+    const o = {type: x.Name, rate: +x.Rate, factor: x.IsQuota ? 'Cuota' : 'Tasa', withholding: !!x.IsRetention};
+    if (x.Name === 'IEPS' && !x.IsRetention) o.ieps_mode = modoIeps;
+    return o;
+  });
+}
+
+export function aFacturapi(c) {
+  const R = c.Receiver || {};
+  const rfc = String(R.Rfc || '').toUpperCase();
+  const customer = {legal_name: R.Name, tax_id: rfc};
+  if (rfc === 'XEXX010101000') {
+    // Extranjero: Facturapi lo reconoce por el país; tax_id es su número de registro fiscal (NumRegIdTrib)
+    customer.tax_id = R.TaxRegistrationNumber || undefined;
+    customer.address = {country: R.TaxResidence || undefined};
+  } else {
+    customer.tax_system = R.FiscalRegime;
+    if (R.TaxZipCode) customer.address = {zip: R.TaxZipCode};
+  }
+  const o = {
+    type: c.CfdiType,
+    customer,
+    use: R.CfdiUse,
+    currency: c.Currency || 'MXN',
+    export: c.Exportation || '01',
+    items: (c.Items || []).map(it => {
+      const item = {
+        quantity: +it.Quantity,
+        product: {
+          description: it.Description,
+          product_key: it.ProductCode,
+          unit_key: it.UnitCode,
+          price: +it.UnitPrice,
+          tax_included: false,        // el precio va SIN impuestos (por omisión Facturapi lo toma con IVA incluido)
+          taxability: it.TaxObject,
+          taxes: impuestosItem(it),   // siempre explícito: si se omite, Facturapi agrega IVA 16 %
+        },
+      };
+      if (it.Unit) item.product.unit_name = it.Unit;
+      if (it.IdentificationNumber) item.product.sku = it.IdentificationNumber;
+      if (+it.Discount > 0) item.discount = r2(it.Discount);
+      return item;
+    }),
+  };
+  if (c.CfdiType !== 'T') { o.payment_form = c.PaymentForm; o.payment_method = c.PaymentMethod; }
+  if (c.ExpeditionPlace) o.address = {zip: c.ExpeditionPlace};
+  if (c.Serie) o.series = c.Serie;
+  if (/^\d{1,9}$/.test(String(c.Folio || ''))) o.folio_number = +c.Folio;
+  if (c.PaymentConditions) o.conditions = c.PaymentConditions;
+  if (c.Currency && c.Currency !== 'MXN' && +c.ExchangeRate > 0) o.exchange = +c.ExchangeRate;
+  if (c.GlobalInformation) o.global = {periodicity: PERIODICIDAD[c.GlobalInformation.Periodicity] || c.GlobalInformation.Periodicity, months: c.GlobalInformation.Months, year: +c.GlobalInformation.Year};
+  if (c.Relations && Array.isArray(c.Relations.Cfdis) && c.Relations.Cfdis.length) o.related_documents = [{relationship: c.Relations.Type, documents: c.Relations.Cfdis.map(x => x.Uuid)}];
+  return o;
+}
+
+/* ---------- Cifrado de la llave Live (AES-GCM con una llave derivada del secreto FOLIA_CIFRADO) ---------- */
+const enc = new TextEncoder(), dec = new TextDecoder();
+async function llaveAes(secreto) {
+  if (!secreto || String(secreto).length < 24) throw Object.assign(new Error('Falta el secreto FOLIA_CIFRADO (24 caracteres o más) en el servidor.'), {publico: true, status: 503});
+  const h = await crypto.subtle.digest('SHA-256', enc.encode(String(secreto)));
+  return crypto.subtle.importKey('raw', h, 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+const aB64 = u => btoa(String.fromCharCode(...u));
+const deB64 = s => Uint8Array.from(atob(s), ch => ch.charCodeAt(0));
+export async function cifrar(texto, secreto) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, await llaveAes(secreto), enc.encode(texto)));
+  return 'v1:' + aB64(iv) + ':' + aB64(ct);
+}
+export async function descifrar(s, secreto) {
+  const [v, iv, ct] = String(s || '').split(':');
+  if (v !== 'v1' || !iv || !ct) throw new Error('Llave cifrada no válida');
+  return dec.decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: deB64(iv)}, await llaveAes(secreto), deB64(ct)));
+}
+
+/* ---------- Cliente Facturapi para la función ---------- */
+export function crearFacturapi({env, deps, ambiente, errorPac}) {
+  const userKey = env.FACTURAPI_USER_KEY;
+  if (!userKey || !/^sk_user_/.test(userKey)) return null;
+  const llamar = (llave, ruta, opt = {}) => deps.fetch(FACTURAPI + ruta, Object.assign({}, opt, {headers: Object.assign({Authorization: 'Bearer ' + llave, 'User-Agent': 'Folia'}, opt.json !== false ? {'Content-Type': 'application/json'} : {}, opt.headers || {})}));
+  const falla = async (r, pre) => Object.assign(new Error(pre + await errorPac(r)), {publico: true, status: 422});
+  const cacheTest = new Map();
+
+  async function organizacion(rfc, crear, nombre) {
+    const fila = await deps.db.orgs.get('facturapi', rfc);
+    if (fila && fila.org_id) return fila;
+    if (!crear) throw Object.assign(new Error(`El RFC ${rfc} no está registrado en Facturapi. Vuelve a cargar su CSD en Perfil fiscal.`), {publico: true, status: 403});
+    // ¿Ya existe en la cuenta (por ejemplo, creada desde el dashboard con su CSD)? Se reutiliza.
+    let id = null;
+    const l = await llamar(userKey, 'organizations?q=' + encodeURIComponent(rfc), {method: 'GET'});
+    if (l.ok) { const j = await l.json().catch(() => ({})); const o = (j.data || []).find(x => x.legal && String(x.legal.tax_id || '').toUpperCase() === rfc); if (o) id = o.id; }
+    if (!id) {
+      const r = await llamar(userKey, 'organizations', {method: 'POST', body: JSON.stringify({name: String(nombre || rfc).slice(0, 100)})});
+      if (!r.ok) throw await falla(r, 'Facturapi no creó la organización: ');
+      id = (await r.json()).id;
+    }
+    const nueva = {proveedor: 'facturapi', rfc, org_id: id};
+    await deps.db.orgs.upsert(nueva);
+    return nueva;
+  }
+
+  async function llaveOrg(org, amb) {
+    if (amb !== 'produccion') {
+      if (cacheTest.has(org.org_id)) return cacheTest.get(org.org_id);
+      const r = await llamar(userKey, `organizations/${encodeURIComponent(org.org_id)}/apikeys/test`, {method: 'GET'});
+      if (!r.ok) throw await falla(r, 'Facturapi no entregó la llave de pruebas: ');
+      const k = await r.json(); cacheTest.set(org.org_id, k); return k;
+    }
+    if (org.llave_live) return descifrar(org.llave_live, env.FOLIA_CIFRADO);
+    await llaveAes(env.FOLIA_CIFRADO);   // falla antes de crear la llave si no hay con qué cifrarla
+    const r = await llamar(userKey, `organizations/${encodeURIComponent(org.org_id)}/apikeys/live`, {method: 'PUT'});
+    if (!r.ok) throw await falla(r, 'Facturapi no entregó la llave Live (revisa que la organización tenga suscripción y Carta Manifiesto firmada): ');
+    const k = await r.json();
+    await deps.db.orgs.upsert({proveedor: 'facturapi', rfc: org.rfc, org_id: org.org_id, llave_live: await cifrar(k, env.FOLIA_CIFRADO)});
+    return k;
+  }
+
+  return {
+    nombre: 'facturapi',
+
+    async guardarCsd({rfc, cer, key, password, info, legal}) {
+      if (!legal || !/^\d{3}$/.test(legal.regimen || '') || !/^\d{5}$/.test(legal.cp || '')) throw Object.assign(new Error('Faltan el régimen fiscal o el código postal del emisor. Complétalos en Perfil fiscal.'), {publico: true, status: 400});
+      const org = await organizacion(rfc, true, legal.nombre || info.nombre);
+      const nombre = String(legal.nombre || info.nombre || rfc).slice(0, 100);
+      const l = await llamar(userKey, `organizations/${encodeURIComponent(org.org_id)}/legal`, {method: 'PUT', body: JSON.stringify({name: nombre, legal_name: nombre, tax_system: legal.regimen, address: {zip: legal.cp}})});
+      if (!l.ok) throw await falla(l, 'Facturapi no aceptó los datos fiscales: ');
+      const f = new FormData();
+      f.append('cer', new Blob([cer], {type: 'application/octet-stream'}), 'csd.cer');
+      f.append('key', new Blob([key], {type: 'application/octet-stream'}), 'csd.key');
+      f.append('password', password);
+      const r = await llamar(userKey, `organizations/${encodeURIComponent(org.org_id)}/certificate`, {method: 'PUT', body: f, json: false});
+      if (!r.ok) throw await falla(r, 'Facturapi no aceptó el CSD: ');
+    },
+
+    async timbrar(cfdi, rfc) {
+      const org = await organizacion(rfc, false);
+      const k = await llaveOrg(org, ambiente);
+      const r = await llamar(k, 'invoices', {method: 'POST', body: JSON.stringify(aFacturapi(cfdi))});
+      if (!r.ok) throw await falla(r, 'Facturapi rechazó el comprobante: ');
+      const inv = await r.json();
+      const x = await llamar(k, `invoices/${encodeURIComponent(inv.id)}/xml`, {method: 'GET', json: false});
+      if (!x.ok) throw Object.assign(new Error('Se timbró, pero no se pudo descargar el XML. Búscalo en Facturapi con el folio ' + (inv.uuid || inv.id)), {publico: true, status: 502});
+      return {id: inv.id, uuid: inv.uuid || '', fecha: (inv.stamp && inv.stamp.date) || inv.date || '', xml: await x.text()};
+    },
+
+    async cancelar({id, motivo, sustituye, timbre}) {
+      const org = await organizacion(timbre.rfc, false);
+      const k = await llaveOrg(org, timbre.ambiente || ambiente);
+      const q = `motive=${motivo}` + (sustituye ? `&substitution=${encodeURIComponent(sustituye)}` : '');
+      const r = await llamar(k, `invoices/${encodeURIComponent(id)}?${q}`, {method: 'DELETE'});
+      if (!r.ok) throw await falla(r, 'Facturapi no pudo cancelar: ');
+      const inv = await r.json().catch(() => ({}));
+      const pend = inv.cancellation_status === 'pending' || (inv.cancellation && inv.cancellation.status === 'pending');
+      return {estado: inv.status === 'canceled' ? 'Cancelado' : pend ? 'Pendiente de aceptación del receptor' : String(inv.status || 'en proceso'), mensaje: pend ? 'El receptor debe aceptar la cancelación en el buzón tributario (tiene 3 días hábiles).' : ''};
+    },
+  };
+}
