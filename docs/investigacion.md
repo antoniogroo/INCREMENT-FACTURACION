@@ -29,14 +29,20 @@ Fuentes: sitios y blogs de los propios proveedores y reseñas de terceros (novie
 - Menú simplificado y accesos directos reducidos en Inicio.
 - Estilo minimalista: paleta neutra, una sola tipografía (Inter) y menos bordes.
 
-## Siguientes mejoras sugeridas (por impacto)
+## Mejoras de la segunda versión (hechas)
 
-1. **Facturas recurrentes** (rentas, igualas, mensualidades): plantilla + frecuencia + aviso en Inicio el día que toca.
-2. **Recordatorios de cobro**: en Inicio, lista de facturas PPD vencidas según los días de crédito del cliente (el dato ya existe en Clientes) y un botón para copiar un mensaje de cobro.
-3. **Enviar por correo o WhatsApp** el PDF y el XML desde el comprobante (enlaces `mailto:` y `wa.me` con el texto listo).
-4. **Validar el RFC del cliente** contra la lista de contribuyentes del SAT (necesita un servicio del PAC o del servidor).
-5. **Asistente que actúa**: que la IA pueda llenar un borrador a partir de un texto ("factura a Xenon 3 horas de consultoría a 1,200").
-6. **Portal de autofacturación** para que los clientes de mostrador o de tienda en línea generen su propia factura.
+1. **Facturas recurrentes** con frecuencia y aviso en Inicio.
+2. **Recordatorios de cobro**: sección *Cobros vencidos* según los días de crédito del cliente.
+3. **Enviar por correo o WhatsApp** desde cada comprobante, con el texto listo.
+4. **Validación del RFC**: dígito verificador y gancho para consultar al SAT/PAC.
+5. **Borrador desde texto**: con IA (salida estructurada) o lector local.
+6. **Portal de autofacturación** (`autofactura.html` + servidor).
+
+## Ideas para después
+
+- Adjuntar PDF y XML automáticamente al enviar (necesita un servidor de correo o la API de WhatsApp Business).
+- Consulta real a la lista de contribuyentes del SAT a través del PAC con el que timbres.
+- Pagos en línea desde el portal (Stripe, Mercado Pago, Conekta).
 
 ## Fuentes
 

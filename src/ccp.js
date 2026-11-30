@@ -2,12 +2,16 @@
 /* ---- Carga de c_ClaveProdServCP y c_MaterialPeligroso ---- */
 function pscpLoad() {
   if (PSCP.list || PSCP.loading) return PSCP.loading;
-  PSCP.loading = Promise.all([fetch('data/prodservcp.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }), fetch('data/ccp_mp.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })])
+  const leer = u => fetch(u).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  // Cada catálogo carga por separado: si falta uno, el otro sigue funcionando
+  PSCP.loading = Promise.allSettled([leer('data/prodservcp.json'), leer('data/ccp_mp.json')])
     .then(([ps, mp]) => {
-      PSCP.list = ps.map(x => [x[0], x[1], x[2], x[3], (x[0] + ' ' + x[1] + ' ' + x[3]).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')]); PSCP.map = new Map(PSCP.list.map(x => [x[0], x]));
-      PSCP.mp = new Map(mp.map(x => [x[0], x]));
+      if (ps.status === 'fulfilled') { PSCP.list = ps.value.map(x => [x[0], x[1], x[2], x[3], (x[0] + ' ' + x[1] + ' ' + x[3]).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')]); PSCP.map = new Map(PSCP.list.map(x => [x[0], x])); }
+      if (mp.status === 'fulfilled') PSCP.mp = new Map(mp.value.map(x => [x[0], x]));
+      const fallo = [ps, mp].find(x => x.status === 'rejected');
+      if (fallo) { PSCP.err = 'No se pudo leer el catálogo de Carta Porte en este visor (' + (fallo.reason && fallo.reason.message || fallo.reason) + ').'; if (ps.status === 'rejected' && mp.status === 'rejected') PSCP.loading = null; }
       if (S.acct && S.view === 'cartaporte') render();
-    }).catch(e => { PSCP.err = 'No se pudo leer el catálogo de Carta Porte en este visor (' + (e.message || e) + ').'; PSCP.loading = null; });
+    });
   return PSCP.loading;
 }
 function mpNombre(k) { const o = PSCP.mp && PSCP.mp.get(String(k || '').trim().toUpperCase().replace(/^UN/, '').padStart(4, '0')); return o ? `${o[1]} · clase ${o[2]}${o[3] ? ' · peligro secundario ' + o[3] : ''}` : ''; }
