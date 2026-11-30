@@ -67,3 +67,16 @@ create policy "folia_timbres: leer lo propio" on public.folia_timbres for select
 
 -- Sin políticas de insert/update/delete: desde el navegador nadie puede escribir en estas tablas.
 revoke insert, update, delete on public.folia_csd, public.folia_timbres from anon, authenticated;
+
+-- Organizaciones de Facturapi (una por RFC). Solo la función las lee y escribe: sin políticas RLS y sin permisos
+-- para anon/authenticated. La llave Live va cifrada con AES-GCM (secreto FOLIA_CIFRADO de la función).
+create table if not exists public.folia_pac_orgs (
+  proveedor   text        not null,
+  rfc         text        not null,
+  org_id      text        not null,
+  llave_live  text,
+  actualizado timestamptz not null default now(),
+  primary key (proveedor, rfc)
+);
+alter table public.folia_pac_orgs enable row level security;
+revoke all on public.folia_pac_orgs from anon, authenticated;

@@ -1,4 +1,4 @@
-// Supabase Edge Function "pac": carga del CSD en la bóveda del PAC, timbrado y cancelación.
+// Supabase Edge Function "pac": carga del CSD en la bóveda del PAC (Facturama o Facturapi), timbrado y cancelación.
 // La lógica (con todas las validaciones) está en handler.js; aquí solo se conectan Supabase y las variables secretas.
 // Despliegue y secretos: docs/facturacion-real.md
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -18,6 +18,17 @@ const db = {
     },
     async upsert(row: Record<string, unknown>) {
       const { error } = await admin.from("folia_csd").upsert({ ...row, cargado: new Date().toISOString() }, { onConflict: "owner,rfc,ambiente" });
+      if (error) throw error;
+    },
+  },
+  // Organizaciones de Facturapi por RFC. La llave Live va cifrada; esta tabla no la puede leer el navegador.
+  orgs: {
+    async get(proveedor: string, rfc: string) {
+      const { data, error } = await admin.from("folia_pac_orgs").select("proveedor, rfc, org_id, llave_live").eq("proveedor", proveedor).eq("rfc", rfc).maybeSingle();
+      if (error) throw error; return data;
+    },
+    async upsert(row: Record<string, unknown>) {
+      const { error } = await admin.from("folia_pac_orgs").upsert({ ...row, actualizado: new Date().toISOString() }, { onConflict: "proveedor,rfc" });
       if (error) throw error;
     },
   },

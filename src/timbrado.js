@@ -1,4 +1,4 @@
-/* ============ TIMBRADO REAL CON PAC (Facturama, API Multiemisor) ============
+/* ============ TIMBRADO REAL CON PAC (Facturama o Facturapi, según la función de servidor) ============
    La página nunca conoce las credenciales del PAC: habla con la función de servidor "pac" (supabase/functions/pac).
    · Carga del CSD: el .cer se lee aquí para validar RFC, tipo y vigencia ANTES de enviarlo. El .cer, el .key y la
      contraseña viajan una sola vez por HTTPS a la función, que los entrega a la bóveda del PAC. No se guardan en el
@@ -32,6 +32,7 @@ async function pacEstado(forzar) {
 }
 const csdDe = rfc => PAC.estado && PAC.estado.ok ? (PAC.estado.csd || []).find(c => c.rfc === String(rfc || '').toUpperCase()) : null;
 const modoTimbrado = () => { const em = EM(); return !esDemo() && em && csdDe(em.rfc) ? PAC.estado.ambiente : 'demo'; };
+const pacNombre = () => ({facturapi: 'Facturapi', facturama: 'Facturama'})[(PAC.estado || {}).proveedor] || 'el PAC';
 const MODO_TXT = {demo: ['Demostración', 'sin validez fiscal', 'warn'], pruebas: ['Pruebas del PAC', 'sandbox, sin validez fiscal', 'warn'], produccion: ['Producción', 'válido ante el SAT', 'ok']};
 
 /* ---------- Carga del CSD ---------- */
@@ -40,7 +41,7 @@ function abrirCSD() {
   const em = EM(); if (!em) return;
   CSD_TMP = {cer: null, key: null, info: null};
   openModal(`<header class="mh"><div><p class="eyebrow">${esc(em.rfc)} · ${esc(em.nombre)}</p><h3>Certificado de sello digital (CSD)</h3></div><button class="x" data-a="csdCerrar" aria-label="Cerrar">×</button></header>
-  <div class="note small">Usa el <b>CSD</b> (sello digital), no tu e.firma. Tus archivos y la contraseña se envían cifrados <b>directo a la bóveda del PAC</b> (Facturama) para sellar tus facturas. Folia no los guarda en tu navegador ni en su base de datos, y nadie más puede timbrar con ellos.</div>
+  <div class="note small">Usa el <b>CSD</b> (sello digital), no tu e.firma. Tus archivos y la contraseña se envían cifrados <b>directo a la bóveda del PAC</b> (${esc(pacNombre())}) para sellar tus facturas. Folia no los guarda en tu navegador ni en su base de datos, y nadie más puede timbrar con ellos.</div>
   <div class="grid2">
     <div class="fld"><label for="csd_cer">Certificado (.cer)</label><input type="file" id="csd_cer" accept=".cer" data-a2="csdCer"></div>
     <div class="fld"><label for="csd_key">Llave privada (.key)</label><input type="file" id="csd_key" accept=".key" data-a2="csdKey"></div>
@@ -87,10 +88,10 @@ Object.assign(A, {
     el.disabled = true; el.textContent = 'Validando con el PAC…';
     try {
       const [cer, key] = await Promise.all([leerB64Archivo(T.cer), leerB64Archivo(T.key)]);
-      const r = await pacLlamar('csd_guardar', {rfc: em.rfc.toUpperCase(), cer, key, password: pass});
+      const r = await pacLlamar('csd_guardar', {rfc: em.rfc.toUpperCase(), cer, key, password: pass, nombre: em.nombre, regimen: em.regimen, cp: em.cp});
       em.csdNo = r.csd.no_certificado; em.csdVence = String(r.csd.vence || '').slice(0, 10); await saveRec('emisor', em);
       await pacEstado(true); limpiarCSD(); closeModal(); render();
-      toast(`CSD de ${em.rfc} guardado en el PAC (${MODO_TXT[r.csd.ambiente || 'pruebas'][0]}). Ya puedes timbrar.`, 'ok');
+      toast(`CSD de ${em.rfc} guardado en ${pacNombre()} (${MODO_TXT[r.csd.ambiente || 'pruebas'][0]}). Ya puedes timbrar.`, 'ok');
     } catch (e) { csdError(e.message); el.disabled = false; el.textContent = 'Validar y guardar en el PAC'; const p = $('#csd_pass'); if (p) p.value = ''; }
   },
   pacReintentar: async () => { await pacEstado(true); render(); }
@@ -106,11 +107,11 @@ function timbradoHTML() {
   if (!E.ok) return `<section class="block"><h2>Timbrado ante el SAT</h2><div class="alert warn"><span>${esc(E.error)} Mientras tanto se emite en modo demostración.</span><button class="link" data-a="pacReintentar">Reintentar</button></div></section>`;
   const c = em && csdDe(em.rfc), m = MODO_TXT[E.ambiente];
   return `<section class="block"><div class="bh"><h2>Timbrado ante el SAT</h2><span class="chip ${m[2]}">${m[0]} · ${m[1]}</span></div>
-  ${c ? `<div class="tw"><table><tbody><tr><th>CSD en el PAC</th><td>${chip('Cargado', 'ok')} <span class="mono">${esc(c.no_certificado)}</span></td></tr><tr><th>Titular</th><td>${esc(c.nombre || em.nombre)}</td></tr><tr><th>Vence</th><td>${c.vence ? fmtDate(c.vence) : '—'}</td></tr></tbody></table></div>
-    <div class="row wrap" style="margin-top:.6rem"><button class="btn ghost sm" data-a="csdAbrir">Actualizar CSD</button><span class="muted small">Los comprobantes de ${esc(em.rfc)} se timbran con el PAC${E.ambiente === 'pruebas' ? ' en su ambiente de pruebas (sin validez fiscal)' : ' y son válidos ante el SAT'}.</span></div>`
+  ${c ? `<div class="tw"><table><tbody><tr><th>CSD en ${esc(pacNombre())}</th><td>${chip('Cargado', 'ok')} <span class="mono">${esc(c.no_certificado)}</span></td></tr><tr><th>Titular</th><td>${esc(c.nombre || em.nombre)}</td></tr><tr><th>Vence</th><td>${c.vence ? fmtDate(c.vence) : '—'}</td></tr></tbody></table></div>
+    <div class="row wrap" style="margin-top:.6rem"><button class="btn ghost sm" data-a="csdAbrir">Actualizar CSD</button><span class="muted small">Los comprobantes de ${esc(em.rfc)} se timbran con ${esc(pacNombre())}${E.ambiente === 'pruebas' ? ' en su ambiente de pruebas (sin validez fiscal)' : ' y son válidos ante el SAT'}.</span></div>`
   : `<p>Para emitir facturas válidas carga el <b>certificado de sello digital (CSD)</b> de ${esc(em ? em.rfc : 'tu emisor')}: archivos <span class="mono">.cer</span> y <span class="mono">.key</span> y su contraseña. Se tramita gratis en el portal del SAT con tu e.firma.</p>
     <div class="row wrap" style="margin-top:.6rem"><button class="btn" data-a="csdAbrir">Cargar CSD</button><span class="muted small">Mientras no lo cargues, se emite en modo demostración.</span></div>`}
-  ${E.ambiente === 'pruebas' ? '<p class="muted small" style="margin-top:.5rem">En el ambiente de pruebas solo se aceptan los RFC y CSD de prueba del SAT (por ejemplo EKU9003173C9, contraseña 12345678a).</p>' : ''}</section>`;
+  ${E.ambiente === 'pruebas' ? (E.proveedor === 'facturapi' ? '<p class="muted small" style="margin-top:.5rem">En el ambiente de pruebas de Facturapi puedes usar tu CSD real: las facturas no se envían al SAT ni consumen timbres.</p>' : '<p class="muted small" style="margin-top:.5rem">En el ambiente de pruebas solo se aceptan los RFC y CSD de prueba del SAT (por ejemplo EKU9003173C9, contraseña 12345678a).</p>') : ''}</section>`;
 }
 const _perfilPac = VIEWS.perfil;
 VIEWS.perfil = () => _perfilPac().replace(/<section class="block"><h2>Timbrado ante el SAT<\/h2>[\s\S]*?<\/section>/, () => timbradoHTML());
@@ -172,7 +173,7 @@ emitirDraft = async function (d, o = {}) {
   const dif = revisarTimbrado(res.xml, d, res.uuid);
   if (dif.length) bitaLog({fuente: 'timbrado', sev: 'warn', origen: `Editor · ${d.serie}${d.folio}`, ref: res.uuid, code: 'DIFERENCIA_PAC', diag: dif.join(' ') + ' Revisa el comprobante y, si es necesario, cancélalo con motivo 01.'});
   const fecha = (res.xml.match(/FechaTimbrado="([^"]+)"/) || [])[1] || res.fecha || nowLocal();
-  return _emitirPac(d, Object.assign({}, o, {timbre: {uuid: res.uuid, fecha, xml: res.xml, pac: {id: res.id, ambiente: res.ambiente}}}));
+  return _emitirPac(d, Object.assign({}, o, {timbre: {uuid: res.uuid, fecha, xml: res.xml, pac: {id: res.id, ambiente: res.ambiente, proveedor: res.proveedor}}}));
 };
 /* Pagos y retenciones: todavía no se timbran con el PAC; no se mezclan comprobantes reales con demostración */
 const bloqueaReal = tipo => { const m = modoTimbrado(); if (m !== 'demo') throw new Error(`${tipo} todavía no se timbra con el PAC desde Folia. Emítelo en el portal de tu PAC mientras se agrega.`); };
@@ -187,7 +188,7 @@ A.doCancel = async el => {
   const mot = $('#cmot').value, sust = $('#csust') ? $('#csust').value : '', err = $('#cerr');
   if (mot === '01' && !sust) { err.hidden = false; err.textContent = 'Con motivo 01 selecciona el CFDI que lo sustituye.'; return; }
   el.disabled = true; el.textContent = 'Cancelando con el PAC…';
-  try { const r = await pacLlamar('cancelar', {pacId: c.pac.id, motivo: mot, sustituye: sust}); c.pac.cancelacion = {estado: r.estado, fecha: nowLocal()}; }
+  try { const r = await pacLlamar('cancelar', {pacId: c.pac.id, motivo: mot, sustituye: sust}); c.pac.cancelacion = {estado: r.estado, fecha: nowLocal()}; if (r.mensaje) toast(r.mensaje, 'warn'); }
   catch (e) { err.hidden = false; err.textContent = e.message; el.disabled = false; el.textContent = 'Cancelar CFDI'; return; }
   el.disabled = false; return _doCancelPac(el);
 };

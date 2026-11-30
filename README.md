@@ -85,7 +85,7 @@ Al asistente solo se le envía la pantalla actual, el régimen del emisor y los 
 
 ## Timbrado real y seguridad
 
-- **Facturar con validez:** carga el CSD en *Perfil fiscal → Timbrado ante el SAT*. Se guarda en la bóveda del PAC (Facturama, API Multiemisor) a través de la función de Supabase `supabase/functions/pac`. Guía completa y elección de PAC: [docs/facturacion-real.md](docs/facturacion-real.md).
+- **Facturar con validez:** carga el CSD en *Perfil fiscal → Timbrado ante el SAT*. Se guarda en la bóveda del PAC (Facturapi o Facturama, según la configuración) a través de la función de Supabase `supabase/functions/pac`. Guía completa y elección de PAC: [docs/facturacion-real.md](docs/facturacion-real.md).
 - **Seguridad:** el CSD nunca se guarda en el navegador ni en la base; CSP con huella del script; sin código de terceros (`vendor/`); falla cerrada si la nube no conecta; cierre de sesión por inactividad. Evaluación de riesgos: [docs/seguridad.md](docs/seguridad.md).
 - Pruebas: `node tests/seguridad.test.mjs`.
 - Si conectas tu propia API (Opción B), agrega su dominio a la CSP: `FOLIA_CONNECT_EXTRA="https://api.tu-dominio.com" sh src/build.sh`.
