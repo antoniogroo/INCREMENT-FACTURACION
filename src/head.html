@@ -2,23 +2,23 @@
 <title>INCREMENT FACTURACION</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..800&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* Layout: barra lateral de libro contable + área de trabajo; el editor usa columna de captura y resumen fijo a la derecha. */
 :root{
-  --bg:#eef2f1; --surface:#ffffff; --surface-2:#e4ebe9; --fg:#14211e; --muted:#566864; --line:#cfdad7;
-  --accent:#0b6b52; --accent-fg:#ffffff; --accent-weak:#dcefe8; --ink:#1f3d7a;
+  --bg:#fafafa; --surface:#ffffff; --surface-2:#f2f2f2; --fg:#171717; --muted:#6b6b6b; --line:#e6e6e6;
+  --accent:#171717; --accent-fg:#ffffff; --accent-weak:#f0f0f0; --ink:#3b5bdb;
   --ok:#15703a; --ok-bg:#dff3e6; --warn:#8a5300; --warn-bg:#fcefd6; --bad:#b42318; --bad-bg:#fde4e1; --info-bg:#e1ebfa; --efos:#6a2bb0; --efos-bg:#efe5fb;
-  --f-display:"Archivo","Arial Narrow",system-ui,sans-serif; --f-body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --f-display:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif; --f-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif; --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
   --r:8px;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0e1614; --surface:#15201d; --surface-2:#1c2a27; --fg:#e3ece9; --muted:#93a6a1; --line:#2a3b37;
-  --accent:#43c49a; --accent-fg:#06281e; --accent-weak:#123a30; --ink:#8fb2f5;
+  --bg:#0f0f0f; --surface:#171717; --surface-2:#202020; --fg:#ededed; --muted:#9a9a9a; --line:#2a2a2a;
+  --accent:#ededed; --accent-fg:#111111; --accent-weak:#262626; --ink:#91a7ff;
   --ok:#5fd68a; --ok-bg:#12331f; --warn:#f2b660; --warn-bg:#3a2a0f; --bad:#ff8577; --bad-bg:#3d1714; --info-bg:#172a45; --efos:#cfa8ff; --efos-bg:#2c1b47; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#0e1614; --surface:#15201d; --surface-2:#1c2a27; --fg:#e3ece9; --muted:#93a6a1; --line:#2a3b37;
-  --accent:#43c49a; --accent-fg:#06281e; --accent-weak:#123a30; --ink:#8fb2f5;
+  --bg:#0f0f0f; --surface:#171717; --surface-2:#202020; --fg:#ededed; --muted:#9a9a9a; --line:#2a2a2a;
+  --accent:#ededed; --accent-fg:#111111; --accent-weak:#262626; --ink:#91a7ff;
   --ok:#5fd68a; --ok-bg:#12331f; --warn:#f2b660; --warn-bg:#3a2a0f; --bad:#ff8577; --bad-bg:#3d1714; --info-bg:#172a45; --efos:#cfa8ff; --efos-bg:#2c1b47; color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -431,6 +431,85 @@ input.cbin{padding-right:1.7rem;text-overflow:ellipsis;cursor:text;background-im
 @media (max-width:640px){.cbpop{font-size:.95rem}.cbpop .cbo{padding:.6rem .75rem}}
 .authsafe{display:flex;align-items:center;justify-content:center;gap:.4rem;margin-top:.9rem;text-align:center}
 .authsafe svg{flex:0 0 auto;color:var(--ok)}
+
+/* ===== Estilo minimalista: superficies planas, menos bordes, una sola tipografía ===== */
+:root{--r:10px}
+body{font-size:15px;letter-spacing:-.005em}
+h1,h2,h3,h4{font-stretch:normal;letter-spacing:-.02em}
+h1{font-weight:650}
+h2{font-weight:600;font-size:1.05rem}
+.eyebrow{letter-spacing:.04em;font-weight:500}
+.side{background:var(--bg);border-right:0;padding:1.4rem 1rem}
+.mark{background:var(--fg);color:var(--bg);border-radius:8px}
+.brand b{font-weight:700;letter-spacing:-.02em}
+.nav button{font-weight:500;padding:.48rem .7rem;border-radius:8px}
+.nav button.on{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgb(0 0 0 / .06)}
+.navmas{margin-top:.6rem}
+.navmas summary{cursor:pointer;list-style:none;padding:.45rem .7rem;color:var(--muted);font-size:.85rem;font-weight:500;border-radius:8px}
+.navmas summary::-webkit-details-marker{display:none}
+.navmas summary::after{content:" +";opacity:.7}
+.navmas[open] summary::after{content:" −"}
+.navmas summary:hover{color:var(--fg)}
+.who{border-top:0}
+.btn{border-radius:8px;font-weight:500;box-shadow:none}
+.btn:hover{filter:none;opacity:.88}
+.btn.ghost{background:transparent}
+.btn.ghost:hover{border-color:var(--fg);color:var(--fg);opacity:1}
+.link{text-decoration:none;font-weight:500}
+.link:hover{text-decoration:underline}
+input,select,textarea{border-radius:8px}
+input:focus,select:focus,textarea:focus{border-color:var(--fg);box-shadow:0 0 0 3px var(--accent-weak)}
+.card,.emcard,.tpl,.prog,.bita,.valid{border-color:var(--line);box-shadow:none}
+.card h2 .n{background:var(--surface-2);color:var(--muted)}
+.cpcard h2 .n{background:var(--surface-2);color:var(--ink)}
+.concepto,.ubic{background:var(--surface);border-style:solid}
+.kpis{gap:.75rem}
+.kpi{border:0;background:var(--surface);box-shadow:0 0 0 1px var(--line)}
+.kpi b{font-weight:600;letter-spacing:-.02em}
+.qcard{border-color:var(--line);transition:border-color .15s}
+.qcard:hover,.qcard.on{border-color:var(--fg);box-shadow:none}
+.qcard em{color:var(--muted)}
+.qcard b{font-weight:600}
+.alert{border-left-width:3px}
+.tw{border-color:var(--line)}
+th{background:transparent;letter-spacing:.04em;font-weight:500}
+.chip{font-weight:500}
+.sumcard{border-radius:12px}
+.tot .grand dd{font-weight:650}
+.sheet{border-radius:14px;box-shadow:0 24px 60px rgb(0 0 0 / .18)}
+.overlay{background:rgb(0 0 0 / .4);backdrop-filter:blur(2px)}
+.qmas{margin-top:.6rem}
+.kbar{display:none}
+@media (max-width:860px){
+  .side{background:var(--surface)}
+  .nav{flex-wrap:wrap;overflow-x:visible}
+  .navmas{margin-top:0;flex-basis:100%}
+  .navmas[open] .nav{padding-inline:0;margin:0}
+}
+
+/* ===== Asistente de ayuda ===== */
+.ayfab{position:fixed;right:max(1rem,env(safe-area-inset-right,0px));bottom:calc(1rem + env(safe-area-inset-bottom,0px));z-index:70;display:inline-flex;align-items:center;gap:.45rem;border:0;border-radius:999px;padding:.7rem 1rem;background:var(--fg);color:var(--bg);font:500 .92rem var(--f-body);cursor:pointer;box-shadow:0 8px 24px rgb(0 0 0 / .18)}
+.ayfab:hover{opacity:.9}
+#ayuda.abierto .ayfab{display:none}
+.aypanel{position:fixed;right:max(1rem,env(safe-area-inset-right,0px));bottom:calc(1rem + env(safe-area-inset-bottom,0px));z-index:75;width:min(24rem,calc(100vw - 2rem));height:min(36rem,calc(100vh - 2rem));background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 24px 60px rgb(0 0 0 / .2);display:flex;flex-direction:column;overflow:hidden}
+.aypanel[hidden]{display:none}
+.ayhead{display:flex;justify-content:space-between;align-items:center;padding:.85rem 1rem;border-bottom:1px solid var(--line)}
+.ayhead b{display:block;font-weight:600}
+.ayhead small{color:var(--muted);font-size:.75rem}
+.aymsgs{flex:1;overflow-y:auto;padding:1rem;display:flex;flex-direction:column;gap:.7rem}
+.aymsg{max-width:88%;padding:.6rem .8rem;border-radius:12px;font-size:.9rem;line-height:1.5;display:grid;gap:.4rem;overflow-wrap:anywhere}
+.aymsg.yo{align-self:flex-end;background:var(--fg);color:var(--bg);border-bottom-right-radius:4px}
+.aymsg.ia{align-self:flex-start;background:var(--surface-2);border-bottom-left-radius:4px}
+.aymsg ul,.aymsg ol{margin:0;padding-left:1.15rem;display:grid;gap:.2rem}
+.aymsg code{font-family:var(--f-mono);font-size:.85em}
+.ayhola{color:var(--muted);font-size:.9rem;display:grid;gap:.8rem}
+.aysug{display:flex;flex-wrap:wrap;gap:.4rem}
+.aysug .chip{border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;padding:.35rem .7rem;font-size:.8rem;white-space:normal;text-align:left}
+.aysug .chip:hover{border-color:var(--fg)}
+.ayform{display:flex;gap:.5rem;align-items:flex-end;padding:.7rem;border-top:1px solid var(--line)}
+.ayform textarea{resize:none;min-height:2.5rem;max-height:140px}
+@media (max-width:1499px){body:has(.eside) .ayfab{display:none}}
+@media (max-width:520px){.aypanel{right:0;bottom:0;width:100vw;height:85vh;border-radius:16px 16px 0 0}.ayfab span{display:none}.ayfab{padding:.8rem}}
 </style>
 <div id="app"></div>
 <div id="modal" class="overlay" hidden></div>
