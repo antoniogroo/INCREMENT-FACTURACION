@@ -59,11 +59,17 @@ El motor se elige solo:
 
 Al asistente solo se le envía la pantalla actual, el régimen del emisor y los avisos de validación; nunca RFC, nombres ni importes de clientes.
 
+## Captura de impuestos
+
+1. **Conceptos:** clave SAT, descripción, cantidad y precio (sin impuestos).
+2. **Impuestos:** el sistema sugiere ObjetoImp, IVA y retenciones de cada concepto según la clave SAT, el régimen del emisor y el contexto (cliente, exportación, global, región fronteriza), con el artículo de ley. Se acepta, o se capturan a mano.
+   Las reglas están en `src/impuestos.js` (`IVA_CLAVE` y `sugerirConcepto`). Son una ayuda: confírmalas con tu contador en casos especiales.
+
 ## Uso sencillo
 
 - El menú muestra solo lo diario: Inicio, Nueva factura, Cobros, Comprobantes, Clientes y Productos. Lo demás (Carta Porte, retenciones, series, facturación masiva, flota, guía, perfil fiscal) está en **Más opciones**.
 - En Inicio se ven cuatro accesos directos en lenguaje simple ("Vendí y ya me pagaron"…); el resto, con "Ver más tipos de comprobante".
-- Diseño minimalista en blanco y negro con modo oscuro automático. Los estilos están en `src/head.html`.
+- Formato contable: tema claro de alto contraste (IBM Plex Sans), tablas compactas, fechas dd/mm/aaaa y estados discretos. Los estilos están en `src/head.html`.
 
 ## Funciones para cobrar y facturar más rápido
 
@@ -75,6 +81,9 @@ Al asistente solo se le envía la pantalla actual, el régimen del emisor y los 
 - **Portal de autofacturación** (`autofactura.html`): tus clientes capturan ticket y datos fiscales; tú emites desde *Más opciones → Autofacturación*. Requiere el servidor FastAPI.
 
 ## Catálogos
+
+Los catálogos del SAT son de **solo lectura**: se consultan y se descargan en CSV desde *Productos*, pero no se pueden cargar ni modificar. Los usuarios administran solo sus productos frecuentes.
+
 
 - `data/prodserv.json`: c_ClaveProdServ (52,513 claves, revisión del 31/12/2025). Para actualizarlo, convierte el Excel del SAT con la primera hoja `c_ClaveProdServ` al formato `[clave, descripción, IVA, IEPS, palabras similares]`.
 - `data/prodservcp.json`: c_ClaveProdServCP de Carta Porte 3.1 (48,757 claves, publicación del 03/09/2025), formato `[clave, descripción, material peligroso "0"/"1"/"0,1", palabras similares]`.

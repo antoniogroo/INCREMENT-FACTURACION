@@ -2,20 +2,16 @@
 <title>INCREMENT FACTURACION</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* Layout: barra lateral de libro contable + área de trabajo; el editor usa columna de captura y resumen fijo a la derecha. */
 :root{
-  --bg:#fafafa; --surface:#ffffff; --surface-2:#f2f2f2; --fg:#171717; --muted:#6b6b6b; --line:#e6e6e6;
-  --accent:#171717; --accent-fg:#ffffff; --accent-weak:#f0f0f0; --ink:#3b5bdb;
+  --bg:#f8fafc; --surface:#ffffff; --surface-2:#f1f5f9; --fg:#0f172a; --muted:#475569; --line:#e2e8f0;
+  --accent:#0f172a; --accent-fg:#ffffff; --accent-weak:#e2e8f0; --ink:#1d4ed8;
   --ok:#15703a; --ok-bg:#dff3e6; --warn:#8a5300; --warn-bg:#fcefd6; --bad:#b42318; --bad-bg:#fde4e1; --info-bg:#e1ebfa; --efos:#6a2bb0; --efos-bg:#efe5fb;
-  --f-display:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif; --f-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif; --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --f-display:"IBM Plex Sans","Segoe UI",system-ui,sans-serif; --f-body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif; --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
   --r:8px;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0f0f0f; --surface:#171717; --surface-2:#202020; --fg:#ededed; --muted:#9a9a9a; --line:#2a2a2a;
-  --accent:#ededed; --accent-fg:#111111; --accent-weak:#262626; --ink:#91a7ff;
-  --ok:#5fd68a; --ok-bg:#12331f; --warn:#f2b660; --warn-bg:#3a2a0f; --bad:#ff8577; --bad-bg:#3d1714; --info-bg:#172a45; --efos:#cfa8ff; --efos-bg:#2c1b47; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0f0f0f; --surface:#171717; --surface-2:#202020; --fg:#ededed; --muted:#9a9a9a; --line:#2a2a2a;
   --accent:#ededed; --accent-fg:#111111; --accent-weak:#262626; --ink:#91a7ff;
@@ -486,6 +482,54 @@ th{background:transparent;letter-spacing:.04em;font-weight:500}
   .navmas{margin-top:0;flex-basis:100%}
   .navmas[open] .nav{padding-inline:0;margin:0}
 }
+
+/* ===== Formato contable: alto contraste, densidad compacta y estados sobrios ===== */
+body{font-size:14.5px;color:var(--fg)}
+.side{border-right:1px solid var(--line)}
+.nav button.on{background:var(--surface-2);box-shadow:inset 2px 0 0 var(--fg);border-radius:4px}
+.card,.kpi,.tw,.emcard,.tpl,.prog,.bita,.valid,.qcard{border:1px solid var(--line);box-shadow:none;border-radius:6px}
+.kpi{box-shadow:none}
+.btn{border-radius:6px}
+table{font-size:.86rem}
+th{background:var(--surface-2);color:#334155;font-size:.7rem;letter-spacing:.05em;font-weight:600;padding:.5rem .65rem;border-bottom:1px solid #cbd5e1}
+td{padding:.42rem .65rem;line-height:1.35}
+.n,td.n{font-variant-numeric:tabular-nums;font-family:var(--f-mono);font-size:.84rem;white-space:nowrap}
+.nw{white-space:nowrap}
+td.rs{max-width:16rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tw.scroll{max-height:72vh;overflow:auto}
+.tw.scroll thead th{position:sticky;top:0;z-index:2}
+tfoot td{background:var(--surface-2);font-weight:600;border-top:1px solid #cbd5e1}
+tr.click:hover td{background:#f8fafc}
+.comptbl td{vertical-align:middle;padding:.38rem .42rem}
+.comptbl th{padding:.45rem .42rem}
+.comptbl td.rs{max-width:10rem}
+.comptbl td.n{font-size:.8rem}
+@media (max-width:1599px){.comptbl .uuidc{display:none}}
+.shell{grid-template-columns:14rem minmax(0,1fr)}
+@media (max-width:1499px){.eside{left:14rem}}
+@media (max-width:860px){.shell{grid-template-columns:minmax(0,1fr)}.eside{left:0}}
+.comptbl .sat small{display:none}
+.comptbl .sat{pointer-events:none}
+th.n{font-family:var(--f-body);font-size:.7rem}
+.main{max-width:96rem}
+/* estados: punto de color y texto, sin bloques saturados */
+.chip{background:transparent!important;padding:0;border-radius:0;font-weight:500;color:var(--muted);display:inline-flex;align-items:center;gap:.35rem}
+.chip::before{content:"";width:.45rem;height:.45rem;border-radius:50%;background:currentColor;flex:none;opacity:.85}
+.chip.ok{color:var(--ok)}.chip.warn{color:var(--warn)}.chip.bad{color:var(--bad)}.chip.efos{color:var(--efos)}
+.aysug .chip::before{display:none}
+.sat{background:transparent!important;border:0;padding:0;max-width:13rem}
+.sat b{letter-spacing:.03em;font-size:.7rem}
+.sat small{font-size:.7rem}
+.tag{font-size:.68rem;color:var(--muted);border:1px solid var(--line);border-radius:3px;padding:0 .25rem;font-family:var(--f-body)}
+.estado.ok{color:var(--ok);font-weight:600;display:inline-flex;align-items:center;gap:.35rem}
+.estado.ok::before{content:"✓"}
+.alert{border-radius:4px}
+/* resumen del editor: tarjeta clara en lugar de bloque oscuro */
+.sumcard{background:var(--surface);color:var(--fg);border:1px solid var(--line)}
+.sumcard .eyebrow,.sumcard .muted{opacity:1;color:var(--muted)}
+.tot .grand{border-top:1px solid var(--line)}
+.sugtbl td{vertical-align:top}
+.sugtbl td.small{min-width:18rem}
 
 /* ===== Asistente de ayuda ===== */
 .ayfab{position:fixed;right:max(1rem,env(safe-area-inset-right,0px));bottom:calc(1rem + env(safe-area-inset-bottom,0px));z-index:70;display:inline-flex;align-items:center;gap:.45rem;border:0;border-radius:999px;padding:.7rem 1rem;background:var(--fg);color:var(--bg);font:500 .92rem var(--f-body);cursor:pointer;box-shadow:0 8px 24px rgb(0 0 0 / .18)}
