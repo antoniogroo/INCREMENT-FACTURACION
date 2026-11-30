@@ -49,14 +49,33 @@ window.FOLIA_CONFIG = {
       const regreso = location.origin + location.pathname;
       const {data, error} = await (await sb()).auth.signUp({email, password, options: {data: {nombre}, emailRedirectTo: regreso}});
       if (error) throw new Error(/registered/i.test(error.message) ? 'Ya existe una cuenta con ese correo. Inicia sesión.' : error.message);
-      if (!data.session) throw new Error('Te enviamos un correo para confirmar tu cuenta. Confírmalo y luego inicia sesión.');
+      // Sin sesión = falta confirmar el correo: la página espera y entra sola al confirmarse (src/confirmacion.js)
+      if (!data.session) throw Object.assign(new Error('Te enviamos un correo para confirmar tu cuenta.'), {pendiente: true});
     },
     async signIn({email, password}) {
       const {error} = await (await sb()).auth.signInWithPassword({email, password});
-      if (error) throw new Error(/confirm/i.test(error.message) ? 'Confirma tu correo antes de iniciar sesión.' : 'Correo o contraseña incorrectos.');
+      if (error && /confirm/i.test(error.message)) throw Object.assign(new Error('Confirma tu correo antes de iniciar sesión.'), {pendiente: true});
+      if (error && /rate|too many/i.test(error.message)) throw Object.assign(new Error('Demasiados intentos seguidos. Espera un momento.'), {limite: true});
+      if (error) throw new Error('Correo o contraseña incorrectos.');
     },
     async signOut() { await (await sb()).auth.signOut(); },
-    async restore() { return !!(await token()); }
+    async restore() { return !!(await token()); },
+    // Reenvía el correo de confirmación
+    async resend({email}) {
+      const {error} = await (await sb()).auth.resend({type: 'signup', email, options: {emailRedirectTo: location.origin + location.pathname}});
+      if (error) throw new Error(/rate|seconds|too many/i.test(error.message) ? 'Espera un momento antes de pedir otro correo.' : error.message);
+    },
+    // Al abrir el enlace del correo: Supabase deja la sesión en la dirección (#access_token=…); se procesa y se limpia
+    async enlace() {
+      const h = location.hash + location.search;
+      if (!/access_token|error_description|[?&]code=/.test(h)) return null;
+      const client = await sb(), {data} = await client.auth.getSession();
+      const err = new URLSearchParams(location.hash.slice(1)).get('error_description') || new URLSearchParams(location.search).get('error_description');
+      history.replaceState(null, '', location.pathname);
+      if (err) return {error: err.replace(/\+/g, ' ')};
+      const user = data.session && data.session.user;
+      return user ? {email: (user.email || '').toLowerCase(), nombre: (user.user_metadata || {}).nombre || ''} : null;
+    }
   };
 })();
 

@@ -118,7 +118,7 @@ function viewAuth(mode = 'login', msg = '') {
       if (!ex || ex.hash !== await sha256(ex.salt + ':' + pass)) return fail('Correo o contraseña incorrectos.');
       await login(id, ex, keep);
     }
-    } catch (e) { fail(e && e.message ? e.message : 'No se pudo conectar. Revisa tu conexión e inténtalo de nuevo.'); }
+    } catch (e) { if (e && e.pendiente && AuthHooks && typeof esperarConfirmacion === 'function') return esperarConfirmacion({email, password: pass, keep, nombre: mode === 'signup' ? ($('#a_nombre') || {}).value || '' : '', registro: mode === 'signup'}); fail(e && e.message ? e.message : 'No se pudo conectar. Revisa tu conexión e inténtalo de nuevo.'); }
     finally { if (btn && btn.isConnected) btn.disabled = false; }
   });
 }
