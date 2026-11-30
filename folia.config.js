@@ -45,7 +45,9 @@ window.FOLIA_CONFIG = {
   // La contraseña la valida Supabase Auth (nunca el navegador) cuando hay base compartida:
   window.FOLIA_CONFIG.auth = {
     async signUp({email, password, nombre}) {
-      const {data, error} = await (await sb()).auth.signUp({email, password, options: {data: {nombre}}});
+      // El enlace de confirmación regresa a esta misma página (agrega su dirección en Supabase → Authentication → URL Configuration → Redirect URLs)
+      const regreso = location.origin + location.pathname;
+      const {data, error} = await (await sb()).auth.signUp({email, password, options: {data: {nombre}, emailRedirectTo: regreso}});
       if (error) throw new Error(/registered/i.test(error.message) ? 'Ya existe una cuenta con ese correo. Inicia sesión.' : error.message);
       if (!data.session) throw new Error('Te enviamos un correo para confirmar tu cuenta. Confírmalo y luego inicia sesión.');
     },
