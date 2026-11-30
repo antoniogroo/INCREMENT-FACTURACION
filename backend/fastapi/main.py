@@ -10,10 +10,11 @@ Implementa exactamente lo que espera el adaptador 'api' de src/storage.js:
   PUT    /docs/{id}  {acct, coll, data}
   DELETE /docs/{id}
   GET    /docs?acct=&coll=         -> [{data}, ...]
+  POST   /ia/chat  {messages, contexto}  -> {respuesta}   (asistente de ayuda; requiere ANTHROPIC_API_KEY)
 
 Ejecutar:
   pip install -r requirements.txt
-  FOLIA_ORIGINS="https://tu-usuario.github.io,http://localhost:8000" uvicorn main:app --reload --port 8080
+  ANTHROPIC_API_KEY=sk-ant-... FOLIA_ORIGINS="https://tu-usuario.github.io,http://localhost:8000" uvicorn main:app --reload --port 8080
 
 Para producción cambia SQLite por PostgreSQL y sirve la API detrás de HTTPS.
 """
@@ -25,6 +26,9 @@ import secrets
 import sqlite3
 import time
 from contextlib import contextmanager
+from typing import Literal
+
+import anthropic
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -32,6 +36,7 @@ from pydantic import BaseModel, EmailStr, Field
 
 DB_PATH = os.environ.get("FOLIA_DB", "folia.db")
 SESSION_DAYS = int(os.environ.get("FOLIA_SESSION_DAYS", "30"))
+IA_MODEL = os.environ.get("FOLIA_IA_MODEL", "claude-opus-5-5")
 ORIGINS = [o.strip() for o in os.environ.get("FOLIA_ORIGINS", "http://localhost:8000").split(",") if o.strip()]
 
 app = FastAPI(title="Folia API", version="1.0")
@@ -166,3 +171,68 @@ def list_docs(acct: str, coll: str, uid: int = Depends(current_user)):
     with db() as c:
         rows = c.execute("select data from docs where user_id = ? and acct = ? and coll = ? order by id", (uid, acct, coll)).fetchall()
     return [{"data": json.loads(r["data"])} for r in rows]
+
+
+# ------------------------------------------------------------------
+# Asistente de ayuda (src/ayuda.js). La clave de Anthropic vive solo en el
+# servidor; el navegador nunca la ve. Solo usuarios con sesión pueden usarlo.
+# ------------------------------------------------------------------
+IA_INSTRUCCIONES = """Eres el asistente de ayuda de Folia, un programa mexicano de facturación electrónica CFDI 4.0 \
+(ingreso, egreso, traslado, Carta Porte 3.1, complemento de pagos 2.0 y retenciones 2.0).
+Responde en español de México, en lenguaje sencillo para alguien que no es contador, en pocas líneas \
+(máximo unas 120 palabras salvo que pidan detalle). Usa listas cortas cuando haya pasos.
+Cuando la pregunta sea sobre cómo hacer algo en el programa, indica dónde: el menú tiene Inicio, Nueva factura, \
+Cobros (complemento de pago), Comprobantes, Clientes, Productos y "Más opciones" (Carta Porte, Retenciones, \
+Series y folios, Facturación masiva, Flota y rutas, Guía, Perfil fiscal).
+Si algo depende de la situación fiscal particular, dilo y sugiere confirmarlo con su contador. \
+No inventes claves ni reglas del SAT: si no estás seguro, dilo.
+El mensaje del sistema puede incluir el contexto de la pantalla del usuario en JSON; úsalo solo como referencia."""
+
+_ia_client = None
+
+
+def ia_client() -> anthropic.Anthropic:
+    global _ia_client
+    if _ia_client is None:
+        _ia_client = anthropic.Anthropic()  # lee ANTHROPIC_API_KEY
+    return _ia_client
+
+
+class Turno(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(max_length=4000)
+
+
+class Chat(BaseModel):
+    messages: list[Turno] = Field(min_length=1, max_length=20)
+    contexto: dict = {}
+
+
+@app.post("/ia/chat")
+def ia_chat(body: Chat, uid: int = Depends(current_user)):
+    msgs = [m.model_dump() for m in body.messages if m.content.strip()]
+    if not msgs or msgs[-1]["role"] != "user":
+        raise HTTPException(400, "Falta la pregunta.")
+    system = IA_INSTRUCCIONES + "\n\nContexto de la pantalla (JSON): " + json.dumps(body.contexto, ensure_ascii=False)[:4000]
+    try:
+        resp = ia_client().beta.messages.create(
+            model=IA_MODEL,
+            max_tokens=16000,
+            system=system,
+            output_config={"effort": "low"},
+            betas=["server-side-fallback-2026-07-01"],
+            fallbacks="default",
+            messages=msgs,
+        )
+    except anthropic.AuthenticationError:
+        raise HTTPException(503, "El asistente no está configurado (revisa ANTHROPIC_API_KEY en el servidor).")
+    except anthropic.RateLimitError:
+        raise HTTPException(429, "Hay muchas preguntas seguidas. Espera unos segundos e inténtalo de nuevo.")
+    except anthropic.APIStatusError as e:
+        raise HTTPException(502, f"El asistente no respondió ({e.status_code}). Inténtalo de nuevo.")
+    except anthropic.APIConnectionError:
+        raise HTTPException(503, "No se pudo conectar con el asistente. Inténtalo de nuevo.")
+    if resp.stop_reason == "refusal":
+        return {"respuesta": "No puedo ayudarte con esa pregunta. Intenta reformularla o consulta a tu contador."}
+    texto = "".join(b.text for b in resp.content if b.type == "text").strip()
+    return {"respuesta": texto or "No obtuve respuesta. Inténtalo de nuevo."}

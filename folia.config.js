@@ -15,6 +15,11 @@ window.FOLIA_CONFIG = {
   dbName: 'folia',
   prefix: 'cfdi26:',
 
+  // Asistente de ayuda (botón "Ayuda"). Sin configurar, responde con la ayuda sin conexión;
+  // dentro de claude.ai usa la cuenta de Claude de quien abre la página.
+  // Con la Opción B de abajo se conecta solo a tu servidor FastAPI (POST /ia/chat).
+  // ia: {endpoint: 'https://api.tu-dominio.com/ia/chat'},
+
   // Avisos opcionales para tu integración (analítica, respaldo, cola de sincronización…)
   hooks: {
     // onReady(mode) { console.log('[Folia] almacenamiento:', mode); },
@@ -67,6 +72,7 @@ window.FOLIA_CONFIG = {
     return j;
   };
 
+  window.FOLIA_CONFIG.ia = {endpoint: API + '/ia/chat'};   // asistente de ayuda con Claude (necesita ANTHROPIC_API_KEY en el servidor)
   window.FOLIA_CONFIG.api = {baseUrl: API, headers: async () => (leer() ? {Authorization: 'Bearer ' + leer()} : {})};
   window.FOLIA_CONFIG.auth = {
     async signUp({email, password, nombre}) { guardar((await post('/auth/signup', {email, password, nombre})).token); },
