@@ -75,6 +75,39 @@ Fuentes: sitios y blogs de los propios proveedores y reseñas de terceros (novie
 3. **Catálogos del SAT de solo lectura:** se quitaron las cargas de catálogos; se pueden buscar y descargar en CSV.
 4. **Formato para contadores:** tema claro de alto contraste, tablas compactas con importes alineados, fechas dd/mm/aaaa, estados con un punto de color, y en Comprobantes: Serie-Folio, fecha, UUID, RFC, razón social, método/forma, subtotal, IVA, retenciones, total y totales del filtro.
 
+## Servicios de mapas para la distancia de Carta Porte
+
+| Servicio | Cómo funciona | Costo y límites | Uso en Folia |
+|---|---|---|---|
+| **Google Routes API** (`computeRoutes`) | Recibe direcciones de texto y devuelve la distancia de cada tramo. Sustituye a las APIs Directions y Distance Matrix, que ya no reciben funciones nuevas. | Pago por uso, por cada 1,000 solicitudes (nivel Essentials desde unos 5 USD). La clave debe quedarse en el servidor. | Endpoint `/mapas/ruta` cuando existe `GOOGLE_MAPS_API_KEY`. |
+| **OSRM** (OpenStreetMap) | Calcula rutas entre coordenadas. | El servidor público es de demostración: sin garantías, uso moderado, con atribución. Para producción conviene montar uno propio. | Ruta cuando no hay Google. |
+| **Nominatim** (OpenStreetMap) | Convierte CP, calle y municipio en coordenadas. | Capacidad limitada: máximo 1 consulta por segundo, guardar en caché y no usarlo de forma masiva. | Ubicación de cada punto, con caché. |
+| **OpenRouteService / Mapbox** | Alternativas con clave; OpenRouteService tiene perfil para vehículos pesados. | Planes gratuitos con límites y planes de pago. | No integrados; se pueden agregar en `/mapas/ruta`. |
+
+Según el SAT, `DistanciaRecorrida` es la distancia en km desde el punto anterior hasta cada destino, y `TotalDistRec` es la suma de todas. Folia calcula ambas y deja que el usuario las corrija.
+
+Fuentes: [Google Routes API: uso y facturación](https://developers.google.com/maps/documentation/routes/usage-and-billing?authuser=2) · [Precios de Google Maps Platform](https://developers.google.com/maps/billing/pricing) · [Política de uso de OSRM](https://github.com/Project-OSRM/osrm-backend/wiki/API%20Usage%20Policy) · [Política de uso de Nominatim](https://operations.osmfoundation.org/policies/nominatim/) · [SAT: Carta Porte](https://www.sat.gob.mx/minisitio/CartaPorte/documentos/04CartaPorte.pdf) · [Facturama: Carta Porte](https://facturama.mx/docs/es/complementos/carta-porte)
+
+## Leer el PDF de una factura y estimar el peso sin IA
+
+**Lectura del PDF.** `pdf.js` entrega cada texto con su posición, no una tabla. La práctica habitual es agrupar los textos en renglones por su coordenada vertical (con tolerancia), ordenarlos de izquierda a derecha y asignar columnas según las posiciones del encabezado. Folia hace eso y además valida cantidad × precio = importe. Límites: cada sistema acomoda la tabla distinto, y un PDF escaneado no tiene texto (necesitaría OCR o IA).
+
+**Peso estimado.** `PesoEnKg` es obligatorio, pero ni el SAT ni las guías definen cómo estimarlo; el peso real sale de la remisión, la lista de empaque o la báscula. Opciones evaluadas:
+
+| Método | Precisión | Uso en Folia |
+|---|---|---|
+| Unidad de peso de la factura (KGM, TNE…) | Exacto | Sí |
+| Volumen × densidad (gasolina 0.72–0.78, diésel 0.82–0.85 kg/L a 15 °C) | Buena para líquidos | Sí, por palabras clave |
+| Peso o volumen escrito en la descripción | Buena si el texto lo trae | Sí |
+| Peso por unidad guardado en el catálogo propio | Tan buena como el dato | Sí (campo nuevo en Productos) |
+| Lo aprendido de Carta Portes ya emitidas | Buena en cargas repetidas | Sí, por clave y unidad |
+| Peso total impreso en la factura o remisión | Total exacto, reparto estimado | Sí, reparto por valor |
+| Bases de productos por código de barras (Open Food Facts) | Solo alimentos de consumo; el peso es texto libre | No integrado |
+| Peso volumétrico de paqueterías | Sirve para cobrar fletes, no para PesoEnKg | No |
+| IA | Variable; siempre marcada como estimada | Solo para lo que falte |
+
+Fuentes: [pdf.js: extracción de tablas por coordenadas](https://dev.to/bonzai2carn/the-three-tier-pdf-extraction-model-demystifying-pdfjs-52bc) · [pdf.js-extract](https://www.npmjs.com/package/pdf.js-extract) · [pdftables-ts](https://github.com/stevendecock/pdftables-ts) · [Guía FEP: PesoEnKg](https://fep.mx/descargables/complemento_carta_porte.pdf) · [Densidades de combustibles](https://orlenlietuva.lt/EN/FAQ/Pages/Oil-and-oil-products-are-measured.aspx) · [Densidad del diésel](https://learnmetrics.com/?p=24305) · [Open Food Facts: producto por código de barras](https://openfoodfacts.github.io/openfoodfacts-documentation/docs/Product-Opener/v3/products/get-product-by-barcode) · [DHL: peso cobrable](https://www.dhl.com/mx-es/home/global-forwarding/centro-de-capacitacion-en-transporte-de-mercancias/calcular-pesos-cobrables.html)
+
 ## Fuentes
 
 Tercera revisión:

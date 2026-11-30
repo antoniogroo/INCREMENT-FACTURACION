@@ -15,6 +15,9 @@ Implementa exactamente lo que espera el adaptador 'api' de src/storage.js:
   GET|PUT /portal                        -> {codigo, nombre}   (portal de autofacturación del usuario)
   GET    /portal/solicitudes             -> [solicitud, ...]
   DELETE /portal/solicitudes/{id}
+  POST   /ia/mercancias {items} | {pdf, nombre} -> {mercancias: [...], nota}   (Carta Porte: lee la factura y estima pesos)
+  POST   /mapas/ruta {puntos: [{calle, colonia, cp, municipio, estado, texto}]} -> {tramos_km, total_km, fuente}
+         Usa Google Routes API si existe GOOGLE_MAPS_API_KEY; si no, OpenStreetMap (Nominatim + OSRM).
   Públicos (sin sesión, para autofactura.html):
   GET    /portal/{codigo}                -> {nombre}
   POST   /portal/{codigo}/solicitudes    {ticket, total, rfc, nombre, regimen, cp, uso, email, forma}
@@ -32,6 +35,8 @@ import os
 import secrets
 import sqlite3
 import time
+import urllib.parse
+import urllib.request
 from contextlib import contextmanager
 from typing import Literal, Optional
 
@@ -401,3 +406,177 @@ def crear_solicitud(codigo: str, body: Solicitud):
         data["nombre"] = body.nombre.strip().upper()
         c.execute("insert into solicitudes values (?,?,?,?)", (secrets.token_urlsafe(12), p["user_id"], json.dumps(data, ensure_ascii=False), time.time()))
     return {"ok": True}
+
+
+# ------------------------------------------------------------------
+# Carta Porte: mercancías desde la factura y peso estimado con IA
+# ------------------------------------------------------------------
+MERC_ESQUEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["mercancias", "nota"],
+    "properties": {
+        "mercancias": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["clave", "descripcion", "cantidad", "claveUnidad", "valorMXN", "pesoKg", "supuesto"],
+                "properties": {
+                    "clave": {"type": "string", "description": "ClaveProdServ de 8 dígitos tal como aparece en la factura"},
+                    "descripcion": {"type": "string"},
+                    "cantidad": {"type": "number"},
+                    "claveUnidad": {"type": "string", "description": "Clave c_ClaveUnidad (H87, KGM, XBX…)"},
+                    "valorMXN": {"type": "number", "description": "Importe del concepto en pesos; 0 si no aparece"},
+                    "pesoKg": {"type": "number", "description": "Peso bruto total estimado en kg de toda la cantidad; 0 si no es posible"},
+                    "supuesto": {"type": "string", "description": "Criterio breve usado para estimar el peso"},
+                },
+            },
+        },
+        "nota": {"type": "string", "description": "Aviso breve para el usuario; vacío si no hay"},
+    },
+}
+MERC_INSTRUCCIONES = (
+    "Eres un experto en logística de autotransporte en México y en facturas CFDI. "
+    "Si recibes un documento, extrae cada concepto de la factura (clave SAT, descripción, cantidad, clave de unidad e importe en pesos; "
+    "si la factura está en otra moneda, convierte con su tipo de cambio). Si recibes una lista, respeta exactamente su orden y datos. "
+    "Para cada mercancía estima el PESO BRUTO TOTAL en kilogramos de la cantidad indicada, incluido el empaque típico; "
+    "si la unidad ya es de peso, conviértela. Explica el criterio en 'supuesto' con pocas palabras. "
+    "Si no hay forma razonable de estimarlo, pon 0 y dilo. No inventes conceptos que no estén en la factura. Responde en español de México."
+)
+
+
+class MercItem(BaseModel):
+    clave: str = Field(default="", max_length=8)
+    descripcion: str = Field(default="", max_length=1000)
+    cantidad: float = 0
+    claveUnidad: str = Field(default="", max_length=3)
+
+
+class MercPeticion(BaseModel):
+    items: Optional[list[MercItem]] = Field(default=None, max_length=200)
+    pdf: Optional[str] = Field(default=None, max_length=28_000_000)
+    nombre: str = Field(default="factura.pdf", max_length=200)
+
+
+@app.post("/ia/mercancias")
+def ia_mercancias(body: MercPeticion, uid: int = Depends(current_user)):
+    if body.pdf:
+        contenido = [
+            {"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": body.pdf}},
+            {"type": "text", "text": f"Factura de la mercancía ({body.nombre}). Extrae los conceptos y estima el peso de cada uno."},
+        ]
+    elif body.items:
+        contenido = "Mercancías (en este orden):\n" + json.dumps([i.model_dump() for i in body.items], ensure_ascii=False)
+    else:
+        raise HTTPException(400, "Envía la lista de mercancías o el PDF de la factura.")
+    try:
+        resp = ia_client().beta.messages.create(
+            model=IA_MODEL,
+            max_tokens=16000,
+            system=MERC_INSTRUCCIONES,
+            output_config={"effort": "medium", "format": {"type": "json_schema", "schema": MERC_ESQUEMA}},
+            betas=["server-side-fallback-2026-07-01"],
+            fallbacks="default",
+            messages=[{"role": "user", "content": contenido}],
+        )
+    except anthropic.AuthenticationError:
+        raise HTTPException(503, "El asistente no está configurado (revisa ANTHROPIC_API_KEY en el servidor).")
+    except anthropic.RateLimitError:
+        raise HTTPException(429, "Hay muchas solicitudes seguidas. Espera unos segundos e inténtalo de nuevo.")
+    except anthropic.BadRequestError as e:
+        raise HTTPException(422, f"No se pudo leer el archivo ({e.status_code}). Revisa que sea un PDF válido de menos de 100 páginas.")
+    except anthropic.APIStatusError as e:
+        raise HTTPException(502, f"El asistente no respondió ({e.status_code}). Inténtalo de nuevo.")
+    except anthropic.APIConnectionError:
+        raise HTTPException(503, "No se pudo conectar con el asistente. Inténtalo de nuevo.")
+    if resp.stop_reason == "refusal":
+        raise HTTPException(422, "No se pudo procesar esta factura.")
+    if resp.stop_reason == "max_tokens":
+        raise HTTPException(422, "La factura tiene demasiados conceptos para leerla de una vez. Usa el XML o divídela.")
+    texto = next((b.text for b in resp.content if b.type == "text"), "")
+    try:
+        return json.loads(texto)
+    except json.JSONDecodeError:
+        raise HTTPException(502, "El asistente devolvió una respuesta incompleta. Inténtalo de nuevo.")
+
+
+# ------------------------------------------------------------------
+# Carta Porte: kilómetros estimados entre ubicaciones
+# ------------------------------------------------------------------
+GOOGLE_MAPS_API_KEY = os.environ.get("GOOGLE_MAPS_API_KEY", "")
+UA = {"User-Agent": "Folia-Facturacion/1.0 (carta porte; uso moderado)"}
+_geo_cache: dict = {}
+
+
+class Punto(BaseModel):
+    texto: str = Field(max_length=400)
+    calle: str = Field(default="", max_length=200)
+    colonia: str = Field(default="", max_length=200)
+    cp: str = Field(default="", max_length=5)
+    municipio: str = Field(default="", max_length=150)
+    estado: str = Field(default="", max_length=100)
+
+
+class Ruta(BaseModel):
+    puntos: list[Punto] = Field(min_length=2, max_length=25)
+
+
+def _http_json(url: str, data: Optional[dict] = None, headers: Optional[dict] = None):
+    req = urllib.request.Request(url, data=json.dumps(data).encode() if data is not None else None, headers=dict(UA, **(headers or {})))
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.loads(r.read().decode())
+
+
+def _ruta_google(puntos: list[Punto]) -> list[float]:
+    wp = [{"address": p.texto} for p in puntos]
+    body = {"origin": wp[0], "destination": wp[-1], "intermediates": wp[1:-1], "travelMode": "DRIVE", "units": "METRIC", "regionCode": "mx"}
+    j = _http_json("https://routes.googleapis.com/directions/v2:computeRoutes", body,
+                   {"Content-Type": "application/json", "X-Goog-Api-Key": GOOGLE_MAPS_API_KEY, "X-Goog-FieldMask": "routes.legs.distanceMeters"})
+    legs = (j.get("routes") or [{}])[0].get("legs") or []
+    if len(legs) != len(puntos) - 1:
+        raise HTTPException(422, "Google Maps no encontró una ruta entre las ubicaciones.")
+    return [leg.get("distanceMeters", 0) / 1000 for leg in legs]
+
+
+def _ubicar_osm(p: Punto):
+    clave = (p.calle, p.cp, p.municipio, p.estado)
+    if clave in _geo_cache:
+        return _geo_cache[clave]
+    intentos = []
+    if p.calle and p.municipio:
+        intentos.append({"street": p.calle, "city": p.municipio, "state": p.estado, "postalcode": p.cp})
+    if p.cp:
+        intentos.append({"postalcode": p.cp, "state": p.estado})
+    if p.municipio:
+        intentos.append({"q": f"{p.colonia + ', ' if p.colonia else ''}{p.municipio}, {p.estado}, México"})
+    for q in intentos:
+        res = _http_json("https://nominatim.openstreetmap.org/search?" + urllib.parse.urlencode(dict(q, format="jsonv2", limit=1, countrycodes="mx")))
+        time.sleep(1.1)  # política de uso de Nominatim: máximo 1 consulta por segundo
+        if res:
+            _geo_cache[clave] = (float(res[0]["lon"]), float(res[0]["lat"]))
+            return _geo_cache[clave]
+    raise HTTPException(422, f"No se pudo ubicar en el mapa: {p.texto}")
+
+
+def _ruta_osm(puntos: list[Punto]) -> list[float]:
+    coords = ";".join(f"{lon:.6f},{lat:.6f}" for lon, lat in (_ubicar_osm(p) for p in puntos))
+    j = _http_json(f"https://router.project-osrm.org/route/v1/driving/{coords}?overview=false")
+    if j.get("code") != "Ok":
+        raise HTTPException(502, "El servicio de rutas no respondió. Inténtalo en un momento.")
+    return [leg["distance"] / 1000 for leg in j["routes"][0]["legs"]]
+
+
+@app.post("/mapas/ruta")
+def mapas_ruta(body: Ruta, uid: int = Depends(current_user)):
+    try:
+        if GOOGLE_MAPS_API_KEY:
+            tramos, fuente = _ruta_google(body.puntos), "Google Maps (Routes API)"
+        else:
+            tramos, fuente = _ruta_osm(body.puntos), "OpenStreetMap (Nominatim + OSRM)"
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(502, "No se pudo consultar el servicio de mapas. Inténtalo en un momento.")
+    tramos = [round(t, 2) for t in tramos]
+    return {"tramos_km": tramos, "total_km": round(sum(tramos), 2), "fuente": fuente}

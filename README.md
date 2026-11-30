@@ -80,6 +80,27 @@ Al asistente solo se le envía la pantalla actual, el régimen del emisor y los 
 - **Validación del RFC**: avisa si el dígito verificador no coincide (error de captura). Para consultar al SAT o a tu PAC define `FOLIA_CONFIG.validarRFC = async (rfc, nombre, cp) => ({ok, mensaje})`.
 - **Portal de autofacturación** (`autofactura.html`): tus clientes capturan ticket y datos fiscales; tú emites desde *Más opciones → Autofacturación*. Requiere el servidor FastAPI.
 
+## Vista previa y borrador automático
+
+- **Vista previa** (panel del editor): el PDF tal como saldrá, con la marca de agua *VISTA PREVIA · SIN VALIDEZ FISCAL* y sin folio fiscal; se puede descargar. Funciona aunque falten datos.
+- **Borrador automático** (`src/borrador.js`): la factura o Carta Porte en edición, el pago y la constancia de retenciones se guardan al escribir, al instante en el navegador y a los pocos segundos en la base de la cuenta (IndexedDB, Supabase o la API), así que también se recuperan desde otro equipo con backend. Al volver aparece el aviso en Inicio y *Nueva factura* recupera el borrador; se puede descartar. Al emitir, se borra.
+
+## Cobros: búsqueda por columna
+
+En *Cobros* hay un filtro bajo cada encabezado de las facturas PPD y de los complementos emitidos (serie, folio, UUID, fecha, RFC, cliente, conceptos, moneda, total, saldo, forma) y un buscador general. Montos: `1500`, `>1000`, `<500`, `1000-2000`. Fechas: `10/2026`.
+
+## Carta Porte: kilómetros y mercancías
+
+- **Calcular km con mapa** (sección Ruta) llena `DistanciaRecorrida` de cada destino:
+  - Con el servidor FastAPI: `POST /mapas/ruta`. Con `GOOGLE_MAPS_API_KEY` usa **Google Routes API** (la clave queda en el servidor); sin ella, OpenStreetMap.
+  - Sin servidor: el navegador consulta **Nominatim** (ubicar) y **OSRM** (ruta) de OpenStreetMap. Son servicios públicos de uso limitado; se llaman solo al pulsar el botón, a una consulta por segundo, y las coordenadas se guardan en el navegador. Para uso intensivo, usa tu propio servidor o un proveedor de pago.
+  - Es una estimación para auto; Google y OSRM no calculan rutas para camión de carga. Siempre se puede corregir a mano.
+- **Cargar factura de la mercancía** (XML o PDF), todo en el navegador y sin IA:
+  - **XML:** lectura exacta del CFDI.
+  - **PDF con texto:** se lee con **pdf.js** (Mozilla, Apache-2.0, incluido en `vendor/pdfjs`). Se ubica la tabla por su encabezado y se asigna cada texto a su columna; sin encabezado, se usan los renglones con clave SAT y se busca la combinación cantidad × precio = importe. Siempre se muestra una vista previa para confirmar; las filas dudosas se marcan.
+  - **PDF escaneado o dañado:** se usa la IA del servidor (`POST /ia/mercancias`) si está configurada; si no, se pide el XML.
+- **Estimar pesos** (`PesoEnKg`) sin IA, en este orden (`src/pesos.js`): unidad de peso → volumen × densidad (gasolina 0.74, diésel 0.84, bebidas 1.0 kg/L…) → peso o volumen en la descripción ("50 kg", "24 x 600 ml") → peso por unidad de tus **Productos** → lo aprendido de tus **Carta Portes emitidas** → peso total impreso en el PDF, repartido por valor. La IA solo para lo que falte. Los pesos estimados generan un aviso antes de emitir.
+
 ## Catálogos
 
 Los catálogos del SAT son de **solo lectura**: se consultan y se descargan en CSV desde *Productos*, pero no se pueden cargar ni modificar. Los usuarios administran solo sus productos frecuentes.

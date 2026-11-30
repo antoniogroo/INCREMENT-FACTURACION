@@ -536,6 +536,25 @@ th.n{font-family:var(--f-body);font-size:.7rem}
 .sugtbl td{vertical-align:top}
 .sugtbl td.small{min-width:18rem}
 
+/* ===== Cobros: filtros por columna · Carta Porte: mapa y carga de factura ===== */
+.cobtbl tr.fil th{background:var(--surface);padding:.3rem .35rem;border-bottom:1px solid #cbd5e1;position:sticky;top:2rem;z-index:2}
+.cobtbl tr.fil input{padding:.28rem .4rem;font-size:.78rem;border-radius:4px;width:100%;min-width:3.2rem;font-family:var(--f-body)}
+.cobtbl td,.cobtbl th{padding-left:.4rem;padding-right:.4rem}
+.cobtbl td span.mono{white-space:nowrap}
+.cobtbl td{vertical-align:middle}
+.cobtbl .rs{display:inline-block;max-width:9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+.cobtbl tr[hidden]{display:none}
+.busqcob .fld{margin-bottom:.6rem;max-width:44rem}
+.mapabox,.mercload{border:1px dashed #cbd5e1;border-radius:6px;padding:.6rem .8rem;margin-top:.6rem;display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .6rem;background:var(--surface)}
+.mapabox>p,.mercload>p{flex-basis:100%;margin:0}
+.mapabox>p:empty,.mercload>p:empty{display:none}
+.mercload{margin:0 0 .6rem}
+@media (max-width:1499px) and (min-width:861px){.eside .sticky{grid-template-columns:minmax(12rem,20rem) minmax(0,1fr) minmax(12rem,auto)}.eside .sumcard p.small{display:none}}
+.prevtbl td{vertical-align:middle;padding:.3rem .4rem}.prevtbl input{padding:.3rem .4rem;font-size:.82rem}.prevtbl td:nth-child(3) input{min-width:17rem}.prevtbl td:nth-child(4) input{width:6rem}.prevtbl tr.rev td{background:var(--warn-bg)}
+.eside .sidebtns .btn.ghost.prevbtn{display:inline-flex}
+.borrbar{margin:-.8rem 0 1rem;display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}
+small.est{display:block;color:var(--warn);font-size:.72rem;line-height:1.3;margin-top:.15rem}
+
 /* ===== Asistente de ayuda ===== */
 .ayfab{position:fixed;right:max(1rem,env(safe-area-inset-right,0px));bottom:calc(1rem + env(safe-area-inset-bottom,0px));z-index:70;display:inline-flex;align-items:center;gap:.45rem;border:0;border-radius:999px;padding:.7rem 1rem;background:var(--fg);color:var(--bg);font:500 .92rem var(--f-body);cursor:pointer;box-shadow:0 8px 24px rgb(0 0 0 / .18)}
 .ayfab:hover{opacity:.9}
@@ -6400,6 +6419,736 @@ VIEWS.comprobantes = () => {
   </tbody><tfoot><tr><td colspan="6">Ingresos menos egresos vigentes (MXN)</td><td class="n">${money(tot.sub)}</td><td class="n">${money(tot.iva)}</td><td></td><td class="n"><b>${money(tot.tot)}</b></td><td colspan="2"></td></tr></tfoot></table></div>` : '<p class="empty">No hay comprobantes con estos filtros.</p>'}
   ${rows.length ? '<p class="muted small" style="margin-top:.5rem">Abre un comprobante para ver el PDF, verificarlo en el SAT, sustituirlo o cancelarlo. El UUID completo aparece al pasar el cursor.</p>' : ''}`;
 };
+/* ============ COBROS: BÚSQUEDA POR COLUMNA ============
+   Dos tablas con un filtro bajo cada encabezado:
+     · Facturas a crédito (PPD): por cobrar, pagadas o todas.
+     · Complementos de pago emitidos.
+   Se busca por serie, folio, UUID, fecha, RFC, nombre, conceptos (clave o descripción), moneda, total, saldo…
+   En los montos se puede escribir 1500, >1000, <500 o 1000-2000. El filtrado es en la página, sin volver a pintarla. */
+
+S.cobF = {estado: 'pend', q: '', f: {}, p: {}};
+const normCob = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function coincideMonto(valor, q) {
+  const t = q.replace(/[$,\s]/g, ''); if (!t) return true;
+  const v = num(valor), m = t.match(/^(>=|<=|>|<)?(\d+(?:\.\d+)?)(?:-(\d+(?:\.\d+)?))?$/);
+  if (!m) return String(valor).includes(t);
+  const a = num(m[2]);
+  if (m[3]) return v >= a && v <= num(m[3]);
+  return m[1] === '>' ? v > a : m[1] === '<' ? v < a : m[1] === '>=' ? v >= a : m[1] === '<=' ? v <= a : String(r2(v)).includes(m[2]) || Math.abs(v - a) < 0.005;
+}
+const conceptosTxt = c => ((c.draft && c.draft.conceptos) || []).map(k => `${k.clave} ${k.descripcion}`).join(' · ');
+const fDia = s => fmtDate(String(s || '').slice(0, 10));
+
+/* Columnas: [clave, encabezado, valor para buscar, celda HTML, tipo] */
+const COLS_PPD = [
+  ['serie', 'Serie', c => c.serie, c => `<span class="mono">${esc(c.serie)}</span>`],
+  ['folio', 'Folio', c => c.folio, c => `<span class="mono">${esc(c.folio)}</span>`],
+  ['uuid', 'UUID', c => c.uuid, c => `<span class="mono small" title="${esc(c.uuid)}">…${esc(String(c.uuid).slice(-8))}</span>`],
+  ['fecha', 'Fecha', c => fDia(c.fecha) + ' ' + String(c.fecha || '').slice(0, 10), c => `<span class="mono nw">${fDia(c.fecha)}</span>`],
+  ['rfc', 'RFC', c => c.receptor.rfc, c => `<span class="mono nw">${esc(c.receptor.rfc)}</span>`],
+  ['nombre', 'Cliente', c => c.receptor.nombre, c => `<span class="rs" title="${esc(c.receptor.nombre)}">${esc(c.receptor.nombre)}</span>`],
+  ['conceptos', 'Conceptos', conceptosTxt, c => `<span class="small rs" title="${esc(conceptosTxt(c))}">${esc(conceptosTxt(c) || '—')}</span>`],
+  ['moneda', 'Mon.', c => c.moneda, c => `<span class="mono">${esc(c.moneda)}</span>`],
+  ['total', 'Total', c => c.total, c => money(c.total, c.moneda), 'monto'],
+  ['saldo', 'Saldo', c => c.saldo, c => `<b>${money(c.saldo, c.moneda)}</b>`, 'monto'],
+  ['parc', 'Pagos', c => (c.pagos || []).length, c => `<span class="mono">${(c.pagos || []).length}</span>`]
+];
+const COLS_REP = [
+  ['serie', 'Serie', c => c.serie, c => `<span class="mono">${esc(c.serie)}</span>`],
+  ['folio', 'Folio', c => c.folio, c => `<span class="mono">${esc(c.folio)}</span>`],
+  ['uuid', 'UUID', c => c.uuid, c => `<span class="mono small" title="${esc(c.uuid)}">…${esc(String(c.uuid).slice(-8))}</span>`],
+  ['fecha', 'Fecha', c => fDia(c.fecha) + ' ' + String(c.fecha || '').slice(0, 10), c => `<span class="mono nw">${fDia(c.fecha)}</span>`],
+  ['rfc', 'RFC', c => c.receptor.rfc, c => `<span class="mono nw">${esc(c.receptor.rfc)}</span>`],
+  ['nombre', 'Cliente', c => c.receptor.nombre, c => `<span class="rs" title="${esc(c.receptor.nombre)}">${esc(c.receptor.nombre)}</span>`],
+  ['facturas', 'Facturas pagadas', c => (c.pagosDe || []).map(p => `${p.folio} ${p.uuid || ''}`).join(' '), c => `<span class="mono small">${esc((c.pagosDe || []).map(p => `${p.folio} (parc. ${p.parc})`).join(', '))}</span>`],
+  ['forma', 'Forma', c => `${c.forma || ''} ${lbl(CAT.formaPago, c.forma)}`, c => `<span class="mono">${esc(c.forma || '')}</span>`],
+  ['monto', 'Monto', c => c.montoPago, c => `<b>${money(c.montoPago, c.moneda)}</b>`, 'monto'],
+  ['estado', 'Estatus', c => c.estado, c => estadoChip(c).replace(/\s*\$[\d,]+\.\d{2}/, '')]
+];
+
+function tablaFiltrable(id, cols, rows, filtros, accion) {
+  const fila = c => `<tr data-id="${c.id}" class="click" data-a="ver" tabindex="0" data-s="${esc(normCob(cols.map(k => k[2](c)).join(' ')))}">${cols.map(k => `<td class="${k[4] === 'monto' ? 'n' : ''}" data-v="${esc(k[4] === 'monto' ? String(k[2](c)) : normCob(k[2](c)))}">${k[3](c)}</td>`).join('')}${accion ? `<td class="acts">${accion(c)}</td>` : ''}</tr>`;
+  return `<div class="tw scroll"><table class="cobtbl" id="${id}"><thead><tr>${cols.map(k => `<th class="${k[4] === 'monto' ? 'n' : ''}">${k[1]}</th>`).join('')}${accion ? '<th></th>' : ''}</tr>
+    <tr class="fil">${cols.map((k, j) => `<th><input data-cf="${id}|${k[0]}|${j}" value="${esc(filtros[k[0]] || '')}" placeholder="${k[4] === 'monto' ? '>1000' : 'Buscar'}" aria-label="Buscar por ${esc(k[1])}" class="${k[4] === 'monto' ? 'r' : ''}"></th>`).join('')}${accion ? '<th></th>' : ''}</tr></thead>
+    <tbody>${rows.map(fila).join('') || `<tr><td colspan="${cols.length + 1}" class="muted">Sin registros.</td></tr>`}</tbody></table></div>
+    <p class="muted small" id="${id}_n"></p>`;
+}
+function aplicarFiltros() {
+  const q = normCob(S.cobF.q).split(/\s+/).filter(Boolean);
+  [['cobppd', COLS_PPD, S.cobF.f], ['cobrep', COLS_REP, S.cobF.p]].forEach(([id, cols, F]) => {
+    const t = document.getElementById(id); if (!t) return; let vis = 0, tot = 0;
+    t.querySelectorAll('tbody tr[data-id]').forEach(tr => {
+      tot++;
+      let ok = q.every(w => tr.dataset.s.includes(w));
+      if (ok) cols.forEach((k, j) => { const f = (F[k[0]] || '').trim(); if (!f || !ok) return; const v = tr.children[j].dataset.v; ok = k[4] === 'monto' ? coincideMonto(v, f) : normCob(f).split(/\s+/).every(w => v.includes(w)); });
+      tr.hidden = !ok; if (ok) vis++;
+    });
+    const n = document.getElementById(id + '_n'); if (n) n.textContent = tot ? `${vis} de ${tot} registros` : '';
+  });
+}
+
+const _pagosCob = VIEWS.pagos;
+VIEWS.pagos = () => {
+  const h = _pagosCob(), em = EM(); if (!em) return h;
+  const F = S.cobF, todas = S.cfdis.filter(c => c.emisorId === em.id && c.tipo === 'I' && c.metodo === 'PPD');
+  const ppd = todas.filter(c => F.estado === 'todas' ? true : F.estado === 'pagadas' ? c.estado !== 'Cancelado' && c.saldo <= 0.009 : c.estado !== 'Cancelado' && c.saldo > 0.009).sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const reps = S.cfdis.filter(c => c.emisorId === em.id && c.tipo === 'P').sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const buscador = `<section class="block busqcob"><div class="bh"><h2>Buscar facturas y pagos</h2>
+    <div class="row wrap"><div class="seg">${[['pend', 'Por cobrar'], ['pagadas', 'Pagadas'], ['todas', 'Todas']].map(([k, t]) => `<button class="${F.estado === k ? 'on' : ''}" data-a="cobEstado" data-v="${k}">${t}</button>`).join('')}</div>
+    <button class="link small" data-a="cobLimpiar">Limpiar filtros</button></div></div>
+    <div class="fld"><label for="cobq">Buscar en todas las columnas</label><input id="cobq" value="${esc(F.q)}" placeholder="UUID, serie, folio, fecha (dd/mm/aaaa), RFC, cliente, concepto, clave SAT o monto"></div>
+    <h3 class="sub">Facturas a crédito (PPD)</h3>
+    ${tablaFiltrable('cobppd', COLS_PPD, ppd, F.f, c => c.saldo > 0.009 && c.estado !== 'Cancelado' ? `<button class="btn sm" data-a="cobCobrar" data-id="${c.id}">Cobrar</button>` : '')}
+    <h3 class="sub">Complementos de pago emitidos</h3>
+    ${tablaFiltrable('cobrep', COLS_REP, reps, F.p)}
+    <p class="muted small">En los montos puedes escribir <span class="mono">1500</span>, <span class="mono">&gt;1000</span>, <span class="mono">&lt;500</span> o <span class="mono">1000-2000</span>. En fecha, <span class="mono">10/2026</span> muestra todo octubre.</p></section>`;
+  return h.replace('<div class="editor">', () => buscador + '<h2 class="sub" style="margin-top:1.5rem">Registrar el pago</h2><div class="editor">');
+};
+AFTER.pagos = (f => () => { if (f) f(); aplicarFiltros(); })(AFTER.pagos);
+
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (el.id === 'cobq') { S.cobF.q = el.value; aplicarFiltros(); }
+  else if (el.dataset.cf) { const [id, k] = el.dataset.cf.split('|'); (id === 'cobppd' ? S.cobF.f : S.cobF.p)[k] = el.value; aplicarFiltros(); }
+});
+Object.assign(A, {
+  cobEstado: el => { S.cobF.estado = el.dataset.v; render(); },
+  cobLimpiar: () => { S.cobF = {estado: S.cobF.estado, q: '', f: {}, p: {}}; render(); },
+  cobCobrar: el => {
+    const c = S.cfdis.find(x => x.id === el.dataset.id); if (!c) return;
+    S.pago = newPago(c.receptor.rfc); S.pago.sel[c.id] = String(r2(c.saldo)); S.pago.monto = String(r2(c.saldo)); render();
+    const n = $('#p_fecha'); if (n) { n.scrollIntoView({block: 'center', behavior: 'smooth'}); n.focus({preventScroll: true}); }
+    toast(`Factura ${c.serie}${c.folio} seleccionada. Revisa fecha, forma y monto del pago.`);
+  }
+});
+/* ============ CARTA PORTE: KILÓMETROS ESTIMADOS CON UN SERVICIO DE MAPAS ============
+   Calcula la DistanciaRecorrida de cada destino (desde el punto anterior) y, con ella, TotalDistRec.
+   Motores, en este orden:
+     1. Tu servidor (FOLIA_CONFIG.mapas.endpoint, o la API FastAPI configurada: POST /mapas/ruta).
+        Con GOOGLE_MAPS_API_KEY usa Google Routes API; sin ella, OpenStreetMap (Nominatim + OSRM).
+     2. Sin servidor: el navegador consulta directo a OpenStreetMap (Nominatim para ubicar y OSRM para la ruta).
+        Son servicios públicos de demostración con uso limitado: solo se llaman al pulsar el botón,
+        una ubicación por segundo, y las coordenadas se guardan en este navegador para no repetir consultas.
+   Siempre es una estimación por carretera para auto: revísala contra la ruta real del vehículo. */
+
+const MAPAS_CFG = () => Object.assign({}, (window.FOLIA_CONFIG && window.FOLIA_CONFIG.mapas) || {});
+const mapasEndpoint = () => { const m = MAPAS_CFG(), api = window.FOLIA_CONFIG && window.FOLIA_CONFIG.api; return m.endpoint || (api && api.baseUrl ? api.baseUrl + '/mapas/ruta' : ''); };
+const pausa = ms => new Promise(r => setTimeout(r, ms));
+
+/* Texto de dirección a partir de los catálogos del SAT */
+function direccionUbic(u) {
+  const g = u.cp && /^\d{5}$/.test(u.cp) ? geoInfo(u.cp) : null;
+  const col = g && u.colonia ? (g.colonias.find(c => c[0] === u.colonia) || [])[1] : '';
+  const est = lbl(CAT.estados, u.estado) || (g && g.estNombre) || '', mun = (g && munNombre(u.estado || g.estado, u.municipio || g.municipio)) || u.municipio || '';
+  return {calle: u.calle || '', colonia: col || '', cp: u.cp || '', municipio: mun, estado: est,
+    texto: [u.calle, col, u.cp ? 'C.P. ' + u.cp : '', mun, est, 'México'].filter(Boolean).join(', ')};
+}
+
+/* ---- OpenStreetMap desde el navegador ---- */
+const GEO_CACHE_KEY = 'folia:geocache';
+const geoCache = () => { try { return JSON.parse(localStorage.getItem(GEO_CACHE_KEY) || '{}'); } catch (e) { return {}; } };
+const geoGuardar = (k, v) => { try { const c = geoCache(); c[k] = v; localStorage.setItem(GEO_CACHE_KEY, JSON.stringify(c)); } catch (e) { /* opcional */ } };
+async function nominatim(params) {
+  const r = await fetch('https://nominatim.openstreetmap.org/search?' + new URLSearchParams(Object.assign({format: 'jsonv2', limit: '1', countrycodes: 'mx', 'accept-language': 'es'}, params)));
+  if (!r.ok) throw new Error('Nominatim respondió ' + r.status);
+  const j = await r.json(); return j[0] ? {lat: +j[0].lat, lon: +j[0].lon, fuente: j[0].display_name} : null;
+}
+async function ubicarOSM(dir) {
+  const k = [dir.calle, dir.cp, dir.municipio, dir.estado].join('|'); const c = geoCache()[k]; if (c) return c;
+  const intentos = [];
+  if (dir.calle && dir.municipio) intentos.push({street: dir.calle, city: dir.municipio, state: dir.estado, postalcode: dir.cp});
+  if (dir.cp) intentos.push({postalcode: dir.cp, state: dir.estado});
+  if (dir.colonia && dir.municipio) intentos.push({q: `${dir.colonia}, ${dir.municipio}, ${dir.estado}, México`});
+  if (dir.municipio) intentos.push({q: `${dir.municipio}, ${dir.estado}, México`});
+  for (const p of intentos) { const x = await nominatim(p); await pausa(1100); if (x) { geoGuardar(k, x); return x; } }
+  return null;
+}
+async function rutaOSM(puntos, avance) {
+  const coords = [];
+  for (let i = 0; i < puntos.length; i++) { avance(`Ubicando ${i + 1} de ${puntos.length}: ${puntos[i].texto}`); const c = await ubicarOSM(puntos[i]); if (!c) throw new Error(`No se pudo ubicar en el mapa: ${puntos[i].texto}. Revisa el CP, municipio o calle.`); coords.push(c); }
+  avance('Calculando la ruta por carretera…');
+  const r = await fetch('https://router.project-osrm.org/route/v1/driving/' + coords.map(c => `${c.lon.toFixed(6)},${c.lat.toFixed(6)}`).join(';') + '?overview=false');
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.code !== 'Ok') throw new Error('El servicio de rutas no respondió (' + (j.message || r.status) + '). Inténtalo en un momento.');
+  return {tramos: j.routes[0].legs.map(l => l.distance / 1000), fuente: 'OpenStreetMap (Nominatim + OSRM)', coords};
+}
+async function rutaServidor(puntos) {
+  const api = window.FOLIA_CONFIG && window.FOLIA_CONFIG.api;
+  const headers = Object.assign({'Content-Type': 'application/json'}, api && api.headers ? await api.headers() : {});
+  const r = await fetch(mapasEndpoint(), {method: 'POST', headers, body: JSON.stringify({puntos})});
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.detail || 'El servidor de mapas no respondió.');
+  return {tramos: j.tramos_km, fuente: j.fuente};
+}
+
+/* Enlace para revisar la ruta en Google Maps (no requiere clave) */
+const gmapsLink = puntos => 'https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=' + encodeURIComponent(puntos[0].texto) + '&destination=' + encodeURIComponent(puntos[puntos.length - 1].texto) + (puntos.length > 2 ? '&waypoints=' + encodeURIComponent(puntos.slice(1, -1).map(p => p.texto).join('|')) : '');
+
+async function calcularDistancias(btn) {
+  const d = S.draft; if (!d || !d.cp) return; const U = d.cp.ubic;
+  const faltan = U.map((u, i) => (!u.cp && !u.municipio) ? i + 1 : 0).filter(Boolean);
+  if (faltan.length) return toast(`Captura al menos el código postal de la ubicación ${faltan.join(', ')}.`, 'warn');
+  const puntos = U.map(direccionUbic), box = $('#mapaest'), avance = t => { if (box) box.textContent = t; };
+  const srv = mapasEndpoint();
+  btn.disabled = true; btn.textContent = 'Calculando…';
+  try {
+    if (!srv && !S._osmOk) { S._osmOk = confirm('Para estimar los kilómetros se enviarán a OpenStreetMap (Nominatim y OSRM) las direcciones de origen y destino (calle, CP, municipio y estado), sin RFC ni nombres. ¿Continuar?'); if (!S._osmOk) return; }
+    const res = srv ? await rutaServidor(puntos) : await rutaOSM(puntos, avance);
+    U.forEach((u, i) => { if (i > 0 && u.tipo === 'Destino') u.dist = String(r2(res.tramos[i - 1] || 0)); });
+    d.cp.mapa = {fuente: res.fuente, fecha: nowLocal(), link: gmapsLink(puntos), total: r2(res.tramos.reduce((a, x) => a + x, 0))};
+    render(); toast(`Distancia estimada: ${f2(d.cp.mapa.total)} km (${res.fuente}). Revísala antes de emitir.`, 'ok');
+  } catch (e) { avance(''); toast(e.message || 'No se pudo calcular la distancia.', 'bad'); }
+  finally { btn.disabled = false; btn.textContent = 'Calcular km con mapa'; }
+}
+A.mapaKm = el => calcularDistancias(el);
+
+/* Botón y resultado en la sección Ruta */
+const _cpHTMLMapa = cartaPorteHTML;
+cartaPorteHTML = function (d) {
+  const h = _cpHTMLMapa(d), m = d.cp.mapa, srv = mapasEndpoint();
+  const panel = `<div class="mapabox"><div class="row wrap"><button class="btn sm" data-a="mapaKm">Calcular km con mapa</button>
+    ${m ? `<span class="small">Última estimación: <b>${f2(m.total)} km</b> · ${esc(m.fuente)} · ${fmtDate(m.fecha)}</span> <a class="link small" href="${esc(m.link)}" target="_blank" rel="noopener">Ver la ruta en Google Maps</a>` : `<span class="muted small">${srv ? 'Usa el servicio de mapas de tu servidor.' : 'Usa OpenStreetMap (gratuito, uso moderado).'} Llena la distancia de cada destino; puedes corregirla a mano.</span>`}</div>
+    <p class="small muted" id="mapaest" role="status" aria-live="polite"></p></div>`;
+  return h.replace('<button class="btn ghost sm" data-a="addUbic">Agregar otro destino</button>', () => '<button class="btn ghost sm" data-a="addUbic">Agregar otro destino</button>' + panel);
+};
+/* ============ PESO ESTIMADO DE MERCANCÍAS SIN IA ============
+   PesoEnKg es obligatorio en Carta Porte y casi nunca viene en la factura. Antes de recurrir a la IA se intenta,
+   en este orden (cada resultado lleva su fuente para que el usuario sepa qué tan confiable es):
+     1. La unidad ya es de peso: KGM, GRM, TNE, LBR, ONZ…                                   → exacto
+     2. La unidad es de volumen (LTR, MLT, MTQ, GLL…) × densidad del producto por palabras clave → estimado
+     3. El peso o volumen viene en la descripción: "Cemento 50 kg", "Caja 12 x 1 L", "Tambor 200 L" → estimado
+     4. Tus productos: campo "Peso por unidad (kg)" del producto con la misma clave            → tu dato
+     5. Lo aprendido: kg por unidad de Carta Portes que ya emitiste con la misma clave y unidad → tu historial
+     6. Peso total impreso en el PDF de la factura, repartido según el valor de cada concepto  → estimado
+   Densidades de referencia a 15 °C; para un dato exacto usa la remisión, la lista de empaque o la báscula. */
+
+const UNID_PESO = {KGM: 1, GRM: 0.001, TNE: 1000, MGM: 0.000001, LBR: 0.45359237, ONZ: 0.0283495, KTN: 1000, STN: 907.185, DTN: 100, HGM: 0.1, CGM: 0.00001};
+const UNID_VOL = {LTR: 1, MLT: 0.001, MTQ: 1000, DMQ: 1, CMQ: 0.001, HLT: 100, GLL: 3.78541, GLI: 4.54609, BLL: 158.987, CLT: 0.01, DLT: 0.1, Q32: 0.001};
+/* kg por litro (densidad) por palabras clave de la descripción */
+const DENSIDADES = [
+  [/gasolina|magna|premium|nafta/, 0.74, 'gasolina 0.74 kg/L'], [/di[eé]sel|gas[oó]leo/, 0.84, 'diésel 0.84 kg/L'], [/turbosina|jet|queroseno|keroseno/, 0.80, 'turbosina 0.80 kg/L'],
+  [/gas lp|propano|butano/, 0.54, 'gas LP líquido 0.54 kg/L'], [/combust[oó]leo|bunker/, 0.97, 'combustóleo 0.97 kg/L'], [/asfalto|chapopote/, 1.03, 'asfalto 1.03 kg/L'],
+  [/aceite|lubricante/, 0.90, 'aceite 0.90 kg/L'], [/alcohol|etanol/, 0.79, 'etanol 0.79 kg/L'], [/leche/, 1.03, 'leche 1.03 kg/L'],
+  [/miel|jarabe/, 1.40, 'miel o jarabe 1.40 kg/L'], [/pintura|esmalte|barniz/, 1.30, 'pintura 1.30 kg/L'], [/[aá]cido sulf[uú]rico/, 1.84, 'ácido sulfúrico 1.84 kg/L'],
+  [/cloro|hipoclorito/, 1.20, 'hipoclorito 1.20 kg/L'], [/anticongelante|glicol/, 1.11, 'glicol 1.11 kg/L'], [/cerveza|refresco|jugo|bebida|agua|vino|licor|tequila/, 1.00, 'bebida 1.0 kg/L']
+];
+const densidadDe = desc => { const t = normCob(desc); for (const [re, d, txt] of DENSIDADES) if (re.test(t)) return {d, txt}; return {d: 1, txt: '1 kg/L (densidad del agua; ajusta si el producto es más ligero o pesado)'}; };
+
+/* Peso o volumen por unidad escrito en la descripción, con multiplicadores tipo "12 x 1 kg" o "caja con 24 piezas de 600 ml" */
+const MASA_TXT = {kg: 1, kgs: 1, kilo: 1, kilos: 1, kilogramo: 1, kilogramos: 1, g: 0.001, gr: 0.001, grs: 0.001, gramos: 0.001, ton: 1000, tons: 1000, tonelada: 1000, toneladas: 1000, t: 1000, lb: 0.45359237, lbs: 0.45359237, libras: 0.45359237, oz: 0.0283495};
+const VOL_TXT = {l: 1, lt: 1, lts: 1, litro: 1, litros: 1, ml: 0.001, mililitros: 0.001, galon: 3.78541, galones: 3.78541, gal: 3.78541, m3: 1000};
+function pesoEnDescripcion(desc) {
+  const t = normCob(desc).replace(/,(?=\d{3}\b)/g, '').replace(/(\d),(\d)/g, '$1.$2');
+  const unidadRe = '(kgs?|kilos?|kilogramos?|grs?|gramos|g|tons?|toneladas?|t|lbs?|libras|oz|lts?|litros?|l|ml|mililitros|galon(?:es)?|gal|m3)';
+  const pack = t.match(new RegExp(`(\\d+)\\s*(?:x|piezas? de|pzas? de|unidades de|bolsas? de|botellas? de|latas? de)\\s*(\\d+(?:\\.\\d+)?)\\s*${unidadRe}\\b`));
+  const simple = t.match(new RegExp(`(\\d+(?:\\.\\d+)?)\\s*${unidadRe}\\b`));
+  const m = pack ? {n: num(pack[1]), v: num(pack[2]), u: pack[3]} : simple ? {n: 1, v: num(simple[1]), u: simple[2]} : null;
+  if (!m || !(m.v > 0)) return null;
+  if (MASA_TXT[m.u] != null) return {kgUnidad: m.n * m.v * MASA_TXT[m.u], txt: `${pack ? m.n + ' × ' : ''}${m.v} ${m.u} por unidad (según la descripción)`};
+  if (VOL_TXT[m.u] != null) { const den = densidadDe(desc); return {kgUnidad: m.n * m.v * VOL_TXT[m.u] * den.d, txt: `${pack ? m.n + ' × ' : ''}${m.v} ${m.u} por unidad × ${den.txt}`}; }
+  return null;
+}
+
+/* Memoria de kg por unidad aprendida de Carta Portes emitidas (se guarda en el usuario: viaja entre equipos con backend) */
+const pesoMemKey = (clave, unidad) => `${clave}|${String(unidad || '').toUpperCase()}`;
+const pesoMem = () => (S.user && S.user.pesos) || {};
+async function aprenderPesos(merc) {
+  if (!S.user) return; const mem = Object.assign({}, pesoMem()); let n = 0;
+  merc.forEach(m => { if (/^\d{8}$/.test(m.bien || '') && num(m.peso) > 0 && num(m.cant) > 0 && !/^Estimado/.test(m.pesoNota || '')) { mem[pesoMemKey(m.bien, m.unidad)] = {kg: num(m.peso) / num(m.cant), desc: String(m.desc || '').slice(0, 80), t: Date.now()}; n++; } });
+  if (!n) return; const ks = Object.keys(mem); if (ks.length > 500) ks.sort((a, b) => mem[a].t - mem[b].t).slice(0, ks.length - 500).forEach(k => delete mem[k]);
+  S.user.pesos = mem; try { await saveUser(); } catch (e) { /* se reintenta en la siguiente emisión */ }
+}
+
+/* Estimación de un concepto. Devuelve {kg, fuente, exacto} o null */
+function estimarPesoLocal(it) {
+  const cant = num(it.cantidad), u = String(it.claveUnidad || '').toUpperCase(), desc = it.descripcion || '';
+  if (!(cant > 0)) return null;
+  if (UNID_PESO[u]) return {kg: cant * UNID_PESO[u], fuente: 'Calculado desde la unidad de la factura', exacto: true};
+  if (UNID_VOL[u]) { const den = densidadDe(desc); return {kg: cant * UNID_VOL[u] * den.d, fuente: `Estimado: ${cant} × ${UNID_VOL[u]} L × ${den.txt}`}; }
+  const enDesc = pesoEnDescripcion(desc); if (enDesc) return {kg: cant * enDesc.kgUnidad, fuente: `Estimado: ${enDesc.txt}`};
+  const prod = (S.productos || []).find(p => p.clave === it.clave && num(p.pesoKg) > 0 && (!p.unidad || p.unidad === u)) || (S.productos || []).find(p => p.clave === it.clave && num(p.pesoKg) > 0);
+  if (prod) return {kg: cant * num(prod.pesoKg), fuente: `Según tu producto “${prod.descripcion}” (${num(prod.pesoKg)} kg por unidad)`};
+  const mem = pesoMem()[pesoMemKey(it.clave, u)];
+  if (mem) return {kg: cant * mem.kg, fuente: `Según tus Carta Portes anteriores (${r2(mem.kg * 1000) / 1000} kg por ${u})`};
+  return null;
+}
+/* Reparte un peso total (p. ej. el impreso en el PDF) entre los conceptos sin peso, en proporción a su valor (o cantidad) */
+function repartirPeso(items, totalKg, fuente) {
+  const pend = items.filter(i => !(num(i.pesoKg) > 0)); if (!pend.length || !(totalKg > 0)) return 0;
+  const yaKg = items.reduce((a, i) => a + (num(i.pesoKg) || 0), 0), resto = totalKg - yaKg; if (!(resto > 0)) return 0;
+  const base = pend.every(i => num(i.valorMXN) > 0) ? 'valorMXN' : 'cantidad', suma = pend.reduce((a, i) => a + num(i[base]), 0); if (!(suma > 0)) return 0;
+  pend.forEach(i => { i.pesoKg = r2(resto * num(i[base]) / suma); i.pesoFuente = `Estimado: ${fuente} repartido por ${base === 'valorMXN' ? 'valor' : 'cantidad'}`; });
+  return pend.length;
+}
+
+/* El producto propio guarda su peso por unidad (para Carta Porte) */
+const _fieldsProdPeso = FIELDS.producto;
+FIELDS.producto = () => _fieldsProdPeso().concat([{k: 'pesoKg', l: 'Peso por unidad en kg (para Carta Porte, opcional)', t: 'number', step: 'any', hint: 'Se usa para llenar el peso de la mercancía.'}]);
+/* Al emitir, aprende los pesos confirmados */
+const _emitirPesos = emitirDraft;
+emitirDraft = async function (d, o = {}) { const rec = await _emitirPesos(d, o); if (rec && d.cp && d.cp.merc && !o.silent) aprenderPesos(d.cp.merc); return rec; };
+/* ============ LECTURA DEL PDF DE UNA FACTURA SIN IA (pdf.js) ============
+   pdf.js (Mozilla, Apache-2.0) va incluido en vendor/pdfjs y se carga solo al usar esta función.
+   1. Se extrae el texto de cada página con su posición y se arma en renglones (agrupando por la coordenada y).
+   2. Un renglón es un concepto si trae una clave de 8 dígitos que existe en c_ClaveProdServ.
+   3. Cantidad, valor unitario e importe se eligen entre los números del renglón buscando la combinación
+      cantidad × unitario ≈ importe; si no cuadra, el concepto queda marcado para revisar.
+   4. La unidad es la clave de c_ClaveUnidad que aparezca en el renglón; los renglones siguientes sin números
+      se suman a la descripción (descripciones largas).
+   5. Del documento se toman UUID, moneda, tipo de cambio y, si viene, el peso total impreso.
+   Funciona con PDF generados por sistemas (con texto). Un PDF escaneado no tiene texto: ahí se necesita la IA o el XML. */
+
+const PDFJS_BASE = 'vendor/pdfjs/';
+let pdfjsCarga = null;
+function cargarPdfJs() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  return pdfjsCarga || (pdfjsCarga = new Promise((ok, ko) => {
+    const s = document.createElement('script'); s.src = PDFJS_BASE + 'pdf.min.js';
+    s.onload = () => { if (!window.pdfjsLib) return ko(new Error('pdf.js no cargó')); window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_BASE + 'pdf.worker.min.js'; ok(window.pdfjsLib); };
+    s.onerror = () => { pdfjsCarga = null; ko(new Error('No se pudo cargar el lector de PDF (vendor/pdfjs).')); };
+    document.head.appendChild(s);
+  }));
+}
+
+async function renglonesPdf(buf) {
+  const lib = await cargarPdfJs(), pdf = await lib.getDocument({data: buf, isEvalSupported: false}).promise, out = [];
+  for (let p = 1; p <= Math.min(pdf.numPages, 30); p++) {
+    const tc = await (await pdf.getPage(p)).getTextContent(), filas = [];
+    tc.items.filter(it => it.str && it.str.trim()).forEach(it => {
+      const x = it.transform[4], y = it.transform[5], h = Math.abs(it.transform[3]) || 8;
+      let f = filas.find(r => Math.abs(r.y - y) <= Math.max(2.5, h * 0.35)); if (!f) filas.push(f = {y, items: []});
+      f.items.push({x, s: it.str.trim()});
+    });
+    filas.sort((a, b) => b.y - a.y).forEach(f => { f.items.sort((a, b) => a.x - b.x); out.push({pag: p, y: f.y, x0: f.items[0].x, items: f.items, texto: f.items.map(i => i.s).join(' ').replace(/\s+/g, ' ').trim()}); });
+  }
+  return out;
+}
+
+const NUM_RE = /^\$?-?\d{1,3}(?:,\d{3})*(?:\.\d+)?$|^\$?-?\d+(?:\.\d+)?$/;
+const aNum = s => num(String(s).replace(/[$,]/g, ''));
+const CORTE_RE = /\b(sub\s*total|total|i\.?v\.?a|impuestos?|traslad|retenc|sello|cadena original|folio fiscal|uuid|importe con letra|forma de pago|m[eé]todo de pago|condiciones|observaciones|este documento)\b/i;
+const unidadesSet = () => new Set(CATSAT.unidad.map(u => u[0]));
+/* Clave de unidad: 2-3 caracteres en mayúsculas con al menos una letra (H87, KGM, XBX…); se descartan claves solo numéricas */
+const esUnidad = (t, U) => { const k = String(t).replace(/[^A-Za-z0-9]/g, ''); return /^[A-Z0-9]{2,3}$/.test(k) && /[A-Z]/.test(k) && k === k.toUpperCase() && U.has(k); };
+
+/* Elige cantidad, unitario e importe que cuadren entre los números del renglón */
+function cuadrar(nums) {
+  let mejor = null;
+  for (let k = nums.length - 1; k >= 0; k--) for (let j = 0; j < k; j++) for (let i = 0; i < nums.length; i++) {
+    if (i === j || i === k) continue; const q = nums[i].v, vu = nums[j].v, imp = nums[k].v;
+    if (q > 0 && vu > 0 && imp > 0 && Math.abs(q * vu - imp) <= Math.max(0.02, imp * 0.002)) { if (!mejor || imp > mejor.imp.v || (imp === mejor.imp.v && i < mejor.q.i)) mejor = {q: nums[i], vu: nums[j], imp: nums[k]}; }
+  }
+  return mejor;
+}
+
+/* Tipos de columna según el texto del encabezado */
+function tipoColumna(t) {
+  const x = normCob(t);
+  if (/descuento|^desc\.?$/.test(x)) return 'descuento';
+  if (/clave\s*(de\s*)?unidad|c\.?\s*unidad|unidad\s*sat|cve\.?\s*unidad/.test(x)) return 'cveunidad';
+  if (/clave|prod\s*\/?\s*serv|prodserv|c\.?\s*sat/.test(x)) return 'clave';
+  if (/cantidad|^cant\.?$/.test(x)) return 'cant';
+  if (/unitario|precio|p\.?\s*u\.?$|valor\s*u/.test(x)) return 'vu';
+  if (/descrip|concepto|articulo|producto/.test(x)) return 'desc';
+  if (/unidad|^u\.?m\.?$|medida/.test(x)) return 'unidad';
+  if (/importe|monto|^total$|subtotal/.test(x)) return 'importe';
+  return '';
+}
+/* El encabezado puede venir partido en dos o tres renglones ("Valor" / "unitario"): se juntan los renglones vecinos
+   sin números y los textos que caen en la misma columna (misma x aproximada) */
+function encabezado(filas) {
+  for (let i = 0; i < filas.length; i++) {
+    const sinNum = f => f && f.pag === filas[i].pag && !/\d{2,}/.test(f.texto) && Math.abs(f.y - filas[i].y) < 18;
+    const grupo = [filas[i - 1], filas[i], filas[i + 1], filas[i + 2]].filter((f, k) => f && (f === filas[i] || (sinNum(f) && (k !== 3 || sinNum(filas[i + 1])))));
+    const celdas = [];
+    grupo.sort((a, b) => b.y - a.y).forEach(f => f.items.forEach(it => { const c = celdas.find(c => Math.abs(c.x - it.x) < 20); if (c) { c.s += ' ' + it.s; c.x = Math.min(c.x, it.x); } else celdas.push({x: it.x, s: it.s}); }));
+    const cols = celdas.map(c => ({x: c.x, tipo: tipoColumna(c.s)})).filter(c => c.tipo);
+    const tipos = new Set(cols.map(c => c.tipo));
+    if (tipos.has('desc') && (tipos.has('cant') || tipos.has('importe')) && tipos.size >= 3) return {i: filas.indexOf(grupo[grupo.length - 1]), cols: cols.sort((a, b) => a.x - b.x)};
+  }
+  return null;
+}
+function porColumnas(filas, H) {
+  const U = unidadesSet(), col = x => { let t = H.cols[0].tipo; for (const c of H.cols) if (x + 3 >= c.x) t = c.tipo; return t; };
+  let fin = filas.length; for (let i = H.i + 1; i < filas.length; i++) if (CORTE_RE.test(filas[i].texto) && !/^\d{8}$/.test(filas[i].items[0].s)) { fin = i; break; }
+  const zona = filas.slice(H.i + 1, fin);
+  const anclas = zona.filter(f => f.items.some(it => /^\d{8}$/.test(it.s) && ((PS.map && PS.map.has(it.s)) || (PSCP.map && PSCP.map.has(it.s)))));
+  if (!anclas.length) return [];
+  const grupos = anclas.map(a => ({a, filas: [a]}));
+  zona.forEach(f => { if (anclas.includes(f)) return; let mejor = null, dist = Infinity; grupos.forEach(g => { if (g.a.pag !== f.pag) return; const d = Math.abs(g.a.y - f.y); if (d < dist) { dist = d; mejor = g; } }); if (mejor && dist < 40) mejor.filas.push(f); });
+  return grupos.map(g => {
+    const celdas = {}; g.filas.sort((a, b) => b.y - a.y).forEach(f => f.items.forEach(it => { const t = col(it.x); if (f !== g.a && t !== 'desc') return; (celdas[t] = celdas[t] || []).push(it.s); }));
+    const txt = t => (celdas[t] || []).join(' ').replace(/\s+/g, ' ').trim();
+    const clave = (txt('clave').match(/\b\d{8}\b/) || g.a.items.map(i => i.s).filter(s => /^\d{8}$/.test(s)))[0];
+    const uniTok = (txt('cveunidad') + ' ' + txt('unidad')).split(' ').find(t => esUnidad(t, U)) || g.a.items.map(i => i.s).find(t => esUnidad(t, U)) || '';
+    const n = t => { const m = txt(t).match(/-?[\d,]+(?:\.\d+)?/); return m ? aNum(m[0]) : 0; };
+    let cantidad = n('cant'), vu = n('vu'), importe = n('importe');
+    const nums = g.a.items.map((it, i) => ({i, v: aNum(it.s), t: it.s})).filter(x => NUM_RE.test(x.t) && !/^\d{8}$/.test(x.t));
+    if (!(cantidad > 0 && vu > 0 && importe > 0)) { const c = cuadrar(nums); if (c) { cantidad = cantidad || c.q.v; vu = vu || c.vu.v; importe = importe || c.imp.v; } }
+    const ok = cantidad > 0 && vu > 0 && importe > 0 && Math.abs(cantidad * vu - importe) <= Math.max(0.02, importe * 0.002) + n('descuento');
+    return {clave, descripcion: txt('desc'), cantidad: cantidad || 1, claveUnidad: uniTok.replace(/[^A-Z0-9]/g, ''), valorUnitario: vu, importe, revisar: !ok || !uniTok || !txt('desc')};
+  }).filter(c => c.clave);
+}
+function parsearConceptos(filas) {
+  const U = unidadesSet(), texto = filas.map(f => f.texto).join('\n'), H = encabezado(filas);
+  const conceptos = H ? porColumnas(filas, H) : [];
+  if (!conceptos.length) conceptos.push(...porRenglones(filas, U));
+  return resumenPdf(conceptos, texto);
+}
+function porRenglones(filas, U) {
+  const conceptos = [];
+  let actual = null, extra = 0;
+  filas.forEach(f => {
+    const toks = f.texto.split(' ');
+    const claveIdx = toks.findIndex(t => /^\d{8}$/.test(t) && ((PS.map && PS.map.has(t)) || (PSCP.map && PSCP.map.has(t))));
+    if (claveIdx < 0) {
+      // Continuación de la descripción: sin números de importe y antes de los totales
+      if (actual && extra < 3 && !CORTE_RE.test(f.texto) && !toks.some(t => NUM_RE.test(t) && aNum(t) > 0 && /[.,]/.test(t)) && f.texto.length < 160) { actual.descripcion += ' ' + f.texto; extra++; }
+      else if (actual && CORTE_RE.test(f.texto)) { actual = null; }
+      return;
+    }
+    const clave = toks[claveIdx], nums = [];
+    toks.forEach((t, i) => { if (i !== claveIdx && NUM_RE.test(t)) nums.push({i, v: aNum(t), t}); });
+    const c = cuadrar(nums);
+    const unidadIdx = toks.findIndex((t, i) => i !== claveIdx && esUnidad(t, U));
+    const claveUnidad = unidadIdx >= 0 ? toks[unidadIdx].toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
+    const nomUnidad = claveUnidad ? normCob(UNIDAD_MAP.get(claveUnidad) || '') : '';
+    const usados = new Set([claveIdx, unidadIdx].concat(c ? [c.q.i, c.vu.i, c.imp.i] : []));
+    // El nombre de la unidad solo se quita si va justo después de su clave ("H87 Pieza")
+    if (unidadIdx >= 0 && nomUnidad && toks[unidadIdx + 1] && nomUnidad.split(' ').includes(normCob(toks[unidadIdx + 1]))) usados.add(unidadIdx + 1);
+    // Descripción: palabras que no son clave, unidad ni los importes; se quitan importes sueltos al final (descuento, impuestos)
+    let desc = toks.filter((t, i) => !usados.has(i)).join(' ');
+    desc = desc.replace(/(\s+\$?-?[\d,]+\.\d{2})+\s*$/, '').replace(/^(\$?-?[\d,]+(\.\d+)?\s+)+/, '');
+    desc = desc.replace(/\b(0[1-8])\b\s*$/, '').replace(/\s+/g, ' ').trim();
+    actual = {clave, descripcion: desc, cantidad: c ? c.q.v : (nums[0] ? nums[0].v : 1), claveUnidad, valorUnitario: c ? c.vu.v : 0, importe: c ? c.imp.v : (nums.length ? nums[nums.length - 1].v : 0), revisar: !c || !claveUnidad};
+    extra = 0; conceptos.push(actual);
+  });
+  return conceptos;
+}
+function resumenPdf(conceptos, texto) {
+  const uuid = (texto.match(/[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}/i) || [])[0] || '';
+  const moneda = (texto.match(/moneda[^A-Z\n]{0,20}\b(MXN|USD|EUR|CAD|GBP|JPY)\b/i) || texto.match(/\b(USD|EUR)\b/) || [])[1] || 'MXN';
+  const tc = aNum((texto.match(/tipo\s*de\s*cambio[^\d\n]{0,10}([\d,]+\.?\d*)/i) || [])[1] || 0) || 1;
+  const pm = texto.match(/peso\s*(?:bruto|neto|total)?[^\d\n]{0,20}([\d,]+(?:\.\d+)?)\s*(kg|kgs|kilos|kilogramos|ton|toneladas|tons)\b/i);
+  const pesoTotal = pm ? aNum(pm[1]) * (/^t/i.test(pm[2]) ? 1000 : 1) : 0;
+  conceptos.forEach(c => { c.descripcion = c.descripcion.slice(0, 1000); c.valorMXN = r2(c.importe * (moneda === 'MXN' ? 1 : tc)); });
+  return {conceptos, uuid, moneda, tc, pesoTotal, conTexto: texto.replace(/\s/g, '').length > 30};
+}
+
+async function leerPdfFactura(file) {
+  await Promise.all([psLoad(), pscpLoad()]);
+  const filas = await renglonesPdf(await file.arrayBuffer());
+  return parsearConceptos(filas);
+}
+/* ============ CARTA PORTE: MERCANCÍAS DESDE LA FACTURA ============
+   El usuario carga la factura de la mercancía que va a transportar:
+     · XML (CFDI): se lee en el navegador, exacto.
+     · PDF: se lee en el navegador con pdf.js (src/pdfcfdi.js), sin IA. Se muestra una vista previa para confirmar.
+       Si el PDF es escaneado (sin texto) o no se encuentran conceptos, se ofrece la IA del servidor como respaldo.
+   El peso (PesoEnKg) se calcula sin IA con src/pesos.js; solo lo que quede sin peso se puede estimar con IA. */
+
+function leerCFDI(texto) {
+  const x = new DOMParser().parseFromString(texto, 'application/xml');
+  if (x.getElementsByTagName('parsererror').length) throw new Error('El archivo no es un XML válido.');
+  const comp = x.getElementsByTagNameNS('*', 'Comprobante')[0]; if (!comp) throw new Error('El XML no es un CFDI (no tiene nodo Comprobante).');
+  const tc = num(comp.getAttribute('TipoCambio')) || 1, moneda = comp.getAttribute('Moneda') || 'MXN';
+  const tfd = x.getElementsByTagNameNS('*', 'TimbreFiscalDigital')[0];
+  const nodo = [...comp.children].find(n => n.localName === 'Conceptos');
+  const conceptos = nodo ? [...nodo.children].filter(n => n.localName === 'Concepto') : [];
+  if (!conceptos.length) throw new Error('El CFDI no tiene conceptos.');
+  return {ref: `${comp.getAttribute('Serie') || ''}${comp.getAttribute('Folio') || ''}` || 'CFDI', uuid: tfd ? tfd.getAttribute('UUID') : '',
+    items: conceptos.map(c => ({clave: c.getAttribute('ClaveProdServ') || '', descripcion: c.getAttribute('Descripcion') || '', cantidad: num(c.getAttribute('Cantidad')), claveUnidad: c.getAttribute('ClaveUnidad') || '', valorMXN: r2(num(c.getAttribute('Importe')) * (moneda === 'MXN' ? 1 : tc))}))};
+}
+const leerB64 = f => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => ko(r.error); r.readAsDataURL(f); });
+const iaMercEndpoint = () => { const ia = window.FOLIA_CONFIG && window.FOLIA_CONFIG.ia; return ia && ia.endpoint ? ia.endpoint.replace(/\/chat$/, '/mercancias') : ''; };
+async function iaMercancias(body) {
+  const api = window.FOLIA_CONFIG && window.FOLIA_CONFIG.api;
+  const headers = Object.assign({'Content-Type': 'application/json'}, api && api.headers ? await api.headers() : {});
+  const r = await fetch(iaMercEndpoint(), {method: 'POST', headers, body: JSON.stringify(body)});
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.detail || 'El asistente no respondió.'); return j;
+}
+const PESO_PROMPT = 'Eres un experto en logística de autotransporte en México. Para cada mercancía estima el PESO BRUTO TOTAL en kilogramos de la cantidad indicada (incluye empaque típico). Usa la descripción, la clave SAT y la unidad. Indica en "supuesto" el criterio en pocas palabras (p. ej. "saco de cemento de 50 kg"). Si no hay forma razonable de estimarlo, pon 0 y explica por qué.';
+
+/* Completa el peso de cada concepto con los métodos sin IA */
+function pesosLocales(items) { items.forEach(it => { if (num(it.pesoKg) > 0) return; const e = estimarPesoLocal(it); if (e) { it.pesoKg = r2(e.kg * 1000) / 1000; it.pesoFuente = e.fuente; } }); }
+
+function agregarMercancias(items, ref) {
+  const d = S.draft; if (!d || !d.cp) return;
+  const nuevas = items.map(it => { const fl = ccpFlag(it.clave); return {bien: it.clave, desc: String(it.descripcion || '').slice(0, 1000), cant: String(it.cantidad || 1), unidad: it.claveUnidad || 'H87',
+    peso: num(it.pesoKg) > 0 ? String(r2(num(it.pesoKg))) : '', pesoNota: num(it.pesoKg) > 0 ? (it.pesoFuente || '') : '', valor: it.valorMXN ? String(r2(it.valorMXN)) : '', peligroso: fl === '1' ? 'Sí' : 'No', cvePel: '', embalaje: '', origen: ref || ''}; });
+  const vacias = d.cp.merc.length && d.cp.merc.every(m => !m.bien && !m.desc);
+  d.cp.merc = (vacias ? [] : d.cp.merc).concat(nuevas);
+  const sinPeso = nuevas.filter(m => !(num(m.peso) > 0)).length;
+  render(); const info = $('#mercinfo');
+  if (info) info.textContent = `${nuevas.length} mercancías cargadas de ${ref}.${sinPeso ? ` ${sinPeso} sin peso: pulsa “Estimar pesos” o captúralo.` : ''}`;
+  toast(`${nuevas.length} mercancías agregadas desde la factura.`, 'ok');
+  if (nuevas.some(m => m.peligroso === 'Sí')) toast('Hay mercancías clasificadas como material peligroso: captura su clave UN y embalaje.', 'warn');
+}
+
+/* Vista previa de lo leído del PDF: el usuario confirma o corrige antes de agregar */
+let PDF_PREV = null;
+function vistaPrevia(res, nombre) {
+  PDF_PREV = {res, nombre};
+  const c = res.conceptos;
+  openModal(`<header class="mh"><div><p class="eyebrow">Lectura del PDF sin IA · ${esc(nombre)}</p><h3>${c.length} concepto(s) encontrados</h3></div><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+  <p class="muted small">${res.uuid ? `UUID ${esc(res.uuid)} · ` : ''}Moneda ${esc(res.moneda)}${res.moneda !== 'MXN' ? ` · tipo de cambio ${res.tc}` : ''}${res.pesoTotal ? ` · el PDF indica un peso de <b>${res.pesoTotal.toLocaleString('es-MX')} kg</b>` : ''}. Revisa los datos: puedes corregirlos aquí o después en cada mercancía.</p>
+  <div class="tw"><table class="prevtbl"><thead><tr><th></th><th>Clave</th><th>Descripción</th><th class="n">Cantidad</th><th>Unidad</th><th class="n">Valor MXN</th><th class="n">Peso kg</th><th>Origen del peso</th></tr></thead><tbody>
+  ${c.map((k, i) => `<tr${k.revisar ? ' class="rev"' : ''}><td><input type="checkbox" data-pv="${i}|on" checked aria-label="Incluir"></td><td class="mono">${esc(k.clave)}</td>
+    <td><input data-pv="${i}|descripcion" value="${esc(k.descripcion)}"></td><td><input class="mono r" data-pv="${i}|cantidad" value="${esc(String(k.cantidad))}"></td>
+    <td><input class="mono up" data-pv="${i}|claveUnidad" value="${esc(k.claveUnidad)}" maxlength="3" style="width:4rem"></td><td class="n">${money(k.valorMXN)}</td>
+    <td><input class="mono r" data-pv="${i}|pesoKg" value="${num(k.pesoKg) > 0 ? esc(String(k.pesoKg)) : ''}" placeholder="—" style="width:6rem"></td><td class="small muted">${esc(k.pesoFuente || (k.revisar ? 'Revisa cantidad y unidad' : ''))}</td></tr>`).join('')}
+  </tbody></table></div>
+  ${c.some(k => k.revisar) ? '<p class="small" style="color:var(--warn)">Las filas marcadas no cuadraron cantidad × precio = importe o no tienen unidad: revísalas.</p>' : ''}
+  <footer class="mf">${iaMercEndpoint() ? '<button class="btn ghost" data-a="pdfConIA">Leer mejor con IA</button>' : ''}<button class="btn ghost" data-a="close">Cancelar</button><button class="btn" data-a="pdfAgregar">Agregar a mercancías</button></footer>`, true);
+}
+document.addEventListener('input', e => { const v = e.target.dataset.pv; if (!v || !PDF_PREV) return; const [i, k] = v.split('|'), c = PDF_PREV.res.conceptos[+i]; if (k === 'on') return; c[k] = ['cantidad', 'pesoKg'].includes(k) ? num(e.target.value) : e.target.value.trim(); if (k === 'pesoKg') c.pesoFuente = 'Capturado por ti'; });
+document.addEventListener('change', e => { const v = e.target.dataset.pv; if (v && PDF_PREV && v.endsWith('|on')) PDF_PREV.res.conceptos[+v.split('|')[0]].on = e.target.checked; });
+
+async function pdfConIA(file) {
+  const info = $('#mercinfo'); if (info) info.textContent = 'La IA está leyendo ' + file.name + '… (puede tardar un minuto)';
+  if (file.size > 20 * 1024 * 1024) throw new Error('El PDF pesa más de 20 MB.');
+  const j = await iaMercancias({pdf: await leerB64(file), nombre: file.name}); if (j.nota) toast(j.nota, 'warn');
+  const items = j.mercancias.map(m => Object.assign(m, {pesoFuente: num(m.pesoKg) > 0 ? 'Estimado con IA: ' + (m.supuesto || 'sin detalle') : ''}));
+  pesosLocales(items); agregarMercancias(items, file.name + ' (leído con IA)');
+}
+
+A2.mercFactura = async el => {
+  const d = S.draft; if (!d || !d.cp) return; const files = [...(el.files || [])]; el.value = ''; if (!files.length) return;
+  const info = $('#mercinfo'), avance = t => { if (info) info.textContent = t; };
+  await pscpLoad();
+  for (const f of files) {
+    try {
+      if (/\.xml$/i.test(f.name) || f.type.includes('xml')) {
+        avance('Leyendo ' + f.name + '…'); const x = leerCFDI(await f.text()); pesosLocales(x.items);
+        agregarMercancias(x.items, x.uuid ? `${x.ref} (${x.uuid.slice(0, 8)}…)` : x.ref);
+      } else if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') {
+        avance('Leyendo ' + f.name + ' con pdf.js…');
+        let res; S._pdfFile = f; PDF_PREV = null;
+        try { res = await leerPdfFactura(f); }
+        catch (e) { if (!iaMercEndpoint() || /cargar el lector/.test(e.message || '')) throw new Error('No se pudo abrir el PDF (' + (e.message || e) + '). ¿Está protegido o dañado? Prueba con el XML.'); avance('No se pudo abrir el PDF con pdf.js; se usará la IA…'); await pdfConIA(f); continue; }
+        if (!res.conceptos.length) {
+          const motivo = res.conTexto ? 'No se encontraron renglones con clave SAT de producto en el PDF.' : 'El PDF no tiene texto (parece escaneado).';
+          if (iaMercEndpoint()) { avance(motivo + ' Se usará la IA…'); await pdfConIA(f); }
+          else { avance(''); toast(motivo + ' Carga el XML de la factura o captura las mercancías.', 'warn'); }
+          continue;
+        }
+        pesosLocales(res.conceptos);
+        if (res.pesoTotal) repartirPeso(res.conceptos, res.pesoTotal, `peso total del PDF (${res.pesoTotal.toLocaleString('es-MX')} kg)`);
+        avance(''); vistaPrevia(res, f.name);
+      } else toast(`${f.name}: usa un archivo XML o PDF.`, 'warn');
+    } catch (e) { avance(''); toast(`${f.name}: ${e.message || 'no se pudo leer'}`, 'bad'); }
+  }
+};
+Object.assign(A, {
+  pdfAgregar: () => { if (!PDF_PREV) return; const sel = PDF_PREV.res.conceptos.filter(c => c.on !== false); closeModal(); const n = PDF_PREV.nombre; PDF_PREV = null; if (sel.length) agregarMercancias(sel, n); },
+  pdfConIA: async () => { const f = S._pdfFile; closeModal(); PDF_PREV = null; if (!f) return; try { await pdfConIA(f); } catch (e) { toast(e.message, 'bad'); } },
+  mercPesos: async el => {
+    const d = S.draft; if (!d || !d.cp) return; el.disabled = true; el.textContent = 'Estimando…';
+    try {
+      let local = 0;
+      d.cp.merc.forEach(m => { if (num(m.peso) > 0) return; const e = estimarPesoLocal({clave: m.bien, descripcion: m.desc, cantidad: m.cant, claveUnidad: m.unidad}); if (e) { m.peso = String(r2(e.kg)); m.pesoNota = e.fuente; local++; } });
+      const quedan = d.cp.merc.filter(m => !(num(m.peso) > 0)).length;
+      let ia = 0, aviso = '';
+      if (quedan) { try { ia = await estimarPesosIA(d.cp.merc); } catch (e) { aviso = e.message; } }
+      render();
+      const msg = [local && `${local} sin IA`, ia && `${ia} con IA`].filter(Boolean).join(' y ');
+      toast(msg ? `Peso estimado: ${msg}. Confírmalo con la remisión o la báscula.` + (aviso ? ' ' + aviso : '') : (aviso || 'Todas las mercancías ya tienen peso.'), msg ? 'ok' : 'warn');
+    } finally { el.disabled = false; el.textContent = 'Estimar pesos'; }
+  }
+});
+A.mercPesosIA = A.mercPesos;
+
+/* IA solo para lo que no se pudo calcular */
+async function estimarPesosIA(merc) {
+  const pend = merc.map((m, i) => ({i, m})).filter(x => !(num(x.m.peso) > 0)); if (!pend.length) return 0;
+  const items = pend.map(({m}) => ({clave: m.bien, descripcion: m.desc, cantidad: num(m.cant), claveUnidad: m.unidad}));
+  let res;
+  if (iaMercEndpoint()) res = (await iaMercancias({items})).mercancias;
+  else if ((await ayudaMotor()) === 'claude') res = (await AYUDA.sample.json(`${PESO_PROMPT}\nResponde SOLO con JSON: {"mercancias":[{"pesoKg":número,"supuesto":"texto"}]} en el mismo orden.\n\nMercancías: ${JSON.stringify(items)}`)).mercancias;
+  else throw new Error(`${pend.length} mercancía(s) sin peso: no hay datos suficientes en la unidad ni en la descripción. Captúralo de la remisión o báscula, o guarda el peso por unidad en tus Productos.`);
+  let n = 0;
+  pend.forEach(({m}, k) => { const r = (res || [])[k]; if (r && num(r.pesoKg) > 0) { m.peso = String(r2(num(r.pesoKg))); m.pesoNota = 'Estimado con IA: ' + (r.supuesto || 'sin detalle'); n++; } });
+  return n;
+}
+
+/* Sección Mercancías: botón de carga, notas de peso y aviso de estimación */
+const _cpHTMLMerc = cartaPorteHTML;
+cartaPorteHTML = function (d) {
+  let h = _cpHTMLMerc(d);
+  d.cp.merc.forEach((m, i) => { if (m.pesoNota) h = h.replace(new RegExp(`(<input id="b_cp_merc_${i}_peso"[^>]*>)`), `$1<small class="${/^Estimado/.test(m.pesoNota) ? 'est' : 'muted'}">${esc(m.pesoNota)}</small>`); });
+  const faltan = d.cp.merc.some(m => !(num(m.peso) > 0));
+  const barra = `<div class="mercload"><label class="btn sm" for="mercfile">Cargar factura de la mercancía (XML o PDF)</label><input type="file" id="mercfile" accept=".xml,.pdf,application/pdf,text/xml" multiple hidden data-a2="mercFactura">
+    ${faltan && d.cp.merc.length ? '<button class="btn sm ghost" data-a="mercPesos">Estimar pesos</button>' : ''}
+    <span class="muted small">XML y PDF se leen en tu navegador. El peso se calcula con la unidad, la descripción, tus productos o tus Carta Portes anteriores; la IA solo para lo que falte.</span>
+    <p class="small muted" id="mercinfo" role="status" aria-live="polite"></p></div>`;
+  return h.replace(/(<section class="card cpcard"><h2><span class="n">CP<\/span>Mercancías<\/h2><p class="muted small">[\s\S]*?<\/p>)/, (m0) => m0 + barra);
+};
+/* Al editar el peso a mano se quita la marca de estimado */
+document.addEventListener('input', e => { const m = (e.target.dataset.b || '').match(/^cp\.merc\.(\d+)\.peso$/); if (m && S.draft && S.draft.cp) { const x = S.draft.cp.merc[+m[1]]; if (x) delete x.pesoNota; } });
+/* Aviso antes de emitir si hay pesos estimados */
+const _validarMerc = validar;
+validar = function (d, em) {
+  const v = _validarMerc(d, em);
+  if (d && d.cp && d.cp.merc.some(m => /^Estimado/.test(m.pesoNota || ''))) v.W.push({m: 'Hay pesos de mercancía estimados (no exactos): confírmalos con la remisión, la lista de empaque o la báscula antes de emitir (PesoEnKg).', ley: 'Complemento Carta Porte 3.1, Mercancia@PesoEnKg', attr: 'PesoEnKg'});
+  return v;
+};
+/* ============ VISTA PREVIA DE LA FACTURA ANTES DE EMITIR ============
+   Genera la representación impresa con el mismo motor del PDF real (src/pdf.js: drawDoc),
+   a partir del borrador, sin UUID ni sello, y con la marca de agua "VISTA PREVIA · SIN VALIDEZ FISCAL".
+   Se puede ver aunque haya datos por corregir: sirve justo para revisarlos. */
+
+function recBorrador(d) {
+  const em = EM(), k = calcDoc(d), dd = clone(d); dd.fecha = dd.fecha || nowLocal();
+  return {emisorId: em.id, xml: xmlCFDI(dd, em, k, {}), serie: d.serie, folio: d.folio, uuid: 'VISTA-PREVIA'};
+}
+/* Marca de agua diagonal en cada página, con el mismo API en pantalla (CanvasPainter) y en PDF (PdfPainter) */
+function marcaAgua(P) {
+  // En pantalla, semitransparente para no tapar el texto; en el PDF, un tono muy claro
+  const color = P instanceof CanvasPainter ? 'rgba(180, 35, 24, 0.16)' : '#f8e1de';
+  P.pages.forEach((_, i) => { P.setPage(i); P.rtext('VISTA PREVIA', 306, 380, 40, {size: 64, bold: true, color}); P.rtext('SIN VALIDEZ FISCAL', 330, 450, 40, {size: 30, bold: true, color}); });
+  return P;
+}
+async function vistaPreviaFactura() {
+  const d = S.draft; if (!d) return;
+  const v = validar(d, EM());
+  openModal(`<header class="mh"><div><p class="eyebrow">Vista previa · aún no se emite</p><h3>${esc(lbl(CAT.tipo, d.tipo))}${d.cp ? ' + Carta Porte' : ''} ${esc(d.serie)}${esc(d.folio)}</h3></div><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+  ${v.E.length ? `<div class="alert warn"><span>Faltan ${v.E.length} ${v.E.length === 1 ? 'dato' : 'datos'} por corregir antes de emitir. La vista previa muestra lo capturado hasta ahora.</span></div>` : ''}
+  <div class="pdfpages" id="pdfpages"><p class="muted">Generando vista previa…</p></div>
+  <footer class="mf"><button class="btn ghost" data-a="close">Seguir editando</button><button class="btn ghost" data-a="prevDescargar">Descargar vista previa</button>${v.E.length ? '' : '<button class="btn" data-a="review">Revisar y emitir</button>'}</footer>`, true);
+  const tok = S._pdfTok = Symbol('prev');
+  try {
+    const P = marcaAgua(await renderRec(recBorrador(d), new CanvasPainter(1.6))); const box = $('#pdfpages'); if (!box || S._pdfTok !== tok) return;
+    box.innerHTML = ''; P.pages.forEach(cv => { cv.className = 'pdfpage'; box.appendChild(cv); });
+  } catch (e) { const box = $('#pdfpages'); if (box) box.innerHTML = `<p class="ferr">No se pudo generar la vista previa: ${esc(e.message)}. Revisa que el borrador tenga al menos un concepto.</p>`; }
+}
+A.vistaPrevia = () => vistaPreviaFactura();
+A.prevDescargar = async el => {
+  const d = S.draft; if (!d) return; el.disabled = true;
+  try {
+    const P = marcaAgua(await renderRec(recBorrador(d), new PdfPainter()));
+    await ofrecerArchivo(`VISTA_PREVIA_${d.serie || ''}${d.folio || ''}.pdf`, new Blob([P.build()], {type: 'application/pdf'}));
+  } catch (e) { toast('No se pudo descargar la vista previa: ' + e.message, 'bad'); }
+  finally { el.disabled = false; }
+};
+/* Botón en el panel de resumen del editor */
+const _updSidePrev = updateSide;
+updateSide = function () {
+  _updSidePrev();
+  const b = $('#side .sidebtns'); if (!b || b.querySelector('[data-a="vistaPrevia"]')) return;
+  const r = b.querySelector('[data-a="review"]'); if (r) r.insertAdjacentHTML('afterend', '<button class="btn ghost block prevbtn" data-a="vistaPrevia">Vista previa</button>');
+};
+/* ============ AUTOGUARDADO DEL BORRADOR ============
+   Si la página se cierra por error (pestaña, navegador, se va la luz), no se pierde lo capturado:
+     · Cada cambio en la factura o Carta Porte en edición (y en el pago y la constancia de retenciones) se guarda:
+       al instante en este navegador (localStorage) y, unos segundos después, en la base de datos de la cuenta
+       (Store: IndexedDB, Supabase o tu API), para recuperarlo también desde otro equipo.
+     · Al volver, Inicio avisa que hay un borrador y "Nueva factura" lo recupera; se puede descartar.
+     · Al emitir el comprobante, el borrador guardado se borra. */
+
+const BORR_ID = () => docId('borrador', 'actual');
+const BORR_LS = () => 'folia:borrador:' + S.acct;
+S.borrador = null;
+let borrT = null, borrUltimo = '';
+
+const tieneContenido = d => !!d && (String(d.receptor && d.receptor.rfc || '').trim() !== '' && d.tipo !== 'T' || (d.conceptos || []).some(c => String(c.descripcion || '').trim() || num(c.vu) > 0) || (d.cp && ((d.cp.merc || []).length || (d.cp.ubic || []).some((u, i) => i > 0 && u.cp))));
+const pagoConContenido = P => !!P && (P.rfc || num(P.monto) > 0);
+function fotoBorrador() {
+  const d = ['factura', 'cartaporte'].includes(S.view) || S.draft ? S.draft : null;
+  return {acct: S.acct, coll: 'borrador', t: Date.now(), view: d && d.cp ? 'cartaporte' : 'factura',
+    draft: tieneContenido(d) ? d : null, pago: pagoConContenido(S.pago) ? S.pago : null, ret: S.ret && (S.ret.rfc || num(S.ret.montoOp) > 0) ? S.ret : null};
+}
+function guardarBorrador(inmediato) {
+  if (!S.acct || S._descartando) return;
+  const f = fotoBorrador(); if (!f.draft && !f.pago && !f.ret) return;      // nada que guardar: no se sobrescribe un borrador anterior
+  const sig = JSON.stringify([f.draft, f.pago, f.ret]); if (sig === borrUltimo) return; borrUltimo = sig;
+  try { localStorage.setItem(BORR_LS(), JSON.stringify(f)); } catch (e) { /* sin espacio o sin localStorage: queda la base */ }
+  S.borrador = f; marcarGuardado();
+  clearTimeout(borrT); borrT = setTimeout(() => { Store.put(BORR_ID(), f).catch(() => {}); }, inmediato ? 0 : 2500);
+}
+async function borrarBorrador(parte) {
+  if (!S.acct) return;
+  const f = S.borrador ? Object.assign({}, S.borrador) : null;
+  if (parte && f) { f[parte] = null; if (f.draft || f.pago || f.ret) { S.borrador = f; try { localStorage.setItem(BORR_LS(), JSON.stringify(f)); } catch (e) {} await Store.put(BORR_ID(), f).catch(() => {}); return; } }
+  S.borrador = null; borrUltimo = ''; clearTimeout(borrT);
+  try { localStorage.removeItem(BORR_LS()); } catch (e) {}
+  await Store.del(BORR_ID()).catch(() => {});
+}
+async function cargarBorrador() {
+  let a = null, b = null;
+  try { a = JSON.parse(localStorage.getItem(BORR_LS()) || 'null'); } catch (e) {}
+  try { b = await Store.get(BORR_ID()); } catch (e) {}
+  const f = [a, b].filter(x => x && (x.draft || x.pago || x.ret)).sort((x, y) => y.t - x.t)[0] || null;
+  S.borrador = f; borrUltimo = f ? JSON.stringify([f.draft, f.pago, f.ret]) : '';
+  if (f && f.pago && !S.pago) S.pago = clone(f.pago);
+  if (f && f.ret && !S.ret) S.ret = clone(f.ret);
+}
+const haceCuanto = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'hace un momento' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `el ${fmtDate(nowLocal(new Date(t)).slice(0, 10))}`; };
+function resumenBorrador(d) {
+  const k = calcDoc(d), cli = d.receptor && d.receptor.nombre ? d.receptor.nombre : 'sin cliente';
+  return `${lbl(CAT.tipo, d.tipo)}${d.cp ? ' + Carta Porte' : ''} · ${cli} · ${money(k.total, d.moneda)}`;
+}
+function marcarGuardado() { const el = $('#borrest'); if (el && S.borrador) el.textContent = 'Borrador guardado ' + haceCuanto(S.borrador.t); }
+
+/* Guardar al escribir o elegir, y al cerrar o esconder la pestaña */
+['input', 'change'].forEach(ev => document.addEventListener(ev, () => { if (S.acct && (S.draft || S.pago || S.ret)) setTimeout(() => guardarBorrador(false), 0); }));
+const _renderBorr = render;
+render = function () { _renderBorr(); if (S.acct && ['factura', 'cartaporte', 'pagos', 'retenciones'].includes(S.view)) guardarBorrador(false); };
+window.addEventListener('pagehide', () => guardarBorrador(true));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') guardarBorrador(true); });
+
+/* Al entrar a la cuenta se carga el borrador guardado */
+const _loginBorr = login;
+login = async function (id, u, keep) { const r = await _loginBorr(id, u, keep); await cargarBorrador(); if (S.borrador && S.view === 'inicio') render(); return r; };
+const _logoutBorr = logout;
+logout = function () { guardarBorrador(true); S.borrador = null; borrUltimo = ''; return _logoutBorr.apply(this, arguments); };
+
+/* "Nueva factura" o "Carta Porte" recupera el borrador del mismo tipo */
+const _goBorr = go;
+go = function (v, keep) {
+  const f = S.borrador;
+  if ((v === 'factura' || v === 'cartaporte') && !keep && f && f.draft && (v === 'cartaporte') === !!f.draft.cp && EM()) {
+    S.draft = clone(f.draft); S._recuperado = f.t; _goBorr(v, true);
+    toast('Recuperamos la ' + (v === 'cartaporte' ? 'Carta Porte' : 'factura') + ' que no terminaste.', 'ok'); return;
+  }
+  S._recuperado = null; _goBorr(v, keep);
+};
+
+/* Al emitir, se borra el borrador guardado (solo si lo emitido es el borrador en edición) */
+const _emitirBorr = emitirDraft;
+emitirDraft = async function (d, o = {}) { const rec = await _emitirBorr(d, o); if (rec && d === S.draft) await borrarBorrador('draft'); return rec; };
+const _emitirPagoBorr = emitirPago;
+emitirPago = async function (P) { const r = await _emitirPagoBorr(P); if (r !== false) await borrarBorrador('pago'); return r; };
+
+Object.assign(A, {
+  borrContinuar: () => { const f = S.borrador; if (f && f.draft) go(f.draft.cp ? 'cartaporte' : 'factura'); },
+  borrDescartar: async () => {
+    S._descartando = true;
+    try {
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      if (!confirm('¿Descartar el borrador guardado? Se perderán los datos capturados.')) return;
+      await borrarBorrador('draft'); await new Promise(r => setTimeout(r, 0));
+      if (['factura', 'cartaporte'].includes(S.view)) { const cp = S.view === 'cartaporte'; S.draft = null; _goBorr(cp ? 'cartaporte' : 'factura'); } else render();
+      toast('Borrador descartado.');
+    } finally { S._descartando = false; }
+  }
+});
+const _resetBorr = A.resetDraft;
+A.resetDraft = async el => { S._descartando = true; try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); await borrarBorrador('draft'); await new Promise(r => setTimeout(r, 0)); if (_resetBorr) _resetBorr(el); } finally { S._descartando = false; } };
+
+/* Aviso en Inicio y en el editor */
+const _inicioBorr = VIEWS.inicio;
+VIEWS.inicio = () => {
+  const h = _inicioBorr(), f = S.borrador; if (!f || !f.draft) return h;
+  const aviso = `<section class="alerts"><div class="alert info"><span><b>Tienes una ${f.draft.cp ? 'Carta Porte' : 'factura'} sin terminar</b> (${esc(resumenBorrador(f.draft))}), guardada ${haceCuanto(f.t)}.</span><button class="btn sm" data-a="borrContinuar">Continuar</button><button class="link small" data-a="borrDescartar">Descartar</button></div></section>`;
+  return h.replace('</header>', () => '</header>' + aviso);
+};
+['factura', 'cartaporte'].forEach(v => {
+  const f0 = VIEWS[v];
+  VIEWS[v] = () => {
+    const h = f0(); const rec = S._recuperado;
+    const barra = `<p class="borrbar"><span id="borrest" class="muted small">${S.borrador && S.borrador.draft ? 'Borrador guardado ' + haceCuanto(S.borrador.t) : 'Se guarda automáticamente mientras escribes'}</span>${rec ? ` · <span class="small">Recuperado de tu sesión anterior.</span> <button class="link small" data-a="borrDescartar">Descartar y empezar una nueva</button>` : ''}</p>`;
+    return h.replace('</header>', () => '</header>' + barra);
+  };
+});
 /* ============ MODO SENCILLO ============
    Menú corto con lo que se usa a diario; lo especializado queda en "Más opciones".
    No elimina funciones: solo las ordena para que la primera vista sea simple. */
@@ -6463,6 +7212,10 @@ const AYUDA_KB = [
   {k: 'objeto impuesto 01 02 03 iva exento', q: '¿Qué es "objeto de impuesto"?', a: 'Dice si el concepto causa impuestos:\n- **02 · Sí objeto de impuesto**: lo normal; se desglosa IVA (16 %, 0 % o exento).\n- **01 · No objeto de impuesto**: operaciones que no están en la ley del IVA (p. ej. ciertos reembolsos).\n- **03 · Sí objeto, no obligado al desglose**.'},
   {k: 'impuesto impuestos sugerencia aceptar manual iva traslado capturar', q: '¿Cómo se ponen los impuestos de una factura?', a: '1. En **Conceptos** captura clave SAT, descripción, cantidad y precio.\n2. En **Impuestos** el sistema sugiere ObjetoImp, IVA y retenciones de cada concepto y explica **por qué** (clave SAT, tu régimen, tu cliente y la ley).\n3. Pulsa **Aceptar sugerencia**, o **No acepto: capturar impuestos manualmente** y agrega cada traslado o retención.\nSi cambias conceptos o cliente después de aceptar, te pedirá revisarla otra vez.'},
   {k: 'catalogo catalogos descargar subir cargar modificar clave sat', q: '¿Puedo cargar o cambiar el catálogo del SAT?', a: 'No: los catálogos del SAT son oficiales y no se modifican. En **Productos → Catálogos oficiales del SAT** puedes **buscarlos** y **descargarlos** en CSV. Lo que sí administras son **tus productos** frecuentes.'},
+  {k: 'buscar busqueda uuid folio serie fecha monto filtrar cobros cobranza', q: '¿Cómo busco una factura por cobrar?', a: 'En **Cobros**, la sección **Buscar facturas y pagos** tiene un filtro bajo cada encabezado (serie, folio, UUID, fecha, RFC, cliente, conceptos, moneda, total, saldo) y un buscador general. En montos puedes escribir **>1000**, **<500** o **1000-2000**; en fecha, **10/2026** muestra todo octubre. Pulsa **Cobrar** para registrar el pago de esa factura.'},
+  {k: 'kilometros distancia km mapa ruta google carta porte', q: '¿Cómo calculo los kilómetros de la Carta Porte?', a: 'En la sección **Ruta** captura el CP (y si puedes la calle) de origen y destinos, y pulsa **Calcular km con mapa**. Se llena la distancia de cada destino y el total. Con tu servidor usa **Google Maps**; sin servidor, **OpenStreetMap**. Es una estimación por carretera: revísala con **Ver la ruta en Google Maps** y corrígela si tu ruta es otra.'},
+  {k: 'mercancia mercancias factura xml pdf peso cargar carta porte estimar', q: '¿Puedo llenar las mercancías con la factura?', a: 'Sí. En **Mercancías** pulsa **Cargar factura de la mercancía (XML o PDF)**. El XML se lee exacto; el PDF se lee en tu navegador y te muestra una **vista previa** para confirmar. Luego **Estimar pesos** calcula el peso sin IA con la unidad, la densidad, la descripción (\"50 kg\"), el peso por unidad de tus **Productos** o tus Carta Portes anteriores; la IA solo para lo que falte. Confirma los pesos estimados con la remisión o la báscula.'},
+  {k: 'vista previa ver antes pdf borrador guardar guardado cerrar perder recuperar', q: '¿Puedo ver la factura antes de emitirla o recuperar una que no terminé?', a: 'Sí. En el editor pulsa **Vista previa**: ves el PDF tal como saldrá, con la marca *VISTA PREVIA · SIN VALIDEZ FISCAL*, y puedes descargarlo. Además, la factura se **guarda sola** mientras escribes: si cierras la página por error, al volver verás en **Inicio** el aviso **Tienes una factura sin terminar** con **Continuar**; también se recupera al abrir **Nueva factura**. Al emitirla, el borrador se borra.'},
   {k: 'retencion isr iva resico persona moral honorarios arrendamiento', q: '¿Cuándo retengo impuestos?', a: 'Si tú (persona física) facturas a una **persona moral**: en servicios profesionales o arrendamiento te retienen **10 % de ISR** y **2/3 del IVA** (10.6667 %). En **RESICO** la retención de ISR es **1.25 %**. Los fletes llevan retención de IVA del **4 %**.'},
   {k: 'clave producto servicio prodserv unidad catalogo sat buscar', q: '¿Cómo encuentro la clave de producto del SAT?', a: 'En el editor de factura, en el campo **Clave** escribe una palabra (p. ej. "consultoría") y elige del buscador. Si no sabes cuál, **01010101 · No existe en el catálogo** es válida en algunos casos, pero es mejor usar la específica. Guarda tus productos frecuentes en **Productos** para no buscarlos otra vez.'},
   {k: 'masiva excel lote plantilla', q: '¿Puedo facturar muchas a la vez?', a: 'Sí: en **Más opciones → Facturación masiva y Excel** descarga la plantilla, llénala (una fila por factura o concepto) y súbela. El programa revisa cada fila antes de emitir y te dice qué corregir.'},
