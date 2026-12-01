@@ -88,6 +88,10 @@ await prueba('mercancías: PDF como documento y esfuerzo medio', async () => {
   respuestaClaude = {stop_reason: 'end_turn', content: [{type: 'text', text: '{incompleto'}]};
   assert.equal((await pedir('POST', '/ia/mercancias', {items: [{clave: '1', descripcion: 'a', cantidad: 1}]})).status, 502);
 });
+await prueba('la clave de Anthropic pegada con espacios o comillas también sirve', async () => {
+  env.ANTHROPIC_API_KEY = ' "sk-ant-prueba" '; T.uso = {}; respuestaClaude = {stop_reason: 'end_turn', content: [{type: 'text', text: 'ok'}]};
+  assert.equal((await pedir('POST', '/ia/chat', {messages: [{role: 'user', content: 'x'}]})).status, 200);
+});
 await prueba('sin clave de Anthropic, la IA responde 503 con un mensaje claro', async () => {
   delete env.ANTHROPIC_API_KEY; const r = await pedir('POST', '/ia/chat', {messages: [{role: 'user', content: 'x'}]}); assert.equal(r.status, 503); assert.match(r.j.detail, /ANTHROPIC_API_KEY/); env.ANTHROPIC_API_KEY = 'k';
 });

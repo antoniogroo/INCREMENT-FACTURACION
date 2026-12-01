@@ -151,7 +151,8 @@ export function crearFacturapi({env, deps, ambiente, errorPac}) {
   const userKey = env.FACTURAPI_USER_KEY;
   if (!userKey || !/^sk_user_/.test(userKey)) return null;
   const llamar = (llave, ruta, opt = {}) => deps.fetch(FACTURAPI + ruta, Object.assign({}, opt, {headers: Object.assign({Authorization: 'Bearer ' + llave, 'User-Agent': 'Folia'}, opt.json !== false ? {'Content-Type': 'application/json'} : {}, opt.headers || {})}));
-  const falla = async (r, pre) => Object.assign(new Error(pre + await errorPac(r)), {publico: true, status: 422});
+  // Un 401 casi siempre es la llave mal copiada o renovada: se dice qué secreto revisar
+  const falla = async (r, pre) => Object.assign(new Error(pre + await errorPac(r) + (r.status === 401 ? ' Revisa el secreto FACTURAPI_USER_KEY en Supabase: copia de nuevo la llave de usuario (sk_user_…) del panel de Facturapi, sin espacios ni comillas.' : '')), {publico: true, status: 422});
   const cacheTest = new Map();
 
   async function organizacion(rfc, crear, nombre) {

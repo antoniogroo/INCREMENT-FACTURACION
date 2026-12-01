@@ -55,6 +55,9 @@ const RFC_RE = /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/;
 const MAX_PENDIENTES = 500;
 const geoCache = new Map();
 
+/* Secretos pegados con espacios, saltos de línea o comillas (frecuente al copiar en Windows): se limpian */
+export const limpiarEnv = env => Object.fromEntries(Object.entries(env || {}).map(([k, v]) => [k, typeof v === 'string' ? v.trim().replace(/^(["'])(.*)\1$/s, '$2').trim() : v]));
+
 function cors(origen) {
   return origen ? {'Access-Control-Allow-Origin': origen, 'Vary': 'Origin', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS', 'Access-Control-Max-Age': '600'} : {};
 }
@@ -125,7 +128,7 @@ function solicitudValida(b) {
 }
 
 export async function manejar(req, deps) {
-  const {env} = deps;
+  const env = limpiarEnv(deps.env); deps = Object.assign({}, deps, {env});
   const permitidos = String(env.FOLIA_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
   const origen = req.headers.get('origin') || '', ok = !origen || permitidos.includes(origen), ori = ok && origen ? origen : '';
   if (req.method === 'OPTIONS') return resp(ok ? 204 : 403, {}, ori);
