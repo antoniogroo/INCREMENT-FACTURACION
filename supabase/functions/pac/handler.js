@@ -62,7 +62,8 @@ export async function manejar(req, deps) {
     switch (body.accion) {
       case 'estado': {
         const csd = await deps.db.csd.list(user.id, ambiente);
-        return respuesta(200, {ambiente, proveedor: pac.nombre, csd}, ori);
+        const fiel = deps.db.fiel ? await deps.db.fiel.list(user.id) : [];
+        return respuesta(200, {ambiente, proveedor: pac.nombre, csd, fiel, descargaMasiva: !!pac.satListar}, ori);
       }
 
       case 'csd_guardar': {
@@ -81,6 +82,54 @@ export async function manejar(req, deps) {
         const meta = {owner: user.id, rfc, ambiente, no_certificado: info.noCertificado, vence: info.hasta, nombre: info.nombre};
         await deps.db.csd.upsert(meta);
         return respuesta(200, {ok: true, csd: {rfc, ambiente, no_certificado: info.noCertificado, vence: info.hasta, nombre: info.nombre}}, ori);
+      }
+
+      case 'csd_borrar': {
+        // Al eliminar un emisor: se borran los registros de su CSD de ESTE usuario (los dos ambientes) y, si ningún otro
+        // usuario de Folia lo usa, se retira también de la bóveda del PAC. Los registros de timbres se conservan.
+        const rfc = String(body.rfc || '').toUpperCase().trim();
+        if (!RFC_RE.test(rfc)) return respuesta(400, {error: 'RFC no válido'}, ori);
+        if (deps.db.fiel) await deps.db.fiel.borrar(user.id, rfc);
+        const mios = (await deps.db.csd.list(user.id, 'pruebas')).concat(await deps.db.csd.list(user.id, 'produccion')).filter(c => c.rfc === rfc);
+        if (!mios.length) return respuesta(200, {ok: true, retirado: false}, ori);
+        const otros = await deps.db.csd.otros(user.id, rfc);
+        if (!otros) await pac.borrarCsd(rfc);
+        await deps.db.csd.borrar(user.id, rfc);
+        return respuesta(200, {ok: true, retirado: !otros}, ori);
+      }
+
+      case 'fiel_guardar': {
+        // e.firma para la descarga masiva del SAT. Igual que el CSD: va a la bóveda del PAC y aquí solo quedan metadatos.
+        if (!pac.guardarFiel) return respuesta(422, {error: 'La descarga masiva desde Folia usa Facturapi.'}, ori);
+        const rfc = String(body.rfc || '').toUpperCase().trim();
+        if (!RFC_RE.test(rfc)) return respuesta(400, {error: 'RFC no válido'}, ori);
+        if (!body.cer || !body.key || !body.password) return respuesta(400, {error: 'Faltan el .cer, el .key o la contraseña'}, ori);
+        if (String(body.cer).length > 20000 || String(body.key).length > 20000 || String(body.password).length > 100 || !B64_RE.test(body.cer) || !B64_RE.test(body.key)) return respuesta(400, {error: 'Archivos no válidos'}, ori);
+        const cer = b64aBytes(body.cer), key = b64aBytes(body.key);
+        let info; try { info = deps.leerCertificado(cer); } catch (e) { return respuesta(400, {error: e.message}, ori); }
+        if (info.tipo !== 'FIEL') return respuesta(400, {error: 'Ese certificado es un CSD (sello digital). Para la descarga masiva se usa la e.firma (FIEL).'}, ori);
+        if (info.rfc !== rfc) return respuesta(400, {error: `La e.firma es del RFC ${info.rfc}, no de ${rfc}.`}, ori);
+        if (info.hasta && new Date(info.hasta) < new Date()) return respuesta(400, {error: 'La e.firma está vencida. Renuévala en el SAT.'}, ori);
+        await pac.guardarFiel({rfc, cer, key, password: String(body.password), info});
+        await deps.db.fiel.upsert({owner: user.id, rfc, no_certificado: info.noCertificado, vence: info.hasta, nombre: info.nombre});
+        return respuesta(200, {ok: true, fiel: {rfc, no_certificado: info.noCertificado, vence: info.hasta, nombre: info.nombre}}, ori);
+      }
+
+      case 'sat_listar': case 'sat_xml': {
+        // CFDI emitidos y recibidos que el PAC descargó del SAT. Solo para quien cargó la e.firma de ese RFC.
+        if (!pac.satListar) return respuesta(422, {error: 'La descarga masiva desde Folia usa Facturapi.'}, ori);
+        const rfc = String(body.rfc || '').toUpperCase().trim();
+        if (!RFC_RE.test(rfc)) return respuesta(400, {error: 'RFC no válido'}, ori);
+        if (!(await deps.db.fiel.list(user.id)).some(f => f.rfc === rfc)) return respuesta(403, {error: `No has cargado la e.firma de ${rfc}. Cárgala en la Bóveda de XML.`}, ori);
+        if (body.accion === 'sat_xml') {
+          const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
+          if (!ids.length || ids.length > 25 || ids.some(i => !/^[A-Za-z0-9_-]{1,64}$/.test(i))) return respuesta(400, {error: 'Lista de comprobantes no válida'}, ori);
+          return respuesta(200, {xmls: await pac.satXml(rfc, ids)}, ori);
+        }
+        const tipo = body.tipo === 'recibidos' ? 'recibidos' : 'emitidos', F = /^\d{4}-\d{2}-\d{2}$/;
+        if (!F.test(body.desde || '') || !F.test(body.hasta || '') || body.desde > body.hasta) return respuesta(400, {error: 'Periodo no válido'}, ori);
+        const page = Math.max(1, Math.min(30, parseInt(body.page, 10) || 1));
+        return respuesta(200, await pac.satListar({rfc, tipo, desde: body.desde, hasta: body.hasta, page}), ori);
       }
 
       case 'timbrar': {
@@ -108,6 +157,16 @@ export async function manejar(req, deps) {
         const t = await pac.retencion(ret, rfc);
         await deps.db.timbres.insert({owner: user.id, rfc, ambiente, pac_id: t.id, uuid: t.uuid, estado: 'Vigente'});
         return respuesta(200, {id: t.id, uuid: t.uuid, fecha: t.fecha, ambiente, proveedor: pac.nombre, xml: t.xml}, ori);
+      }
+
+      case 'descargar': {
+        // Archivos originales del PAC: XML, PDF del PAC y acuse de cancelación. Solo de comprobantes timbrados por el mismo usuario.
+        const id = String(body.pacId || ''), formato = String(body.formato || '');
+        if (!id || id.length > 64 || !['xml', 'pdf', 'acuse_xml', 'acuse_pdf'].includes(formato)) return respuesta(400, {error: 'Solicitud de descarga no válida'}, ori);
+        const t = await deps.db.timbres.get(user.id, id);
+        if (!t) return respuesta(404, {error: 'Ese comprobante no fue timbrado desde tu cuenta.'}, ori);
+        const a = await pac.descargar({id, formato, timbre: t});
+        return respuesta(200, {archivo: bytesAB64(a.bytes), mime: a.mime}, ori);
       }
 
       case 'cancelar': {
@@ -160,6 +219,18 @@ function crearFacturama({env, deps, ambiente}) {
       if (!x.ok) throw Object.assign(new Error('Se timbró, pero no se pudo descargar el XML. Búscalo en el PAC con el folio ' + (tfd.Uuid || id)), {publico: true, status: 502});
       const xj = await x.json();
       return {id, uuid: tfd.Uuid || '', fecha: tfd.Date || '', xml: new TextDecoder('utf-8').decode(b64aBytes(xj.Content || ''))};
+    },
+    async borrarCsd(rfc) {
+      const r = await pac('api-lite/csds/' + encodeURIComponent(rfc), {method: 'DELETE'});
+      if (!r.ok && r.status !== 404) throw await falla(r, 'El PAC no retiró el CSD: ');
+    },
+    async descargar({id, formato}) {
+      // Facturama Multiemisor: {cfdi|acuse}/{xml|pdf}/issuedLite/{id} → {Content: base64}
+      const [grupo, fmt] = formato.startsWith('acuse_') ? ['acuse', formato.slice(6)] : ['cfdi', formato];
+      const r = await pac(`${grupo}/${fmt}/issuedLite/${encodeURIComponent(id)}`, {method: 'GET'});
+      if (!r.ok) throw await falla(r, 'El PAC no entregó el archivo: ', r.status === 404 ? 404 : 422);
+      const j = await r.json();
+      return {bytes: b64aBytes(j.Content || ''), mime: fmt === 'pdf' ? 'application/pdf' : 'application/xml'};
     },
     async cancelar({id, motivo, sustituye}) {
       const r = await pac(`api-lite/cfdis/${encodeURIComponent(id)}?motive=${motivo}&uuidReplacement=${sustituye ? encodeURIComponent(sustituye) : 'null'}`, {method: 'DELETE'});

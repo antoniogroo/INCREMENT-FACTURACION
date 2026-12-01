@@ -216,6 +216,13 @@ export function crearFacturapi({env, deps, ambiente, errorPac}) {
       return {id: inv.id, uuid: inv.uuid || '', fecha: (inv.stamp && inv.stamp.date) || inv.date || '', xml: await x.text()};
     },
 
+    async borrarCsd(rfc) {
+      const fila = await deps.db.orgs.get('facturapi', rfc);
+      if (!fila || !fila.org_id) return;
+      const r = await llamar(userKey, `organizations/${encodeURIComponent(fila.org_id)}/certificate`, {method: 'DELETE'});
+      if (!r.ok && r.status !== 404) throw await falla(r, 'Facturapi no retiró el CSD: ');
+    },
+
     async retencion(ret, rfc) {
       const org = await organizacion(rfc, false);
       const k = await llaveOrg(org, ambiente);
@@ -226,6 +233,52 @@ export function crearFacturapi({env, deps, ambiente, errorPac}) {
       if (!x.ok) throw Object.assign(new Error('Se timbró la constancia, pero no se pudo descargar el XML. Búscala en Facturapi con el folio ' + (rt.uuid || rt.id)), {publico: true, status: 502});
       // El prefijo "ret:" indica que se cancela en /retentions y no en /invoices
       return {id: 'ret:' + rt.id, uuid: rt.uuid || '', fecha: (rt.stamp && rt.stamp.date) || rt.date || '', xml: await x.text()};
+    },
+
+    /* ---- Descarga masiva (requiere la e.firma en la organización y el servicio "Descarga masiva CFDI" de Facturapi) ---- */
+    async guardarFiel({rfc, cer, key, password, info}) {
+      const org = await organizacion(rfc, true, info.nombre);
+      const f = new FormData();
+      f.append('cer', new Blob([cer], {type: 'application/octet-stream'}), 'fiel.cer');
+      f.append('key', new Blob([key], {type: 'application/octet-stream'}), 'fiel.key');
+      f.append('password', password);
+      const r = await llamar(userKey, `organizations/${encodeURIComponent(org.org_id)}/fiel`, {method: 'PUT', body: f, json: false});
+      if (!r.ok) throw await falla(r, 'Facturapi no aceptó la e.firma: ');
+    },
+    async satListar({rfc, tipo, desde, hasta, page}) {
+      // Los CFDI del SAT son reales: se consultan siempre con la llave Live de la organización
+      const org = await organizacion(rfc, false), k = await llaveOrg(org, 'produccion');
+      const q = new URLSearchParams({issuer_type: tipo === 'recibidos' ? 'receiving' : 'issuing', limit: '100', page: String(page), 'date[gte]': desde + 'T00:00:00.000Z', 'date[lte]': hasta + 'T23:59:59.999Z'});
+      if (tipo === 'recibidos') q.set('sat_imported', 'true');
+      const r = await llamar(k, 'invoices?' + q, {method: 'GET'});
+      if (!r.ok) throw await falla(r, r.status === 402 ? 'Facturapi pide activar la suscripción o el servicio de Descarga masiva: ' : 'Facturapi no entregó la lista: ');
+      const j = await r.json();
+      const persona = o => o ? {rfc: o.tax_id || '', nombre: o.legal_name || ''} : {rfc: '', nombre: ''};
+      return {page: j.page || page, paginas: j.total_pages || 1, total: j.total_results || 0, items: (j.data || []).map(i => ({
+        id: i.id, uuid: i.uuid || '', fecha: i.date || i.created_at || '', tipo: i.type, total: i.total, moneda: i.currency || 'MXN', serie: i.series || '', folio: i.folio_number || '',
+        estado: i.status === 'canceled' ? 'Cancelado' : 'Vigente', cancelacion: i.cancellation_status || 'none',
+        emisor: tipo === 'recibidos' ? persona(i.issuer_info) : {rfc, nombre: ''}, receptor: tipo === 'recibidos' ? {rfc, nombre: ''} : persona(i.customer),
+      }))};
+    },
+    async satXml(rfc, ids) {
+      const org = await organizacion(rfc, false), k = await llaveOrg(org, 'produccion');
+      const out = [];
+      for (const id of ids) {
+        const r = await llamar(k, `invoices/${encodeURIComponent(id)}/xml`, {method: 'GET', json: false});
+        out.push(r.ok ? {id, xml: await r.text()} : {id, error: 'No disponible (' + r.status + ')'});
+      }
+      return out;
+    },
+
+    async descargar({id, formato, timbre}) {
+      const org = await organizacion(timbre.rfc, false);
+      const k = await llaveOrg(org, timbre.ambiente || ambiente);
+      const ret = id.startsWith('ret:'), base = ret ? 'retentions/' + encodeURIComponent(id.slice(4)) : 'invoices/' + encodeURIComponent(id);
+      const acuse = formato.startsWith('acuse_'), fmt = acuse ? formato.slice(6) : formato;
+      if (acuse && ret) throw Object.assign(new Error('Facturapi no ofrece acuse de cancelación para constancias de retenciones.'), {publico: true, status: 422});
+      const r = await llamar(k, acuse ? `${base}/cancellation_receipt/${fmt}` : `${base}/${fmt}`, {method: 'GET', json: false});
+      if (!r.ok) throw await falla(r, acuse ? 'Facturapi no entregó el acuse (¿ya se completó la cancelación?): ' : 'Facturapi no entregó el archivo: ');
+      return {bytes: new Uint8Array(await r.arrayBuffer()), mime: fmt === 'pdf' ? 'application/pdf' : 'application/xml'};
     },
 
     async cancelar({id, motivo, sustituye, timbre}) {

@@ -1,6 +1,10 @@
 """
 Folia · API de ejemplo con FastAPI + SQLite.
 
+Si usas Supabase, no necesitas este servidor: la función supabase/functions/servicios ofrece la IA, el portal de
+autofacturación y los mapas con tus mismos usuarios (docs/servicios-supabase.md). Este ejemplo es para quien prefiera
+su propio servidor en lugar de Supabase.
+
 Implementa exactamente lo que espera el adaptador 'api' de src/storage.js:
   POST /auth/signup  {email, password, nombre} -> {token}
   POST /auth/login   {email, password}         -> {token}

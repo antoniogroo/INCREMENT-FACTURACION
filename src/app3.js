@@ -53,7 +53,14 @@ const A = {
     toast(`CFDI ${rec.serie}${rec.folio} emitido.` + (rec.sustituyo ? ` ${rec.sustituyo} quedó cancelado con motivo 01.` : ''), 'ok'); verCFDI(rec.id);
   },
   ver: el => verCFDI(el.dataset.id, el.dataset.tab || 'res'),
-  zipXML: el => { const c = S.cfdis.find(x => x.id === el.dataset.id); const n = `${EM().rfc}_${c.serie}${c.folio}_${c.uuid.slice(0, 8)}`; ofrecerArchivo(n + '.zip', makeZip([{name: n + '.xml', data: c.xml}])); },
+  // El nombre lleva el RFC del emisor del comprobante (no el del emisor activo)
+  dlXML: el => { const c = S.cfdis.find(x => x.id === el.dataset.id); ofrecerArchivo(pdfName(c) + '.xml', new Blob([c.xml], {type: 'application/xml'})); },
+  zipXML: async el => {
+    const c = S.cfdis.find(x => x.id === el.dataset.id), n = pdfName(c); el.disabled = true;
+    try { const pdf = await pdfBytes(c); await ofrecerArchivo(n + '.zip', makeZip([{name: n + '.xml', data: c.xml}, {name: n + '.pdf', data: pdf}])); }
+    catch (e) { toast('No se pudo generar el PDF: ' + e.message, 'bad'); }
+    el.disabled = false;
+  },
   copyXML: async el => { const c = S.cfdis.find(x => x.id === el.dataset.id); try { await navigator.clipboard.writeText(c.xml); toast('XML copiado.', 'ok'); } catch (e) { verCFDI(c.id, 'xml'); const r = document.createRange(); r.selectNodeContents($('#xmlpre')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast('Texto seleccionado: cópialo con Ctrl+C.'); } },
   duplicar: el => { const c = S.cfdis.find(x => x.id === el.dataset.id); const d = clone(c.draft); const em = EM(); d.folio = String((em.folios || {})[d.tipo] || 1); d.relacion = {tipo: '', uuids: ''}; if (d.cp) { d.cp.idccp = idCCP(); d.cp.ubic.forEach(u => u.fecha = ''); } S.draft = d; closeModal(); S.view = d.cp ? 'cartaporte' : 'factura'; render(); toast('Copia lista. Revisa fechas y cantidades.'); },
   notaCredito: el => {

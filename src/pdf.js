@@ -191,6 +191,7 @@ function drawDoc(P, m, st0, imgs, qrm) {
   const title = docTitle(m); let y = 0;
   const newPage = first => {
     P.page(); if (demo) P.rtext('SIN VALIDEZ FISCAL · DEMOSTRACIÓN', W / 2, 430, 35, {size: 30, bold: true, color: '#ededed'});
+    (m.marcas || []).forEach(([t, c], i) => P.rtext(t, W / 2, 300 + i * 260, 35, {size: t.length > 12 ? 28 : 64, bold: true, color: c}));
     y = M;
     if (!first) { P.text(m.emisor.nombre, M, y + 9, {size: 8, bold: true}); P.text(`${title} ${m.serie}${m.folio}`, R, y + 9, {size: 8, bold: true, align: 'right', color: pri}); P.text('Folio fiscal: ' + (tfd.UUID || ''), R, y + 19, {size: 6.5, align: 'right', color: mut}); P.line(M, y + 24, R, y + 24, pri, 1); y += 32; }
   };
@@ -330,6 +331,10 @@ async function pdfAssets(emisorId, override) {
 }
 async function renderRec(rec, P, override) {
   const m = modelCFDI(rec.xml); const a = await pdfAssets(rec.emisorId, override);
+  // Marcas de agua según el estado real del comprobante (el XML por sí solo no lo dice)
+  m.marcas = [];
+  if (rec.pac && rec.pac.ambiente && rec.pac.ambiente !== 'produccion') m.marcas.push(['PRUEBAS DEL PAC · SIN VALIDEZ FISCAL', '#ececec']);
+  if (rec.estado === 'Cancelado') m.marcas.push(['CANCELADO', '#f3d9d9']);
   const qrm = m.tfd && m.tfd.UUID ? await qrMatrix(qrURL(m)) : null;
   return drawDoc(P, m, a.st, a.imgs, qrm);
 }

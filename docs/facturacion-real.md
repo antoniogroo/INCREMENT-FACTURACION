@@ -106,6 +106,22 @@ Folia crea en tu cuenta de Facturapi una organización por RFC (con el nombre de
 - Los **impuestos locales** se reparten por concepto; si capturaste a mano su base o su importe, Folia pide quitarlos para que el PAC los calcule con la tasa.
 - Después de timbrar, Folia compara el UUID, el total, la Carta Porte (IdCCP) y el monto del pago con lo capturado. Si algo no coincide, lo registra en la **Bitácora**.
 
+## Descarga masiva del SAT (Bóveda de XML)
+
+En **Más opciones → Bóveda de XML** se reúnen CFDI emitidos y recibidos para guardarlos y sacar reportes.
+
+| Fuente | Costo | Qué necesita |
+|---|---|---|
+| Comprobantes timbrados en Folia | Gratis | Nada |
+| Archivos .xml, .zip del SAT o una carpeta de tu equipo | Gratis | Bajarlos antes del portal del SAT u otro sistema |
+| El SAT, por medio de Facturapi | Servicio *Descarga masiva CFDI* de Facturapi (de referencia: $999 MXN al mes por organización + $0.20 por documento importado) | e.firma (FIEL) cargada en Folia y el servicio activado en el panel de Facturapi, con suscripción activa |
+
+- **e.firma:** igual que el CSD, Folia la envía una sola vez a Facturapi y solo guarda metadatos (tabla `folia_fiel`). Es más sensible que el CSD: sirve para trámites ante el SAT. Revócala en el SAT si se compromete.
+- **Cómo consulta Folia:** `GET /v2/invoices` con `issuer_type` (`issuing` o `receiving`), `sat_imported=true` para recibidos, rango de fechas y páginas de 100; luego baja cada XML. Siempre con la llave **Live** de la organización (los CFDI del SAT son reales). Facturapi entrega hasta 3,000 resultados por consulta, así que Folia divide el periodo por mes.
+- **Dónde quedan los XML:** en la memoria de la pestaña. No se suben a Folia. Se guardan en la **carpeta que elija el usuario** (Chrome y Edge permiten elegirla; en otros navegadores se descarga un ZIP con la misma estructura) sin sobrescribir archivos existentes.
+- **Reportes:** listado con columnas elegibles, conceptos, IVA por mes con criterio de flujo (PUE por emisión, PPD por complemento de pago), por RFC (base para la DIOT), PPD pendientes y complementos de pago. Excel o CSV, con hoja de filtros y plantillas guardadas en la cuenta.
+- **Para activarlo:** vuelve a ejecutar `backend/supabase/schema.sql` (crea `folia_fiel`) y vuelve a desplegar la función `pac`.
+
 ## Notas técnicas
 
 - La página arma un solo formato (`aFacturama` en `src/timbrado.js`). Con Facturapi, la función lo traduce en `supabase/functions/pac/facturapi.js` (`aFacturapi`), siguiendo la especificación OpenAPI oficial de Facturapi: organizaciones (`POST /v2/organizations`, `PUT …/legal`, `PUT …/certificate`, `GET …/apikeys/test`, `PUT …/apikeys/live`), facturas (`POST /v2/invoices`, `GET /v2/invoices/{id}/xml`) y cancelación (`DELETE /v2/invoices/{id}?motive=&substitution=`).

@@ -320,3 +320,31 @@ validar = function (d, em) {
   if (modoTimbrado() === 'pruebas') { const i = v.E.findIndex(e => /CSD está vencido/.test(e.m)); if (i >= 0) { const [e] = v.E.splice(i, 1); v.W.push(Object.assign({}, e, {m: e.m + ' (ambiente de pruebas: se permite).'})); } }
   return v;
 };
+
+/* ---------- Archivos originales del PAC (XML, PDF del PAC y acuse de cancelación) ---------- */
+/* El PDF de Folia se genera aquí a partir del XML timbrado (con tu logo y colores). Estos botones bajan, además, los
+   archivos tal como los guarda el PAC: útil para comprobar el original o si se perdió la copia local. */
+function archivosPacHTML(c) {
+  if (!c.pac || !c.pac.id || esDemo() || !pacCfg()) return '';
+  const nom = ({facturapi: 'Facturapi', facturama: 'Facturama'})[c.pac.proveedor] || 'el PAC';
+  const cancelado = c.estado === 'Cancelado' || (c.pac.cancelacion && c.pac.cancelacion.estado);
+  const acuse = cancelado && !String(c.pac.id).startsWith('ret:');
+  return `<div class="row wrap small" style="margin:.4rem 0 0;gap:.4rem;align-items:center"><span class="muted">Archivos en ${esc(nom)}${c.pac.ambiente === 'pruebas' ? ' (pruebas)' : ''}:</span>
+    <button class="btn sm ghost" data-a="pacArchivo" data-id="${c.id}" data-f="xml">XML original</button>
+    <button class="btn sm ghost" data-a="pacArchivo" data-id="${c.id}" data-f="pdf">PDF del PAC</button>
+    ${acuse ? `<button class="btn sm ghost" data-a="pacArchivo" data-id="${c.id}" data-f="acuse_xml">Acuse de cancelación (XML)</button><button class="btn sm ghost" data-a="pacArchivo" data-id="${c.id}" data-f="acuse_pdf">Acuse (PDF)</button>` : ''}</div>`;
+}
+A.pacArchivo = async el => {
+  const c = S.cfdis.find(x => x.id === el.dataset.id); if (!c || !c.pac) return;
+  const f = el.dataset.f, txt = el.textContent; el.disabled = true; el.textContent = 'Descargando…';
+  try {
+    const r = await pacLlamar('descargar', {pacId: c.pac.id, formato: f});
+    const bytes = Uint8Array.from(atob(r.archivo || ''), ch => ch.charCodeAt(0));
+    if (!bytes.length) throw new Error('El PAC entregó un archivo vacío.');
+    const ext = f.endsWith('pdf') ? 'pdf' : 'xml', nombre = pdfName(c) + (f.startsWith('acuse') ? '_acuse_cancelacion' : f === 'pdf' ? '_pac' : '') + '.' + ext;
+    // El XML original del PAC debe ser el mismo folio fiscal que la copia de Folia
+    if (f === 'xml') { const u = (new TextDecoder().decode(bytes).match(/UUID="([^"]+)"/) || [])[1]; if (u && u.toUpperCase() !== String(c.uuid).toUpperCase()) throw new Error('El XML del PAC no corresponde a este folio fiscal.'); }
+    await ofrecerArchivo(nombre, new Blob([bytes], {type: r.mime || (ext === 'pdf' ? 'application/pdf' : 'application/xml')}));
+  } catch (e) { toast(e.message, 'bad'); }
+  el.disabled = false; el.textContent = txt;
+};

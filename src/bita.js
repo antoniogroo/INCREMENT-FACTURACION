@@ -136,7 +136,7 @@ function progDraw() { const el = $('#prog'); if (el) el.innerHTML = progHTML(); 
 
 /* ---- Bitácora de errores y validaciones ---- */
 S.bita = []; S.bf = {fuente: '', sev: '', code: '', q: ''};
-const BITA_FUENTE = {xml: 'Carga de XML', excel: 'Excel / lote', timbrado: 'Timbrado', cancelacion: 'Cancelación'};
+const BITA_FUENTE = {xml: 'Carga de XML', excel: 'Excel / lote', timbrado: 'Timbrado', cancelacion: 'Cancelación', perfil: 'Perfil fiscal'};
 let bitaSaveT;
 function bitaLog(e) {
   S.bita.unshift(Object.assign({id: sid(), ts: new Date().toISOString(), sev: 'crit'}, e));

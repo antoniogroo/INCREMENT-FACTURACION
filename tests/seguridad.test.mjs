@@ -29,7 +29,7 @@ console.error = (...a) => logs.push(a.join(' '));
 const deps = {
   env: {FOLIA_ORIGINS: 'https://app.ejemplo.mx', FACTURAMA_USUARIO: 'u', FACTURAMA_PASSWORD: 'p'}, leerCertificado,
   getUser: async jwt => ({tokA: {id: 'A'}, tokB: {id: 'B'}})[jwt] || null,
-  db: {csd: {list: async (o, a) => filas.csd.filter(r => r.owner === o && r.ambiente === a), upsert: async r => { filas.csd = filas.csd.filter(x => !(x.owner === r.owner && x.rfc === r.rfc)).concat([r]); }},
+  db: {csd: {list: async (o, a) => filas.csd.filter(r => r.owner === o && r.ambiente === a), otros: async (o, rfc) => filas.csd.filter(r => r.rfc === rfc && r.owner !== o).length, borrar: async (o, rfc) => { filas.csd = filas.csd.filter(r => !(r.owner === o && r.rfc === rfc)); }, upsert: async r => { filas.csd = filas.csd.filter(x => !(x.owner === r.owner && x.rfc === r.rfc)).concat([r]); }},
        timbres: {insert: async r => filas.timbres.push(r), get: async (o, id) => filas.timbres.find(t => t.owner === o && t.pac_id === id) || null, update: async (o, id, c) => Object.assign(filas.timbres.find(t => t.pac_id === id), c)}},
   fetch: async (url, opt) => {
     assert.equal(opt.headers.Authorization, 'Basic ' + Buffer.from('u:p').toString('base64'));
@@ -37,6 +37,7 @@ const deps = {
     if (url.endsWith('api-lite/csds')) { const b = JSON.parse(opt.body); const bien = b.PrivateKeyPassword === '12345678a'; return new Response(JSON.stringify(bien ? {} : {Message: 'Contraseña incorrecta'}), {status: bien ? 200 : 400}); }
     if (url.includes('api-lite/csds/')) return new Response('{}', {status: 404});
     if (url.endsWith('api-lite/3/cfdis')) return new Response(JSON.stringify({Id: 'F1', Complement: {TaxStamp: {Uuid: 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE'}}}), {status: 201});
+    if (url.includes('cfdi/pdf/issuedLite/')) return new Response(JSON.stringify({Content: Buffer.from('%PDF-').toString('base64')}));
     if (url.includes('cfdi/xml/issuedLite/')) return new Response(JSON.stringify({Content: Buffer.from('<x/>').toString('base64')}));
     if (opt.method === 'DELETE') return new Response(JSON.stringify({Status: 'canceled'}));
     return new Response('{}', {status: 500});
@@ -63,8 +64,19 @@ await prueba('con Facturama, pagos, retenciones e impuestos locales se rechazan'
   assert.equal((await pedir({accion: 'timbrar', cfdi: {Issuer: {Rfc: 'EKU9003173C9'}, Items: [{LocalTaxes: [{}]}]}})).status, 422);
   assert.equal((await pedir({accion: 'retencion', ret: {Issuer: {Rfc: 'EKU9003173C9'}, Receptor: {}, Totales: {ImpRetenidos: []}}})).status, 422);
 });
+await prueba('con Facturama no hay descarga masiva desde Folia', async () => {
+  assert.equal((await pedir({accion: 'sat_listar', rfc: 'EKU9003173C9', tipo: 'recibidos', desde: '2026-11-01', hasta: '2026-11-30'})).status, 422);
+  assert.equal((await pedir({accion: 'fiel_guardar', rfc: 'EKU9003173C9', cer, key, password: 'x'})).status, 422);
+});
+await prueba('descarga el PDF del PAC solo al dueño', async () => {
+  const r = await pedir({accion: 'descargar', pacId: 'F1', formato: 'pdf'}); assert.equal(r.status, 200); assert.equal(Buffer.from(r.j.archivo, 'base64').toString(), '%PDF-');
+  assert.equal((await pedir({accion: 'descargar', pacId: 'F1', formato: 'pdf'}, {jwt: 'tokB'})).status, 404);
+});
 await prueba('otro usuario no puede cancelar lo ajeno', async () => assert.equal((await pedir({accion: 'cancelar', pacId: 'F1', motivo: '02'}, {jwt: 'tokB'})).status, 404));
 await prueba('motivo 01 exige el UUID sustituto', async () => assert.equal((await pedir({accion: 'cancelar', pacId: 'F1', motivo: '01'})).status, 400));
 await prueba('el dueño cancela', async () => assert.equal((await pedir({accion: 'cancelar', pacId: 'F1', motivo: '02'})).status, 200));
+await prueba('al eliminar el emisor se retira su CSD de Facturama', async () => {
+  const r = await pedir({accion: 'csd_borrar', rfc: 'EKU9003173C9'}); assert.equal(r.status, 200); assert.equal(r.j.retirado, true); assert.equal(filas.csd.length, 0);
+});
 await prueba('los registros de error nunca llevan el CSD ni la contraseña', () => assert.ok(!logs.join(' ').includes('12345678a')));
 console.log(`\n${ok} pruebas correctas`);

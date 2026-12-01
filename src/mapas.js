@@ -52,8 +52,8 @@ async function rutaOSM(puntos, avance) {
 async function rutaServidor(puntos) {
   const api = window.FOLIA_CONFIG && window.FOLIA_CONFIG.api;
   const headers = Object.assign({'Content-Type': 'application/json'}, api && api.headers ? await api.headers() : {});
-  const r = await fetch(mapasEndpoint(), {method: 'POST', headers, body: JSON.stringify({puntos})});
-  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.detail || 'El servidor de mapas no respondió.');
+  let r; try { r = await fetch(mapasEndpoint(), {method: 'POST', headers, body: JSON.stringify({puntos})}); } catch (e) { throw Object.assign(new Error('El servidor de mapas no respondió.'), {sinServidor: true}); }
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.detail || 'El servidor de mapas no respondió.'), {sinServidor: r.status === 404});
   return {tramos: j.tramos_km, fuente: j.fuente};
 }
 
@@ -69,7 +69,9 @@ async function calcularDistancias(btn) {
   btn.disabled = true; btn.textContent = 'Calculando…';
   try {
     if (!srv && !S._osmOk) { S._osmOk = confirm('Para estimar los kilómetros se enviarán a OpenStreetMap (Nominatim y OSRM) las direcciones de origen y destino (calle, CP, municipio y estado), sin RFC ni nombres. ¿Continuar?'); if (!S._osmOk) return; }
-    const res = srv ? await rutaServidor(puntos) : await rutaOSM(puntos, avance);
+    const osm = () => { if (!S._osmOk) { S._osmOk = confirm('Para estimar los kilómetros se enviarán a OpenStreetMap (Nominatim y OSRM) las direcciones de origen y destino (calle, CP, municipio y estado), sin RFC ni nombres. ¿Continuar?'); if (!S._osmOk) throw new Error('Cálculo cancelado.'); } return rutaOSM(puntos, avance); };
+    // Si la función de servicios aún no está desplegada, se calcula desde el navegador como antes
+    const res = srv ? await rutaServidor(puntos).catch(e => { if (e.sinServidor) return osm(); throw e; }) : await rutaOSM(puntos, avance);
     U.forEach((u, i) => { if (i > 0 && u.tipo === 'Destino') u.dist = String(r2(res.tramos[i - 1] || 0)); });
     d.cp.mapa = {fuente: res.fuente, fecha: nowLocal(), link: gmapsLink(puntos), total: r2(res.tramos.reduce((a, x) => a + x, 0))};
     render(); toast(`Distancia estimada: ${f2(d.cp.mapa.total)} km (${res.fuente}). Revísala antes de emitir.`, 'ok');

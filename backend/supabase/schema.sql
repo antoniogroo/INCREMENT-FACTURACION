@@ -80,3 +80,56 @@ create table if not exists public.folia_pac_orgs (
 );
 alter table public.folia_pac_orgs enable row level security;
 revoke all on public.folia_pac_orgs from anon, authenticated;
+
+-- e.firma (FIEL) para la descarga masiva del SAT. Como el CSD: la llave vive solo en el PAC; aquí, metadatos.
+create table if not exists public.folia_fiel (
+  owner          uuid        not null references auth.users (id) on delete cascade,
+  rfc            text        not null,
+  no_certificado text        not null,
+  vence          timestamptz,
+  nombre         text,
+  cargado        timestamptz not null default now(),
+  primary key (owner, rfc)
+);
+alter table public.folia_fiel enable row level security;
+drop policy if exists "folia_fiel: leer lo propio" on public.folia_fiel;
+create policy "folia_fiel: leer lo propio" on public.folia_fiel for select to authenticated using (owner = auth.uid());
+revoke insert, update, delete on public.folia_fiel from anon, authenticated;
+
+-- =====================================================================
+-- Función "servicios" (supabase/functions/servicios): portal de autofacturación y uso de IA.
+-- Solo la función las lee y escribe (service_role); el navegador no tiene acceso directo.
+-- =====================================================================
+create table if not exists public.folia_portales (
+  owner  uuid primary key references auth.users (id) on delete cascade,
+  codigo text unique not null,
+  nombre text not null
+);
+create table if not exists public.folia_solicitudes (
+  id     text primary key,
+  owner  uuid not null references auth.users (id) on delete cascade,
+  ticket text not null,
+  data   jsonb not null,
+  creada timestamptz not null default now(),
+  unique (owner, ticket)
+);
+create index if not exists folia_solicitudes_owner on public.folia_solicitudes (owner, creada desc);
+create table if not exists public.folia_ia_uso (
+  owner uuid not null references auth.users (id) on delete cascade,
+  dia   date not null,
+  n     integer not null default 0,
+  primary key (owner, dia)
+);
+alter table public.folia_portales enable row level security;
+alter table public.folia_solicitudes enable row level security;
+alter table public.folia_ia_uso enable row level security;
+revoke all on public.folia_portales, public.folia_solicitudes, public.folia_ia_uso from anon, authenticated;
+
+-- Cuenta una consulta de IA del día y devuelve el total (atómico)
+create or replace function public.folia_ia_usar(p_owner uuid, p_dia date) returns integer
+language sql security definer set search_path = public as $$
+  insert into public.folia_ia_uso (owner, dia, n) values (p_owner, p_dia, 1)
+  on conflict (owner, dia) do update set n = public.folia_ia_uso.n + 1
+  returning n;
+$$;
+revoke execute on function public.folia_ia_usar(uuid, date) from public, anon, authenticated;
