@@ -375,6 +375,21 @@ input[type=range]{padding:0;accent-color:var(--accent)}
 .chip.efos{background:var(--efos-bg);color:var(--efos)}
 .comptbl td{vertical-align:top}
 table.acuse td:nth-child(2){min-width:12rem}
+/* Acuse y ventanas: el contenido nunca ensancha la hoja; los textos largos (UUID, nodos, expresión) se parten */
+.sheet>*{min-width:0}.sheet p,.sheet small,.sheet label,.sheet li{overflow-wrap:anywhere}.mh>div{min-width:0}.mh .eyebrow,.mh h3{overflow-wrap:anywhere}
+table.acuse td{overflow-wrap:anywhere;vertical-align:top}table.acuse td.mono{white-space:nowrap}
+.soap .xml{white-space:pre-wrap;overflow-wrap:anywhere}.expr{word-break:break-all}
+/* Con una ventana abierta, el botón flotante de Ayuda no tapa sus botones */
+body:has(#modal:not([hidden])) .ayfab{display:none}
+@media (max-width:640px){
+  table.acuse thead{display:none}
+  table.acuse,table.acuse tbody,table.acuse tr,table.acuse td{display:block;width:auto}
+  table.acuse tr{padding:.65rem .8rem;border-bottom:1px solid var(--line)}table.acuse tr:last-child{border-bottom:0}
+  table.acuse td{padding:0;border:0}table.acuse td:nth-child(2){min-width:0;margin:.15rem 0 .25rem}
+  table.acuse td.mono{font-size:.72rem;letter-spacing:.04em;color:var(--muted);white-space:normal}
+  table.acuse td.small{color:var(--muted)}
+  .simbox .seg{display:flex;flex-wrap:wrap}.simbox .seg button{flex:1 1 auto}
+}
 pre.expr{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
 details.soap summary{cursor:pointer;font-weight:600;font-size:.88rem;margin:.4rem 0}
 .simbox{border:1px dashed var(--line);border-radius:var(--r);padding:.7rem .9rem;display:flex;flex-direction:column;gap:.5rem;margin:0;min-width:0}
