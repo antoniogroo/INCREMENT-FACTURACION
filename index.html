@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VnYVl+uyXgRuHB1NL7RWxbrs10vH7PkNzkfCb+b8z7U='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wMuOfl+63K8Q2vndqyLfcUdP2ECoQ+ydZODF60IK58o='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Facturación CFDI 4.0: ingresos, egresos, traslados, Carta Porte 3.1, complemento de pagos 2.0 y retenciones.">
@@ -1561,6 +1561,7 @@ function drawDoc(P, m, st0, imgs, qrm) {
   const title = docTitle(m); let y = 0;
   const newPage = first => {
     P.page(); if (demo) P.rtext('SIN VALIDEZ FISCAL · DEMOSTRACIÓN', W / 2, 430, 35, {size: 30, bold: true, color: '#ededed'});
+    (m.marcas || []).forEach(([t, c], i) => P.rtext(t, W / 2, 300 + i * 260, 35, {size: t.length > 12 ? 28 : 64, bold: true, color: c}));
     y = M;
     if (!first) { P.text(m.emisor.nombre, M, y + 9, {size: 8, bold: true}); P.text(`${title} ${m.serie}${m.folio}`, R, y + 9, {size: 8, bold: true, align: 'right', color: pri}); P.text('Folio fiscal: ' + (tfd.UUID || ''), R, y + 19, {size: 6.5, align: 'right', color: mut}); P.line(M, y + 24, R, y + 24, pri, 1); y += 32; }
   };
@@ -1700,6 +1701,10 @@ async function pdfAssets(emisorId, override) {
 }
 async function renderRec(rec, P, override) {
   const m = modelCFDI(rec.xml); const a = await pdfAssets(rec.emisorId, override);
+  // Marcas de agua según el estado real del comprobante (el XML por sí solo no lo dice)
+  m.marcas = [];
+  if (rec.pac && rec.pac.ambiente && rec.pac.ambiente !== 'produccion') m.marcas.push(['PRUEBAS DEL PAC · SIN VALIDEZ FISCAL', '#ececec']);
+  if (rec.estado === 'Cancelado') m.marcas.push(['CANCELADO', '#f3d9d9']);
   const qrm = m.tfd && m.tfd.UUID ? await qrMatrix(qrURL(m)) : null;
   return drawDoc(P, m, a.st, a.imgs, qrm);
 }
@@ -2443,7 +2448,8 @@ function verCFDI(id, tab = 'res') {
     <div><p class="eyebrow">Estado</p><p>${estadoChip(c)}${c.cancel ? `<br><small>Motivo ${esc(c.cancel.motivo)} · ${esc(c.cancel.fecha)}</small>` : ''}</p></div></div>
     ${c.tipo === 'I' && c.metodo === 'PPD' ? `<h4 class="sub">Historial de cobro</h4>${(c.pagos || []).length ? `<div class="tw"><table><thead><tr><th>Parcialidad</th><th>Complemento</th><th class="n">Pagado</th><th class="n">Saldo</th></tr></thead><tbody>${c.pagos.map(p => `<tr><td>${p.parc}</td><td class="mono small">${esc(p.uuid.slice(0, 8))}…</td><td class="n">${money(p.monto, c.moneda)}</td><td class="n">${money(p.saldo, c.moneda)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Sin pagos registrados.</p>'}` : ''}
     ${c.tipo === 'P' ? `<h4 class="sub">Facturas pagadas</h4><ul class="plain">${(c.pagosDe || []).map(p => `<li><span class="mono">${esc(p.folio)}</span> · parcialidad ${p.parc} · ${money(p.monto, c.moneda)}</li>`).join('')}</ul>` : ''}`}
-  <footer class="mf wrap"><button class="btn" data-a="verPDF" data-id="${c.id}">Ver PDF</button><button class="btn ghost" data-a="dlPDF" data-id="${c.id}">Descargar PDF</button><button class="btn ghost" data-a="zipXML" data-id="${c.id}">Descargar XML (.zip)</button>
+  ${typeof archivosPacHTML === 'function' ? archivosPacHTML(c) : ''}
+  <footer class="mf wrap"><button class="btn" data-a="verPDF" data-id="${c.id}">Ver PDF</button><button class="btn ghost" data-a="dlPDF" data-id="${c.id}">Descargar PDF</button><button class="btn ghost" data-a="dlXML" data-id="${c.id}">Descargar XML</button><button class="btn ghost" data-a="zipXML" data-id="${c.id}">XML y PDF (.zip)</button>
   ${['I', 'E', 'T'].includes(c.tipo) && c.estado !== 'Cancelado' && c.draft ? `<button class="btn ghost" data-a="sustituir" data-id="${c.id}">Corregir y sustituir (motivo 01)</button>` : ''}<button class="btn ghost" data-a="copyXML" data-id="${c.id}">Copiar XML</button>
   ${c.tipo !== 'P' && c.tipo !== 'R' ? `<button class="btn ghost" data-a="duplicar" data-id="${c.id}">Duplicar</button>` : ''}
   ${c.tipo === 'I' && c.estado !== 'Cancelado' ? `<button class="btn ghost" data-a="notaCredito" data-id="${c.id}">Nota de crédito</button>` : ''}
@@ -3673,7 +3679,14 @@ const A = {
     toast(`CFDI ${rec.serie}${rec.folio} emitido.` + (rec.sustituyo ? ` ${rec.sustituyo} quedó cancelado con motivo 01.` : ''), 'ok'); verCFDI(rec.id);
   },
   ver: el => verCFDI(el.dataset.id, el.dataset.tab || 'res'),
-  zipXML: el => { const c = S.cfdis.find(x => x.id === el.dataset.id); const n = `${EM().rfc}_${c.serie}${c.folio}_${c.uuid.slice(0, 8)}`; ofrecerArchivo(n + '.zip', makeZip([{name: n + '.xml', data: c.xml}])); },
+  // El nombre lleva el RFC del emisor del comprobante (no el del emisor activo)
+  dlXML: el => { const c = S.cfdis.find(x => x.id === el.dataset.id); ofrecerArchivo(pdfName(c) + '.xml', new Blob([c.xml], {type: 'application/xml'})); },
+  zipXML: async el => {
+    const c = S.cfdis.find(x => x.id === el.dataset.id), n = pdfName(c); el.disabled = true;
+    try { const pdf = await pdfBytes(c); await ofrecerArchivo(n + '.zip', makeZip([{name: n + '.xml', data: c.xml}, {name: n + '.pdf', data: pdf}])); }
+    catch (e) { toast('No se pudo generar el PDF: ' + e.message, 'bad'); }
+    el.disabled = false;
+  },
   copyXML: async el => { const c = S.cfdis.find(x => x.id === el.dataset.id); try { await navigator.clipboard.writeText(c.xml); toast('XML copiado.', 'ok'); } catch (e) { verCFDI(c.id, 'xml'); const r = document.createRange(); r.selectNodeContents($('#xmlpre')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast('Texto seleccionado: cópialo con Ctrl+C.'); } },
   duplicar: el => { const c = S.cfdis.find(x => x.id === el.dataset.id); const d = clone(c.draft); const em = EM(); d.folio = String((em.folios || {})[d.tipo] || 1); d.relacion = {tipo: '', uuids: ''}; if (d.cp) { d.cp.idccp = idCCP(); d.cp.ubic.forEach(u => u.fecha = ''); } S.draft = d; closeModal(); S.view = d.cp ? 'cartaporte' : 'factura'; render(); toast('Copia lista. Revisa fechas y cantidades.'); },
   notaCredito: el => {
@@ -7633,6 +7646,34 @@ validar = function (d, em) {
   if (modoTimbrado() === 'pruebas') { const i = v.E.findIndex(e => /CSD está vencido/.test(e.m)); if (i >= 0) { const [e] = v.E.splice(i, 1); v.W.push(Object.assign({}, e, {m: e.m + ' (ambiente de pruebas: se permite).'})); } }
   return v;
 };
+
+/* ---------- Archivos originales del PAC (XML, PDF del PAC y acuse de cancelación) ---------- */
+/* El PDF de Folia se genera aquí a partir del XML timbrado (con tu logo y colores). Estos botones bajan, además, los
+   archivos tal como los guarda el PAC: útil para comprobar el original o si se perdió la copia local. */
+function archivosPacHTML(c) {
+  if (!c.pac || !c.pac.id || esDemo() || !pacCfg()) return '';
+  const nom = ({facturapi: 'Facturapi', facturama: 'Facturama'})[c.pac.proveedor] || 'el PAC';
+  const cancelado = c.estado === 'Cancelado' || (c.pac.cancelacion && c.pac.cancelacion.estado);
+  const acuse = cancelado && !String(c.pac.id).startsWith('ret:');
+  return `<div class="row wrap small" style="margin:.4rem 0 0;gap:.4rem;align-items:center"><span class="muted">Archivos en ${esc(nom)}${c.pac.ambiente === 'pruebas' ? ' (pruebas)' : ''}:</span>
+    <button class="btn sm ghost" data-a="pacArchivo" data-id="${c.id}" data-f="xml">XML original</button>
+    <button class="btn sm ghost" data-a="pacArchivo" data-id="${c.id}" data-f="pdf">PDF del PAC</button>
+    ${acuse ? `<button class="btn sm ghost" data-a="pacArchivo" data-id="${c.id}" data-f="acuse_xml">Acuse de cancelación (XML)</button><button class="btn sm ghost" data-a="pacArchivo" data-id="${c.id}" data-f="acuse_pdf">Acuse (PDF)</button>` : ''}</div>`;
+}
+A.pacArchivo = async el => {
+  const c = S.cfdis.find(x => x.id === el.dataset.id); if (!c || !c.pac) return;
+  const f = el.dataset.f, txt = el.textContent; el.disabled = true; el.textContent = 'Descargando…';
+  try {
+    const r = await pacLlamar('descargar', {pacId: c.pac.id, formato: f});
+    const bytes = Uint8Array.from(atob(r.archivo || ''), ch => ch.charCodeAt(0));
+    if (!bytes.length) throw new Error('El PAC entregó un archivo vacío.');
+    const ext = f.endsWith('pdf') ? 'pdf' : 'xml', nombre = pdfName(c) + (f.startsWith('acuse') ? '_acuse_cancelacion' : f === 'pdf' ? '_pac' : '') + '.' + ext;
+    // El XML original del PAC debe ser el mismo folio fiscal que la copia de Folia
+    if (f === 'xml') { const u = (new TextDecoder().decode(bytes).match(/UUID="([^"]+)"/) || [])[1]; if (u && u.toUpperCase() !== String(c.uuid).toUpperCase()) throw new Error('El XML del PAC no corresponde a este folio fiscal.'); }
+    await ofrecerArchivo(nombre, new Blob([bytes], {type: r.mime || (ext === 'pdf' ? 'application/pdf' : 'application/xml')}));
+  } catch (e) { toast(e.message, 'bad'); }
+  el.disabled = false; el.textContent = txt;
+};
 /* ============ ELIMINAR UN EMISOR (con verificaciones) ============
    Bloquea:   comprobantes con validez fiscal (producción). El CFF (art. 30) obliga a conservarlos 5 años y Folia es
               donde están guardados; se ofrece el respaldo.
@@ -7884,6 +7925,7 @@ const AYUDA_KB = [
   {k: 'mercancia mercancias factura xml pdf peso cargar carta porte estimar', q: '¿Puedo llenar las mercancías con la factura?', a: 'Sí. En **Mercancías** pulsa **Cargar factura de la mercancía (XML o PDF)**. El XML se lee exacto; el PDF se lee en tu navegador y te muestra una **vista previa** para confirmar. Luego **Estimar pesos** calcula el peso sin IA con la unidad, la densidad, la descripción (\"50 kg\"), el peso por unidad de tus **Productos** o tus Carta Portes anteriores; la IA solo para lo que falte. Confirma los pesos estimados con la remisión o la báscula.'},
   {k: 'vista previa ver antes pdf borrador guardar guardado cerrar perder recuperar', q: '¿Puedo ver la factura antes de emitirla o recuperar una que no terminé?', a: 'Sí. En el editor pulsa **Vista previa**: ves el PDF tal como saldrá, con la marca *VISTA PREVIA · SIN VALIDEZ FISCAL*, y puedes descargarlo. Además, la factura se **guarda sola** mientras escribes: si cierras la página por error, al volver verás en **Inicio** el aviso **Tienes una factura sin terminar** con **Continuar**; también se recupera al abrir **Nueva factura**. Al emitirla, el borrador se borra.'},
   {k: 'eliminar borrar quitar emisor rfc dar de baja', q: '¿Cómo elimino un emisor?', a: 'En **Perfil fiscal**, en la tarjeta del emisor, pulsa **Eliminar**. Si tiene comprobantes **con validez ante el SAT** no se puede: la ley obliga a conservarlos 5 años (CFF art. 30); solo deja de usarlo. Si no, Folia te pide **descargar su respaldo**, aceptar cada aviso (cobros pendientes, CSD en el PAC), **escribir su RFC** y tu **contraseña**. Se borran sus comprobantes de demostración y pruebas, recurrentes, logo, folios y su CSD del PAC. Tus clientes y productos no cambian.'},
+  {k: 'descargar xml pdf zip acuse cancelacion archivo original pac', q: '¿Cómo descargo el XML y el PDF?', a: 'Abre el comprobante en **Comprobantes**. Abajo tienes **Descargar PDF**, **Descargar XML** y **XML y PDF (.zip)**. El PDF lo genera Folia con tu logo a partir del XML timbrado; si es de **pruebas** o está **cancelado**, lleva una marca de agua. Si se timbró con tu PAC, también puedes bajar los archivos tal como los guarda el PAC: **XML original**, **PDF del PAC** y, si se canceló, el **acuse de cancelación**.'},
   {k: 'csd sello digital cer key timbrar timbrado pac validez real facturama facturapi certificado', q: '¿Cómo empiezo a facturar con validez ante el SAT?', a: 'En **Perfil fiscal → Timbrado ante el SAT** pulsa **Cargar CSD** y elige tus archivos **.cer** y **.key** del **certificado de sello digital** (no la e.firma) y su contraseña. Se guardan en la bóveda del PAC, no en Folia. Desde ese momento tus facturas de ingreso, egreso y traslado se timbran de verdad. El CSD se tramita gratis en el portal del SAT con tu e.firma.'},
   {k: 'retencion isr iva resico persona moral honorarios arrendamiento', q: '¿Cuándo retengo impuestos?', a: 'Si tú (persona física) facturas a una **persona moral**: en servicios profesionales o arrendamiento te retienen **10 % de ISR** y **2/3 del IVA** (10.6667 %). En **RESICO** la retención de ISR es **1.25 %**. Los fletes llevan retención de IVA del **4 %**.'},
   {k: 'clave producto servicio prodserv unidad catalogo sat buscar', q: '¿Cómo encuentro la clave de producto del SAT?', a: 'En el editor de factura, en el campo **Clave** escribe una palabra (p. ej. "consultoría") y elige del buscador. Si no sabes cuál, **01010101 · No existe en el catálogo** es válida en algunos casos, pero es mejor usar la específica. Guarda tus productos frecuentes en **Productos** para no buscarlos otra vez.'},

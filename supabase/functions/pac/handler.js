@@ -123,6 +123,16 @@ export async function manejar(req, deps) {
         return respuesta(200, {id: t.id, uuid: t.uuid, fecha: t.fecha, ambiente, proveedor: pac.nombre, xml: t.xml}, ori);
       }
 
+      case 'descargar': {
+        // Archivos originales del PAC: XML, PDF del PAC y acuse de cancelación. Solo de comprobantes timbrados por el mismo usuario.
+        const id = String(body.pacId || ''), formato = String(body.formato || '');
+        if (!id || id.length > 64 || !['xml', 'pdf', 'acuse_xml', 'acuse_pdf'].includes(formato)) return respuesta(400, {error: 'Solicitud de descarga no válida'}, ori);
+        const t = await deps.db.timbres.get(user.id, id);
+        if (!t) return respuesta(404, {error: 'Ese comprobante no fue timbrado desde tu cuenta.'}, ori);
+        const a = await pac.descargar({id, formato, timbre: t});
+        return respuesta(200, {archivo: bytesAB64(a.bytes), mime: a.mime}, ori);
+      }
+
       case 'cancelar': {
         const id = String(body.pacId || ''), motivo = String(body.motivo || ''), sust = String(body.sustituye || '');
         if (!id || id.length > 64 || !MOTIVOS.includes(motivo)) return respuesta(400, {error: 'Datos de cancelación no válidos'}, ori);
@@ -177,6 +187,14 @@ function crearFacturama({env, deps, ambiente}) {
     async borrarCsd(rfc) {
       const r = await pac('api-lite/csds/' + encodeURIComponent(rfc), {method: 'DELETE'});
       if (!r.ok && r.status !== 404) throw await falla(r, 'El PAC no retiró el CSD: ');
+    },
+    async descargar({id, formato}) {
+      // Facturama Multiemisor: {cfdi|acuse}/{xml|pdf}/issuedLite/{id} → {Content: base64}
+      const [grupo, fmt] = formato.startsWith('acuse_') ? ['acuse', formato.slice(6)] : ['cfdi', formato];
+      const r = await pac(`${grupo}/${fmt}/issuedLite/${encodeURIComponent(id)}`, {method: 'GET'});
+      if (!r.ok) throw await falla(r, 'El PAC no entregó el archivo: ', r.status === 404 ? 404 : 422);
+      const j = await r.json();
+      return {bytes: b64aBytes(j.Content || ''), mime: fmt === 'pdf' ? 'application/pdf' : 'application/xml'};
     },
     async cancelar({id, motivo, sustituye}) {
       const r = await pac(`api-lite/cfdis/${encodeURIComponent(id)}?motive=${motivo}&uuidReplacement=${sustituye ? encodeURIComponent(sustituye) : 'null'}`, {method: 'DELETE'});

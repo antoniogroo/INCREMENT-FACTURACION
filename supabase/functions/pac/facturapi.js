@@ -235,6 +235,17 @@ export function crearFacturapi({env, deps, ambiente, errorPac}) {
       return {id: 'ret:' + rt.id, uuid: rt.uuid || '', fecha: (rt.stamp && rt.stamp.date) || rt.date || '', xml: await x.text()};
     },
 
+    async descargar({id, formato, timbre}) {
+      const org = await organizacion(timbre.rfc, false);
+      const k = await llaveOrg(org, timbre.ambiente || ambiente);
+      const ret = id.startsWith('ret:'), base = ret ? 'retentions/' + encodeURIComponent(id.slice(4)) : 'invoices/' + encodeURIComponent(id);
+      const acuse = formato.startsWith('acuse_'), fmt = acuse ? formato.slice(6) : formato;
+      if (acuse && ret) throw Object.assign(new Error('Facturapi no ofrece acuse de cancelación para constancias de retenciones.'), {publico: true, status: 422});
+      const r = await llamar(k, acuse ? `${base}/cancellation_receipt/${fmt}` : `${base}/${fmt}`, {method: 'GET', json: false});
+      if (!r.ok) throw await falla(r, acuse ? 'Facturapi no entregó el acuse (¿ya se completó la cancelación?): ' : 'Facturapi no entregó el archivo: ');
+      return {bytes: new Uint8Array(await r.arrayBuffer()), mime: fmt === 'pdf' ? 'application/pdf' : 'application/xml'};
+    },
+
     async cancelar({id, motivo, sustituye, timbre}) {
       const org = await organizacion(timbre.rfc, false);
       const k = await llaveOrg(org, timbre.ambiente || ambiente);

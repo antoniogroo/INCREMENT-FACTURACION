@@ -111,6 +111,8 @@ const deps = {
     if (m === 'PUT' && ruta === 'organizations/org_1/apikeys/live') return json(LIVE);
     if (ruta.startsWith('invoices')) assert.ok([`Bearer ${TEST}`, `Bearer ${LIVE}`].includes(auth), 'las facturas usan la llave de la organización');
     if (m === 'POST' && ruta === 'invoices') { const b = JSON.parse(opt.body); if (b.type === 'P') assert.equal(b.complements[0].type, 'pago'); else assert.equal(b.items[0].product.tax_included, false); if (b.type === 'T') assert.equal(b.complements[0].data.IdCCP, CP.IdCCP); return json({id: 'inv_1', uuid: 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE', status: 'valid', total: 1160, stamp: {date: '2026-11-30T18:00:00'}}); }
+    if (m === 'GET' && ruta === 'invoices/inv_1/pdf') return new Response(new Uint8Array([37, 80, 68, 70, 45]), {headers: {'content-type': 'application/pdf'}});
+    if (m === 'GET' && ruta === 'invoices/inv_1/cancellation_receipt/xml') return new Response('<Acuse/>');
     if (m === 'GET' && ruta === 'invoices/inv_1/xml') return new Response('<cfdi:Comprobante Total="1160"/>', {headers: {'content-type': 'application/xml'}});
     if (m === 'POST' && ruta === 'retentions') { const b = JSON.parse(opt.body); assert.equal(b.cve_retenc, '01'); return json({id: 'rt_1', uuid: 'BBBBBBBB-BBBB-CCCC-DDDD-EEEEEEEEEEEE', status: 'valid'}); }
     if (m === 'GET' && ruta === 'retentions/rt_1/xml') return new Response('<retenciones:Retenciones/>');
@@ -161,6 +163,13 @@ await prueba('timbra y cancela una constancia de retenciones', async () => {
   const r = await pedir({accion: 'retencion', ret: RET}); assert.equal(r.status, 200); assert.equal(r.j.id, 'ret:rt_1'); assert.match(r.j.xml, /Retenciones/);
   const c = await pedir({accion: 'cancelar', pacId: 'ret:rt_1', motivo: '02'}); assert.equal(c.status, 200); assert.equal(c.j.estado, 'Cancelado');
   filas.timbres.splice(1);
+});
+await prueba('descarga los archivos originales del PAC solo al dueño', async () => {
+  const pdf = await pedir({accion: 'descargar', pacId: 'inv_1', formato: 'pdf'}); assert.equal(pdf.status, 200); assert.equal(Buffer.from(pdf.j.archivo, 'base64').toString(), '%PDF-'); assert.equal(pdf.j.mime, 'application/pdf');
+  const xml = await pedir({accion: 'descargar', pacId: 'inv_1', formato: 'xml'}); assert.match(Buffer.from(xml.j.archivo, 'base64').toString(), /Comprobante/);
+  assert.match(Buffer.from((await pedir({accion: 'descargar', pacId: 'inv_1', formato: 'acuse_xml'})).j.archivo, 'base64').toString(), /Acuse/);
+  assert.equal((await pedir({accion: 'descargar', pacId: 'inv_1', formato: 'pdf'}, 'tokB')).status, 404, 'no se descargan comprobantes ajenos');
+  assert.equal((await pedir({accion: 'descargar', pacId: 'inv_1', formato: 'zip'})).status, 400);
 });
 await prueba('otro usuario no puede cancelar lo ajeno; el dueño sí', async () => {
   assert.equal((await pedir({accion: 'cancelar', pacId: 'inv_1', motivo: '02'}, 'tokB')).status, 404);

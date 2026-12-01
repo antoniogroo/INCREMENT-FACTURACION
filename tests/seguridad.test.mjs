@@ -37,6 +37,7 @@ const deps = {
     if (url.endsWith('api-lite/csds')) { const b = JSON.parse(opt.body); const bien = b.PrivateKeyPassword === '12345678a'; return new Response(JSON.stringify(bien ? {} : {Message: 'Contraseña incorrecta'}), {status: bien ? 200 : 400}); }
     if (url.includes('api-lite/csds/')) return new Response('{}', {status: 404});
     if (url.endsWith('api-lite/3/cfdis')) return new Response(JSON.stringify({Id: 'F1', Complement: {TaxStamp: {Uuid: 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE'}}}), {status: 201});
+    if (url.includes('cfdi/pdf/issuedLite/')) return new Response(JSON.stringify({Content: Buffer.from('%PDF-').toString('base64')}));
     if (url.includes('cfdi/xml/issuedLite/')) return new Response(JSON.stringify({Content: Buffer.from('<x/>').toString('base64')}));
     if (opt.method === 'DELETE') return new Response(JSON.stringify({Status: 'canceled'}));
     return new Response('{}', {status: 500});
@@ -62,6 +63,10 @@ await prueba('con Facturama, pagos, retenciones e impuestos locales se rechazan'
   assert.equal((await pedir({accion: 'timbrar', cfdi: {CfdiType: 'P', Issuer: {Rfc: 'EKU9003173C9'}, Pagos: [{}]}})).status, 422);
   assert.equal((await pedir({accion: 'timbrar', cfdi: {Issuer: {Rfc: 'EKU9003173C9'}, Items: [{LocalTaxes: [{}]}]}})).status, 422);
   assert.equal((await pedir({accion: 'retencion', ret: {Issuer: {Rfc: 'EKU9003173C9'}, Receptor: {}, Totales: {ImpRetenidos: []}}})).status, 422);
+});
+await prueba('descarga el PDF del PAC solo al dueño', async () => {
+  const r = await pedir({accion: 'descargar', pacId: 'F1', formato: 'pdf'}); assert.equal(r.status, 200); assert.equal(Buffer.from(r.j.archivo, 'base64').toString(), '%PDF-');
+  assert.equal((await pedir({accion: 'descargar', pacId: 'F1', formato: 'pdf'}, {jwt: 'tokB'})).status, 404);
 });
 await prueba('otro usuario no puede cancelar lo ajeno', async () => assert.equal((await pedir({accion: 'cancelar', pacId: 'F1', motivo: '02'}, {jwt: 'tokB'})).status, 404));
 await prueba('motivo 01 exige el UUID sustituto', async () => assert.equal((await pedir({accion: 'cancelar', pacId: 'F1', motivo: '01'})).status, 400));
