@@ -107,6 +107,7 @@ const deps = {
     if (m === 'POST' && ruta === 'organizations') return json({id: 'org_1'});
     if (m === 'PUT' && ruta === 'organizations/org_1/legal') { const b = JSON.parse(opt.body); assert.equal(b.tax_system, '601'); assert.equal(b.address.zip, '64000'); return json({id: 'org_1'}); }
     if (m === 'PUT' && ruta === 'organizations/org_1/certificate') { assert.ok(opt.body instanceof FormData); const bien = opt.body.get('password') === '12345678a'; return bien ? json({id: 'org_1'}) : json({message: 'La contraseña de la llave privada es incorrecta'}, 400); }
+    if (m === 'GET' && ruta === 'organizations/org_1') return json({id: 'org_1', is_production_ready: false, pending_steps: [{type: 'manifiesto', description: 'Firma la carta manifiesto'}, {type: 'legal', description: 'Completa los datos fiscales'}], certificate: {has_certificate: true, expires_at: '2029-05-31T00:00:00Z'}, legal: {legal_name: 'ESCUELA KEMPER URGATE', tax_system: '601', address: {zip: '64000'}}});
     if (m === 'GET' && ruta === 'organizations/org_1/apikeys/test') return json(TEST);
     if (m === 'PUT' && ruta === 'organizations/org_1/fiel') { assert.ok(opt.body instanceof FormData); return opt.body.get('password') === 'fiel123' ? json({id: 'org_1'}) : json({message: 'Contraseña de la e.firma incorrecta'}, 400); }
     if (m === 'GET' && ruta.startsWith('invoices?')) {
@@ -235,6 +236,13 @@ await prueba('descarga masiva: lista emitidos y recibidos y baja los XML, solo c
   const x = await pedir({accion: 'sat_xml', rfc: 'EKU9003173C9', ids: ['sat_1', 'nada']}); assert.equal(x.status, 200); assert.match(x.j.xmls[0].xml, /Comprobante/); assert.ok(x.j.xmls[1].error);
   assert.equal((await pedir({accion: 'sat_xml', rfc: 'EKU9003173C9', ids: ['../x']})).status, 400);
   assert.equal((await pedir({accion: 'sat_xml', rfc: 'EKU9003173C9', ids: Array(26).fill('a')})).status, 400);
+});
+await prueba('estado de la organización: pendientes para producción, solo del RFC propio', async () => {
+  filas.csd.push({owner: 'A', rfc: 'EKU9003173C9', ambiente: 'pruebas', no_certificado: '1'});
+  const r = await pedir({accion: 'org_estado', rfc: 'EKU9003173C9'}); assert.equal(r.status, 200);
+  assert.equal(r.j.registrada, true); assert.equal(r.j.listo, false); assert.deepEqual(r.j.pendientes.map(p => p.type), ['manifiesto', 'legal']); assert.equal(r.j.csd.cargado, true); assert.equal(r.j.legal.regimen, '601');
+  assert.equal((await pedir({accion: 'org_estado', rfc: 'XIA190128J61'})).status, 403, 'RFC sin CSD propio');
+  assert.equal((await pedir({accion: 'org_estado', rfc: 'malo'})).status, 400);
 });
 await prueba('los registros de error nunca llevan el CSD, la contraseña ni llaves', () => { const t = logs.join(' '); assert.ok(!t.includes('12345678a') && !t.includes('sk_')); });
 console.log(`\n${ok} pruebas correctas`);
