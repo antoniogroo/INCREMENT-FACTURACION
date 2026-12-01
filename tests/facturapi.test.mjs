@@ -85,7 +85,7 @@ await prueba('cifra y descifra la llave Live; sin secreto no se guarda', async (
 });
 
 /* ---------- Función completa con Facturapi simulado ---------- */
-const filas = {csd: [], timbres: [], orgs: []}, llamadas = [], logs = [];
+const filas = {csd: [], timbres: [], orgs: [], fiel: []}, llamadas = [], logs = [];
 console.error = (...a) => logs.push(a.join(' '));
 const env = {FOLIA_ORIGINS: 'https://app.ejemplo.mx', PAC_PROVEEDOR: 'facturapi', FACTURAPI_USER_KEY: USER, FOLIA_CIFRADO: SECRETO};
 const json = (o, status = 200) => new Response(JSON.stringify(o), {status, headers: {'content-type': 'application/json'}});
@@ -95,6 +95,7 @@ const deps = {
   db: {
     csd: {list: async (o, a) => filas.csd.filter(r => r.owner === o && r.ambiente === a), otros: async (o, rfc) => filas.csd.filter(r => r.rfc === rfc && r.owner !== o).length, borrar: async (o, rfc) => { filas.csd = filas.csd.filter(r => !(r.owner === o && r.rfc === rfc)); }, upsert: async r => { filas.csd = filas.csd.filter(x => !(x.owner === r.owner && x.rfc === r.rfc && x.ambiente === r.ambiente)).concat([r]); }},
     timbres: {insert: async r => filas.timbres.push(r), get: async (o, id) => filas.timbres.find(t => t.owner === o && t.pac_id === id) || null, update: async (o, id, c) => Object.assign(filas.timbres.find(t => t.pac_id === id), c)},
+    fiel: {list: async o => filas.fiel.filter(r => r.owner === o), upsert: async r => { filas.fiel = filas.fiel.filter(x => !(x.owner === r.owner && x.rfc === r.rfc)).concat([r]); }, borrar: async (o, rfc) => { filas.fiel = filas.fiel.filter(r => !(r.owner === o && r.rfc === rfc)); }},
     orgs: {get: async (p, rfc) => filas.orgs.find(r => r.proveedor === p && r.rfc === rfc) || null, upsert: async r => { const i = filas.orgs.findIndex(x => x.proveedor === r.proveedor && x.rfc === r.rfc); if (i >= 0) Object.assign(filas.orgs[i], r); else filas.orgs.push(Object.assign({}, r)); }},
   },
   fetch: async (url, opt) => {
@@ -107,6 +108,15 @@ const deps = {
     if (m === 'PUT' && ruta === 'organizations/org_1/legal') { const b = JSON.parse(opt.body); assert.equal(b.tax_system, '601'); assert.equal(b.address.zip, '64000'); return json({id: 'org_1'}); }
     if (m === 'PUT' && ruta === 'organizations/org_1/certificate') { assert.ok(opt.body instanceof FormData); const bien = opt.body.get('password') === '12345678a'; return bien ? json({id: 'org_1'}) : json({message: 'La contraseña de la llave privada es incorrecta'}, 400); }
     if (m === 'GET' && ruta === 'organizations/org_1/apikeys/test') return json(TEST);
+    if (m === 'PUT' && ruta === 'organizations/org_1/fiel') { assert.ok(opt.body instanceof FormData); return opt.body.get('password') === 'fiel123' ? json({id: 'org_1'}) : json({message: 'Contraseña de la e.firma incorrecta'}, 400); }
+    if (m === 'GET' && ruta.startsWith('invoices?')) {
+      assert.equal(auth, 'Bearer ' + LIVE, 'la descarga masiva usa la llave Live');
+      const q = new URLSearchParams(ruta.split('?')[1]); globalThis.ULTIMA_Q = q;
+      const rec = q.get('issuer_type') === 'receiving';
+      return json({page: +q.get('page'), total_pages: 2, total_results: 101, data: [{id: rec ? 'sat_1' : 'inv_1', uuid: 'CCCCCCCC-0000-0000-0000-000000000001', date: '2026-11-03T10:00:00Z', type: 'I', total: 1160, currency: 'MXN', status: 'valid', cancellation_status: 'none', series: 'B', folio_number: 7,
+        issuer_info: {tax_id: 'XIA190128J61', legal_name: 'XENON INDUSTRIAL ARTICLES'}, customer: {tax_id: 'XIA190128J61', legal_name: 'XENON INDUSTRIAL ARTICLES'}}]});
+    }
+    if (m === 'GET' && ruta === 'invoices/sat_1/xml') return new Response('<cfdi:Comprobante Total="1160"/>');
     if (m === 'DELETE' && ruta === 'organizations/org_1/certificate') return json({id: 'org_1'});
     if (m === 'PUT' && ruta === 'organizations/org_1/apikeys/live') return json(LIVE);
     if (ruta.startsWith('invoices')) assert.ok([`Bearer ${TEST}`, `Bearer ${LIVE}`].includes(auth), 'las facturas usan la llave de la organización');
@@ -196,6 +206,29 @@ await prueba('al eliminar un emisor: el CSD ajeno se conserva y el propio se ret
   assert.equal(r.j.retirado, true); assert.deepEqual(llamadas, ['DELETE organizations/org_1/certificate sk_user']);
   assert.equal((await pedir({accion: 'csd_borrar', rfc: 'EKU9003173C9'}, 'tokB')).j.retirado, false, 'sin CSD propio no toca el PAC');
   assert.equal((await pedir({accion: 'csd_borrar', rfc: 'malo'})).status, 400);
+});
+await prueba('e.firma: rechaza un CSD y guarda la FIEL solo como metadatos', async () => {
+  const fielB = {accion: 'fiel_guardar', rfc: 'EKU9003173C9', cer, key, password: 'fiel123'};
+  assert.equal((await pedir(fielB)).status, 400, 'el CSD de pruebas no es una e.firma');
+  const real = deps.leerCertificado; deps.leerCertificado = b => Object.assign(real(b), {tipo: 'FIEL', hasta: '2030-01-01T00:00:00Z'});
+  try {
+    assert.equal((await pedir(Object.assign({}, fielB, {password: 'mala'}))).status, 422);
+    const r = await pedir(fielB); assert.equal(r.status, 200); assert.equal(filas.fiel.length, 1);
+    assert.ok(!JSON.stringify(filas).includes('fiel123') && !JSON.stringify(filas).includes(key.slice(0, 40)));
+    const e = await pedir({accion: 'estado'}); assert.equal(e.j.fiel[0].rfc, 'EKU9003173C9'); assert.equal(e.j.descargaMasiva, true);
+  } finally { deps.leerCertificado = real; }
+});
+await prueba('descarga masiva: lista emitidos y recibidos y baja los XML, solo con e.firma propia', async () => {
+  const base = {rfc: 'EKU9003173C9', desde: '2026-11-01', hasta: '2026-11-30'};
+  assert.equal((await pedir(Object.assign({accion: 'sat_listar', tipo: 'recibidos'}, base), 'tokB')).status, 403, 'sin e.firma propia no hay acceso');
+  const r = await pedir(Object.assign({accion: 'sat_listar', tipo: 'recibidos', page: 2}, base));
+  assert.equal(r.status, 200); assert.equal(r.j.paginas, 2); assert.equal(r.j.items[0].emisor.rfc, 'XIA190128J61'); assert.equal(r.j.items[0].estado, 'Vigente');
+  assert.equal(ULTIMA_Q.get('issuer_type'), 'receiving'); assert.equal(ULTIMA_Q.get('sat_imported'), 'true'); assert.equal(ULTIMA_Q.get('page'), '2'); assert.equal(ULTIMA_Q.get('date[gte]'), '2026-11-01T00:00:00.000Z');
+  await pedir(Object.assign({accion: 'sat_listar', tipo: 'emitidos'}, base)); assert.equal(ULTIMA_Q.get('issuer_type'), 'issuing'); assert.equal(ULTIMA_Q.get('sat_imported'), null, 'emitidos incluye lo timbrado en Facturapi');
+  assert.equal((await pedir(Object.assign({accion: 'sat_listar', tipo: 'emitidos'}, base, {desde: '2026-12-01'}))).status, 400, 'periodo invertido');
+  const x = await pedir({accion: 'sat_xml', rfc: 'EKU9003173C9', ids: ['sat_1', 'nada']}); assert.equal(x.status, 200); assert.match(x.j.xmls[0].xml, /Comprobante/); assert.ok(x.j.xmls[1].error);
+  assert.equal((await pedir({accion: 'sat_xml', rfc: 'EKU9003173C9', ids: ['../x']})).status, 400);
+  assert.equal((await pedir({accion: 'sat_xml', rfc: 'EKU9003173C9', ids: Array(26).fill('a')})).status, 400);
 });
 await prueba('los registros de error nunca llevan el CSD, la contraseña ni llaves', () => { const t = logs.join(' '); assert.ok(!t.includes('12345678a') && !t.includes('sk_')); });
 console.log(`\n${ok} pruebas correctas`);

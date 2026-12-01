@@ -41,6 +41,21 @@ const db = {
       if (error) throw error;
     },
   },
+  // e.firma para descarga masiva: solo metadatos (la llave vive en el PAC)
+  fiel: {
+    async list(owner: string) {
+      const { data, error } = await admin.from("folia_fiel").select("rfc, no_certificado, vence, nombre").eq("owner", owner);
+      if (error) throw error; return data ?? [];
+    },
+    async upsert(row: Record<string, unknown>) {
+      const { error } = await admin.from("folia_fiel").upsert({ ...row, cargado: new Date().toISOString() }, { onConflict: "owner,rfc" });
+      if (error) throw error;
+    },
+    async borrar(owner: string, rfc: string) {
+      const { error } = await admin.from("folia_fiel").delete().eq("owner", owner).eq("rfc", rfc);
+      if (error) throw error;
+    },
+  },
   timbres: {
     async insert(row: Record<string, unknown>) { const { error } = await admin.from("folia_timbres").insert(row); if (error) throw error; },
     async get(owner: string, pacId: string) {

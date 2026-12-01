@@ -93,6 +93,7 @@ async function ejecutarBaja(em, a) {
   for (const r of a.rec) await delRec('recurrente', r.id);
   for (const slot of a.imgs) await Store.del(docId('pdfimg', em.id + '_' + slot)).catch(() => {});
   if (S.pdfimg) delete S.pdfimg[em.id];
+  if (S.bovPor) delete S.bovPor[em.id];
   await Store.del(docId('folios', em.id)).catch(() => {}); if (S.folReg) delete S.folReg[em.id];
   if (a.activo) { S.draft = null; S.pago = null; S.ret = null; if (typeof borrarBorrador === 'function') await borrarBorrador(); }
   // 3. El emisor

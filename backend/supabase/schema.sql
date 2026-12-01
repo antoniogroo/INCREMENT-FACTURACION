@@ -80,3 +80,18 @@ create table if not exists public.folia_pac_orgs (
 );
 alter table public.folia_pac_orgs enable row level security;
 revoke all on public.folia_pac_orgs from anon, authenticated;
+
+-- e.firma (FIEL) para la descarga masiva del SAT. Como el CSD: la llave vive solo en el PAC; aquí, metadatos.
+create table if not exists public.folia_fiel (
+  owner          uuid        not null references auth.users (id) on delete cascade,
+  rfc            text        not null,
+  no_certificado text        not null,
+  vence          timestamptz,
+  nombre         text,
+  cargado        timestamptz not null default now(),
+  primary key (owner, rfc)
+);
+alter table public.folia_fiel enable row level security;
+drop policy if exists "folia_fiel: leer lo propio" on public.folia_fiel;
+create policy "folia_fiel: leer lo propio" on public.folia_fiel for select to authenticated using (owner = auth.uid());
+revoke insert, update, delete on public.folia_fiel from anon, authenticated;

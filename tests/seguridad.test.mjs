@@ -64,6 +64,10 @@ await prueba('con Facturama, pagos, retenciones e impuestos locales se rechazan'
   assert.equal((await pedir({accion: 'timbrar', cfdi: {Issuer: {Rfc: 'EKU9003173C9'}, Items: [{LocalTaxes: [{}]}]}})).status, 422);
   assert.equal((await pedir({accion: 'retencion', ret: {Issuer: {Rfc: 'EKU9003173C9'}, Receptor: {}, Totales: {ImpRetenidos: []}}})).status, 422);
 });
+await prueba('con Facturama no hay descarga masiva desde Folia', async () => {
+  assert.equal((await pedir({accion: 'sat_listar', rfc: 'EKU9003173C9', tipo: 'recibidos', desde: '2026-11-01', hasta: '2026-11-30'})).status, 422);
+  assert.equal((await pedir({accion: 'fiel_guardar', rfc: 'EKU9003173C9', cer, key, password: 'x'})).status, 422);
+});
 await prueba('descarga el PDF del PAC solo al dueño', async () => {
   const r = await pedir({accion: 'descargar', pacId: 'F1', formato: 'pdf'}); assert.equal(r.status, 200); assert.equal(Buffer.from(r.j.archivo, 'base64').toString(), '%PDF-');
   assert.equal((await pedir({accion: 'descargar', pacId: 'F1', formato: 'pdf'}, {jwt: 'tokB'})).status, 404);
