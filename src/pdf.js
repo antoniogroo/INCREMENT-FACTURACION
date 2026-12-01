@@ -131,6 +131,12 @@ function qrLib() {
   return QRLIB;
 }
 async function qrMatrix(text) { const q = await qrLib(); if (!q) return null; try { const o = q(0, 'M'); o.addData(text); o.make(); const n = o.getModuleCount(); return Array.from({length: n}, (_, r) => Array.from({length: n}, (_, c) => o.isDark(r, c))); } catch (e) { return null; } }
+/* QR del verificador de Carta Porte del SAT (CCP 3.1: sin "&" antes de IdCCP; fechas AAAA-MM-DDThh:mm:ss):
+   IdCCP, fecha y hora de salida del origen y fecha y hora de certificación del CFDI */
+function qrURLCP(m) {
+  const o = (m.cp.ubic || []).find(u => u.TipoUbicacion === 'Origen') || {}, f = v => String(v || '').slice(0, 19);
+  return `https://verificacfdi.facturaelectronica.sat.gob.mx/verificaccp/default.aspx?IdCCP=${m.cp.IdCCP}&FechaOrig=${f(o.FechaHoraSalidaLlegada)}&FechaTimb=${f(m.tfd.FechaTimbrado)}`;
+}
 function qrURL(m) {
   const tt = (m.kind === 'ret' ? num(m.totales.MontoTotOperacion) : m.total).toFixed(6).padStart(17, '0'), fe = String(m.tfd.SelloCFD || m.sello || '').slice(-8);
   return m.kind === 'ret' ? `https://prodretencionverificacion.clouda.sat.gob.mx/?id=${m.tfd.UUID}&re=${m.emisor.rfc}&rr=${m.receptor.rfc || ''}&tt=${tt}&fe=${fe}`
@@ -182,7 +188,7 @@ function docTitle(m) {
   const cp = m.cp ? ' · CARTA PORTE' : '';
   return ({I: 'FACTURA' + cp, E: m.relacionados.some(r => r.tipo === '01') ? 'NOTA DE CRÉDITO' : 'CFDI DE EGRESO', T: 'TRASLADO' + cp, P: 'RECIBO ELECTRÓNICO DE PAGO', N: 'RECIBO DE NÓMINA'})[m.tipo] || 'CFDI';
 }
-function drawDoc(P, m, st0, imgs, qrm) {
+function drawDoc(P, m, st0, imgs, qrm, qrcp) {
   const st = Object.assign({}, PDF_DEF, st0 || {}), card = st.card || {};
   const M = 28, W = 612, R = W - M, CW = W - 2 * M, BOTTOM = 792 - 40;
   const pri = st.primary || PDF_DEF.primary, sec = st.secondary || PDF_DEF.secondary, mut = '#596273', ln = '#c9ced8';
@@ -310,14 +316,20 @@ function drawDoc(P, m, st0, imgs, qrm) {
   }
 
   /* Pie con QR y sellos */
-  const qs = 92, fx = M + qs + 12, fw = R - fx;
+  // Con Carta Porte van dos QR: el del CFDI y el del verificador de Carta Porte del SAT
+  const nq = m.cp ? 2 : 1, qs = m.cp ? 80 : 92, fx = M + nq * (qs + 8) + 4, fw = R - fx;
   const sCFD = tfd.SelloCFD || m.sello || '', cad = `||1.1|${tfd.UUID || ''}|${tfd.FechaTimbrado || ''}|${tfd.RfcProvCertif || ''}|${sCFD}|${tfd.NoCertificadoSAT || ''}||`;
   const bl = [['Sello digital del CFDI', sCFD], ['Sello digital del SAT', tfd.SelloSAT || ''], ['Cadena original del complemento de certificación digital del SAT', cad]].map(([t, v]) => [t, wrap(v, fw, 5.5, false, true)]);
-  const fh = Math.max(qs, bl.reduce((a, [, l]) => a + 11 + l.length * 6.5, 0)) + 30;
+  const fh = Math.max(qs + (m.cp ? 12 : 0), bl.reduce((a, [, l]) => a + 11 + l.length * 6.5, 0)) + 30;
   ensure(fh); P.line(M, y, R, y, pri, 1); y += 8;
   if (qrm) P.qr(qrm, M, y, qs); else { P.rect(M, y, qs, qs, {stroke: ln}); P.text('Verifica en el portal', M + qs / 2, y + 42, {size: 6.3, align: 'center', color: mut}); P.text('del SAT con el folio fiscal', M + qs / 2, y + 51, {size: 6.3, align: 'center', color: mut}); }
+  if (m.cp) {
+    const x2 = M + qs + 8;
+    if (qrcp) P.qr(qrcp, x2, y, qs); else { P.rect(x2, y, qs, qs, {stroke: ln}); P.text('Verifica la Carta Porte', x2 + qs / 2, y + 42, {size: 6.3, align: 'center', color: mut}); P.text('con su IdCCP', x2 + qs / 2, y + 51, {size: 6.3, align: 'center', color: mut}); }
+    P.text('CFDI', M + qs / 2, y + qs + 8, {size: 6.2, bold: true, align: 'center', color: mut}); P.text('Carta Porte', x2 + qs / 2, y + qs + 8, {size: 6.2, bold: true, align: 'center', color: mut});
+  }
   let fy = y; bl.forEach(([t, ls]) => { P.text(t + ':', fx, fy + 7, {size: 6.2, bold: true, color: mut}); fy += 9.5; ls.forEach(l => { P.text(l, fx, fy + 5.3, {size: 5.5, mono: true}); fy += 6.5; }); fy += 2; });
-  y = Math.max(y + qs, fy) + 6;
+  y = Math.max(y + qs + (m.cp ? 12 : 0), fy) + 6;
   wrap(`RFC del proveedor de certificación: ${tfd.RfcProvCertif || ''}     No. de serie del certificado del SAT: ${tfd.NoCertificadoSAT || ''}     Fecha y hora de certificación: ${(tfd.FechaTimbrado || '').replace('T', ' ')}`, CW, 6.4).forEach(l => { P.text(l, M, y + 6, {size: 6.4, color: mut}); y += 8; });
   const n = P.pages.length;
   for (let i = 0; i < n; i++) { P.setPage(i); P.line(M, 792 - 30, R, 792 - 30, ln, 0.5); P.text(`Este documento es una representación impresa de un CFDI ${m.kind === 'ret' ? 'de retenciones e información de pagos 2.0' : 'versión 4.0'}`, M, 792 - 20, {size: 6.4, color: mut}); P.text(`Página ${i + 1} de ${n}`, R, 792 - 20, {size: 6.4, color: mut, align: 'right'}); }
@@ -336,7 +348,8 @@ async function renderRec(rec, P, override) {
   if (rec.pac && rec.pac.ambiente && rec.pac.ambiente !== 'produccion') m.marcas.push(['PRUEBAS DEL PAC · SIN VALIDEZ FISCAL', '#ececec']);
   if (rec.estado === 'Cancelado') m.marcas.push(['CANCELADO', '#f3d9d9']);
   const qrm = m.tfd && m.tfd.UUID ? await qrMatrix(qrURL(m)) : null;
-  return drawDoc(P, m, a.st, a.imgs, qrm);
+  const qrcp = m.cp && m.tfd && m.tfd.UUID && m.cp.IdCCP ? await qrMatrix(qrURLCP(m)) : null;
+  return drawDoc(P, m, a.st, a.imgs, qrm, qrcp);
 }
 async function pdfBytes(rec) { return (await renderRec(rec, new PdfPainter())).build(); }
 const pdfName = rec => `${(S.emisores.find(e => e.id === rec.emisorId) || EM()).rfc}_${rec.serie || ''}${rec.folio || ''}_${rec.uuid.slice(0, 8)}`;
