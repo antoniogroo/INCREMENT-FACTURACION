@@ -26,7 +26,7 @@ La librería `phpcfdi/finkok` decidió **no** implementar `sign_stamp` porque im
 | 9 | **Sesión abierta en un equipo compartido** | Cierre de sesión tras 30 minutos sin actividad. Al salir se borra la copia local del borrador. | Hecho |
 | 10 | **CORS abierto o abuso de la función** | Solo responde al origen de la aplicación (`FOLIA_ORIGINS`), exige sesión y valida tamaño y formato de cada solicitud. | Hecho |
 | 11 | **Comprobante distinto a lo capturado** (error de mapeo hacia el PAC) | Tras timbrar se comparan el UUID y el total del XML. Si no coinciden, se registra en la bitácora para cancelar con motivo 01. Primero se prueba todo en el sandbox. | Hecho |
-| 12 | **Mezclar comprobantes reales con de demostración** | Con CSD cargado, los tipos que aún no se timbran con el PAC (pagos, retenciones, Carta Porte, impuestos locales) quedan bloqueados en lugar de emitirse en modo demostración. | Hecho |
+| 12 | **Mezclar comprobantes reales con de demostración** | Con CSD cargado, todo se timbra con el PAC (también la carga masiva). Lo que el PAC configurado no soporta (con Facturama: pagos, retenciones, Carta Porte e impuestos locales) queda bloqueado en lugar de emitirse en modo demostración. No se puede registrar un pago de una factura de demostración. | Hecho |
 | 13 | **Contraseñas débiles o fuerza bruta** | Supabase Auth aplica límites de intentos. Ver recomendaciones. | Configurar en Supabase |
 | 14 | **Datos personales** (RFC, nombres, domicilios fiscales; LFPDPPP) | Cada cuenta ve solo lo suyo. Falta el aviso de privacidad y documentar a los encargados (Supabase y el PAC: Facturapi o Facturama). | Pendiente |
 

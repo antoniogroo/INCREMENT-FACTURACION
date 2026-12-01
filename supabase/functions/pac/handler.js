@@ -85,11 +85,27 @@ export async function manejar(req, deps) {
 
       case 'timbrar': {
         const cfdi = body.cfdi;
-        if (!cfdi || typeof cfdi !== 'object' || !cfdi.Issuer || !Array.isArray(cfdi.Items) || !cfdi.Items.length || cfdi.Items.length > 500) return respuesta(400, {error: 'Comprobante no válido'}, ori);
+        const esPago = cfdi && cfdi.CfdiType === 'P';
+        if (!cfdi || typeof cfdi !== 'object' || !cfdi.Issuer || (esPago ? !Array.isArray(cfdi.Pagos) || !cfdi.Pagos.length || cfdi.Pagos.length > 50 : !Array.isArray(cfdi.Items) || !cfdi.Items.length || cfdi.Items.length > 500)) return respuesta(400, {error: 'Comprobante no válido'}, ori);
+        if (pac.nombre !== 'facturapi' && (esPago || (cfdi.Items || []).some(i => i && i.LocalTaxes))) return respuesta(422, {error: 'Los complementos de pago y los impuestos locales solo se timbran desde Folia con Facturapi.'}, ori);
+        if (cfdi.CartaPorte !== undefined && (typeof cfdi.CartaPorte !== 'object' || !Array.isArray(cfdi.CartaPorte.Ubicaciones) || !cfdi.CartaPorte.Mercancias)) return respuesta(400, {error: 'Carta Porte no válida'}, ori);
+        if (cfdi.CartaPorte && pac.nombre !== 'facturapi') return respuesta(422, {error: 'La Carta Porte solo se timbra desde Folia con Facturapi. Con Facturama emítela en su portal.'}, ori);
         const rfc = String(cfdi.Issuer.Rfc || '').toUpperCase();
         const propios = await deps.db.csd.list(user.id, ambiente);
         if (!propios.some(c => c.rfc === rfc)) return respuesta(403, {error: `No has cargado el CSD de ${rfc} en este ambiente. Cárgalo en Perfil fiscal.`}, ori);
         const t = await pac.timbrar(cfdi, rfc);
+        await deps.db.timbres.insert({owner: user.id, rfc, ambiente, pac_id: t.id, uuid: t.uuid, estado: 'Vigente'});
+        return respuesta(200, {id: t.id, uuid: t.uuid, fecha: t.fecha, ambiente, proveedor: pac.nombre, xml: t.xml}, ori);
+      }
+
+      case 'retencion': {
+        const ret = body.ret;
+        if (!ret || typeof ret !== 'object' || !ret.Issuer || !ret.Receptor || !ret.Totales || !Array.isArray(ret.Totales.ImpRetenidos) || ret.Totales.ImpRetenidos.length > 20) return respuesta(400, {error: 'Constancia no válida'}, ori);
+        if (!pac.retencion) return respuesta(422, {error: 'La constancia de retenciones solo se timbra desde Folia con Facturapi.'}, ori);
+        const rfc = String(ret.Issuer.Rfc || '').toUpperCase();
+        const propios = await deps.db.csd.list(user.id, ambiente);
+        if (!propios.some(c => c.rfc === rfc)) return respuesta(403, {error: `No has cargado el CSD de ${rfc} en este ambiente. Cárgalo en Perfil fiscal.`}, ori);
+        const t = await pac.retencion(ret, rfc);
         await deps.db.timbres.insert({owner: user.id, rfc, ambiente, pac_id: t.id, uuid: t.uuid, estado: 'Vigente'});
         return respuesta(200, {id: t.id, uuid: t.uuid, fecha: t.fecha, ambiente, proveedor: pac.nombre, xml: t.xml}, ori);
       }

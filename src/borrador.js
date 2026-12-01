@@ -78,7 +78,7 @@ go = function (v, keep) {
 const _emitirBorr = emitirDraft;
 emitirDraft = async function (d, o = {}) { const rec = await _emitirBorr(d, o); if (rec && d === S.draft) await borrarBorrador('draft'); return rec; };
 const _emitirPagoBorr = emitirPago;
-emitirPago = async function (P) { const r = await _emitirPagoBorr(P); if (r !== false) await borrarBorrador('pago'); return r; };
+emitirPago = async function (P, o) { const r = await _emitirPagoBorr(P, o); if (r !== false) await borrarBorrador('pago'); return r; };
 
 Object.assign(A, {
   borrContinuar: () => { const f = S.borrador; if (f && f.draft) go(f.draft.cp ? 'cartaporte' : 'factura'); },

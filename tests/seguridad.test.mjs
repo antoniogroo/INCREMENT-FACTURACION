@@ -57,6 +57,12 @@ await prueba('guarda el CSD en el PAC y solo metadatos en la base', async () => 
 });
 await prueba('otro usuario no puede timbrar con ese RFC', async () => assert.equal((await pedir({accion: 'timbrar', cfdi: {Issuer: {Rfc: 'EKU9003173C9'}, Items: [{}]}}, {jwt: 'tokB'})).status, 403));
 await prueba('el dueño sí timbra y se registra el timbre', async () => { const r = await pedir({accion: 'timbrar', cfdi: {Issuer: {Rfc: 'EKU9003173C9'}, Items: [{}]}}); assert.equal(r.status, 200); assert.equal(r.j.uuid, 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE'); assert.equal(filas.timbres.length, 1); });
+await prueba('con Facturama la Carta Porte se rechaza en vez de timbrarse sin complemento', async () => assert.equal((await pedir({accion: 'timbrar', cfdi: {Issuer: {Rfc: 'EKU9003173C9'}, Items: [{}], CartaPorte: {Ubicaciones: [], Mercancias: {}}}})).status, 422));
+await prueba('con Facturama, pagos, retenciones e impuestos locales se rechazan', async () => {
+  assert.equal((await pedir({accion: 'timbrar', cfdi: {CfdiType: 'P', Issuer: {Rfc: 'EKU9003173C9'}, Pagos: [{}]}})).status, 422);
+  assert.equal((await pedir({accion: 'timbrar', cfdi: {Issuer: {Rfc: 'EKU9003173C9'}, Items: [{LocalTaxes: [{}]}]}})).status, 422);
+  assert.equal((await pedir({accion: 'retencion', ret: {Issuer: {Rfc: 'EKU9003173C9'}, Receptor: {}, Totales: {ImpRetenidos: []}}})).status, 422);
+});
 await prueba('otro usuario no puede cancelar lo ajeno', async () => assert.equal((await pedir({accion: 'cancelar', pacId: 'F1', motivo: '02'}, {jwt: 'tokB'})).status, 404));
 await prueba('motivo 01 exige el UUID sustituto', async () => assert.equal((await pedir({accion: 'cancelar', pacId: 'F1', motivo: '01'})).status, 400));
 await prueba('el dueño cancela', async () => assert.equal((await pedir({accion: 'cancelar', pacId: 'F1', motivo: '02'})).status, 200));

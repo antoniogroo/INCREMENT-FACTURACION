@@ -197,7 +197,7 @@ const folioLoteLabel = cell => { const x = folioLoteSiguiente(cell); return fmtS
 const _buildPagoFol = buildPago;
 buildPago = function (P) { const r = _buildPagoFol(P), em = EM(); r.d.serie = (em.series || {}).P || 'P'; r.d.folio = String(nextFree(r.d.serie)); return r; };
 const _emitirRetFol = emitirRet;
-emitirRet = async function (R) { const em = EM(), s = (em.series || {}).R || 'R'; em.folios = em.folios || {}; em.folios.R = nextFree(s); return _emitirRetFol(R); };
+emitirRet = async function (R, o) { const em = EM(), s = (em.series || {}).R || 'R'; em.folios = em.folios || {}; em.folios.R = nextFree(s); return _emitirRetFol(R, o); };
 
 /* ---- Vista: Control de Series y Folios ---- */
 NAV.splice(NAV.findIndex(n => n[0] === 'comprobantes') + 1, 0, ['series', 'Series y folios']);

@@ -36,7 +36,7 @@ Object.assign(A, {
     <div class="poliza">${R.poliza.map(p => `<div class="pz${p[2] ? ' strong' : ''}"><span>${esc(p[0])}</span><b>${esc(p[1])}</b></div>`).join('')}</div>
     ${R.docs.some(d => !d.ok) ? `<div class="alert warn"><span>${R.docs.filter(d => !d.ok).length} documentos con errores no se timbrarán y quedarán en la tabla para corregirlos.</span></div>` : ''}
     <label class="check"><input type="checkbox" id="lk1"> Cuadré la póliza contra mis papeles de trabajo y los datos de los receptores son correctos.</label>
-    <p class="muted small" id="loteprog">Modo demostración: los folios fiscales se generan aquí, sin PAC.</p>
+    <p class="muted small" id="loteprog">${typeof textoModo === 'function' ? textoModo() : 'Modo demostración: los folios fiscales se generan aquí, sin PAC.'}</p>
     <footer class="mf"><button class="btn ghost" data-a="close">Volver</button><button class="btn" data-a="doLote">Timbrar ${R.docs.filter(d => d.ok).length}</button></footer>`);
   },
   doLote: async el => {

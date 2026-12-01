@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {manejar} from '../supabase/functions/pac/handler.js';
-import {aFacturapi, cifrar, descifrar} from '../supabase/functions/pac/facturapi.js';
+import {aFacturapi, aRetencionFacturapi, cifrar, descifrar} from '../supabase/functions/pac/facturapi.js';
 import {leerCertificado} from '../supabase/functions/_shared/certsat.js';
 
 const dir = new URL('./fixtures/', import.meta.url);
@@ -46,6 +46,39 @@ await prueba('factura global, extranjero, moneda, relacionados y traslado', () =
   assert.deepEqual(e.related_documents, [{relationship: '01', documents: ['AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE']}]);
   const t = aFacturapi(Object.assign({}, base, {CfdiType: 'T'})); assert.equal(t.payment_form, undefined); assert.equal(t.payment_method, undefined);
 });
+const CP = {IdCCP: 'CCC5A2B3-1D4E-4F60-8A7B-9C0D1E2F3A4B', TranspInternac: 'No', TotalDistRec: 250,
+  Ubicaciones: [{TipoUbicacion: 'Origen', IDUbicacion: 'OR000001', RFCRemitenteDestinatario: 'EKU9003173C9', FechaHoraSalidaLlegada: '2026-12-02T08:00:00', Domicilio: {Estado: 'NLE', Pais: 'MEX', CodigoPostal: '64000'}},
+    {TipoUbicacion: 'Destino', IDUbicacion: 'DE000001', RFCRemitenteDestinatario: 'XIA190128J61', FechaHoraSalidaLlegada: '2026-12-02T14:00:00', DistanciaRecorrida: 250, Domicilio: {Estado: 'COA', Pais: 'MEX', CodigoPostal: '25000'}}],
+  Mercancias: {PesoBrutoTotal: 1200, UnidadPeso: 'KGM', NumTotalMercancias: 1, Mercancia: [{BienesTransp: '31181701', Descripcion: 'Cajas', Cantidad: 100, ClaveUnidad: 'H87', PesoEnKg: 1200}],
+    Autotransporte: {PermSCT: 'TPXX00', NumPermisoSCT: 'Permiso no contemplado en el catálogo', IdentificacionVehicular: {ConfigVehicular: 'C2', PesoBrutoVehicular: 10, PlacaVM: 'ABC1234', AnioModeloVM: '2022'}, Seguros: {AseguraRespCivil: 'ASEG', PolizaRespCivil: '123'}}},
+  FiguraTransporte: [{TipoFigura: '01', RFCFigura: 'VAAM130719H60', NumLicencia: 'LIC123', NombreFigura: 'OPERADOR'}]};
+await prueba('Carta Porte: traslado propio e ingreso por flete llevan el complemento', () => {
+  const t = aFacturapi(Object.assign({}, base, {CfdiType: 'T', CartaPorte: CP}));
+  assert.deepEqual(t.complements, [{type: 'carta_porte', data: CP}]); assert.equal(t.export, undefined, 'el traslado de Facturapi no lleva export'); assert.equal(t.pdf_options.render_carta_porte, true);
+  const i = aFacturapi(Object.assign({}, base, {CartaPorte: CP})); assert.equal(i.type, 'I'); assert.equal(i.complements[0].type, 'carta_porte'); assert.equal(i.export, '01');
+  assert.equal(aFacturapi(base).complements, undefined);
+});
+const PAGO = Object.assign({}, base, {CfdiType: 'P', Items: undefined, Currency: 'XXX', Receiver: {Rfc: 'XIA190128J61', Name: 'XENON INDUSTRIAL ARTICLES', CfdiUse: 'CP01', FiscalRegime: '601', TaxZipCode: '76343'},
+  Pagos: [{FechaPago: '2026-12-01T10:00:00', FormaDePagoP: '03', MonedaP: 'MXN', TipoCambioP: 1, Monto: 1160, NumOperacion: 'SPEI123',
+    DoctoRelacionado: [{IdDocumento: 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE', Serie: 'A', Folio: '101', MonedaDR: 'MXN', EquivalenciaDR: 1, NumParcialidad: 1, ImpSaldoAnt: 2320, ImpPagado: 1160, ImpSaldoInsoluto: 1160, ObjetoImpDR: '02',
+      Impuestos: [{BaseDR: 1000, ImpuestoDR: '002', TipoFactorDR: 'Tasa', TasaOCuotaDR: 0.16, ImporteDR: 160, Retencion: false}]}]}]});
+await prueba('complemento de pagos: del nodo pago20 al formato de Facturapi', () => {
+  const o = aFacturapi(PAGO);
+  assert.equal(o.type, 'P'); assert.equal(o.items, undefined); assert.equal(o.use, undefined); assert.equal(o.customer.tax_id, 'XIA190128J61');
+  const [pg] = o.complements[0].data; assert.equal(o.complements[0].type, 'pago');
+  assert.equal(pg.payment_form, '03'); assert.equal(pg.date, '2026-12-01T10:00:00-06:00'); assert.equal(pg.numOperacion, 'SPEI123');
+  assert.deepEqual(pg.related_documents[0], {uuid: 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE', amount: 1160, installment: 1, last_balance: 2320, taxability: '02', taxes: [{base: 1000, type: 'IVA', rate: 0.16, withholding: false}], series: 'A', folio_number: 101});
+});
+await prueba('impuestos locales por concepto', () => {
+  const o = aFacturapi(Object.assign({}, base, {Items: [Object.assign({}, base.Items[0], {LocalTaxes: [{Name: 'ISH', Rate: 0.03, Base: 1000, IsRetention: false}, {Name: 'Cedular', Rate: 0.01, Base: 1000, IsRetention: true}]})]}));
+  assert.deepEqual(o.items[0].product.local_taxes, [{type: 'ISH', rate: 0.03, base: 1000, withholding: false}, {type: 'Cedular', rate: 0.01, base: 1000, withholding: true}]);
+});
+const RET = {Issuer: {Rfc: 'EKU9003173C9'}, CveRetenc: '01', DescRetenc: '', Receptor: {Rfc: 'XIA190128J61', Nombre: 'XENON INDUSTRIAL ARTICLES', Regimen: '601', CodigoPostal: '76343', Email: ''},
+  Periodo: {MesIni: 11, MesFin: 11, Ejercicio: 2026}, Totales: {MontoTotOperacion: 10000, MontoTotExent: 0, ImpRetenidos: [{BaseRet: 10000, Impuesto: '001', MontoRet: 1000, TipoPagoRet: '04'}, {BaseRet: 10000, Impuesto: '002', MontoRet: 1066.67, TipoPagoRet: '01'}]}};
+await prueba('CFDI de retenciones al formato de Facturapi', () => {
+  assert.deepEqual(aRetencionFacturapi(RET), {customer: {legal_name: 'XENON INDUSTRIAL ARTICLES', tax_id: 'XIA190128J61', tax_system: '601', address: {zip: '76343'}}, cve_retenc: '01', periodo: {mes_ini: 11, mes_fin: 11, ejerc: 2026},
+    totales: {monto_tot_operacion: 10000, monto_tot_exent: 0, imp_retenidos: [{base_ret: 10000, impuesto: 'ISR', monto_ret: 1000, tipo_pago_ret: '04'}, {base_ret: 10000, impuesto: 'IVA', monto_ret: 1066.67, tipo_pago_ret: '01'}]}});
+});
 await prueba('cifra y descifra la llave Live; sin secreto no se guarda', async () => {
   const c = await cifrar(LIVE, SECRETO); assert.ok(!c.includes(LIVE)); assert.equal(await descifrar(c, SECRETO), LIVE);
   await assert.rejects(descifrar(c, 'otro-secreto-de-cifrado-largo-999')); await assert.rejects(cifrar(LIVE, ''), /FOLIA_CIFRADO/);
@@ -76,8 +109,11 @@ const deps = {
     if (m === 'GET' && ruta === 'organizations/org_1/apikeys/test') return json(TEST);
     if (m === 'PUT' && ruta === 'organizations/org_1/apikeys/live') return json(LIVE);
     if (ruta.startsWith('invoices')) assert.ok([`Bearer ${TEST}`, `Bearer ${LIVE}`].includes(auth), 'las facturas usan la llave de la organización');
-    if (m === 'POST' && ruta === 'invoices') { const b = JSON.parse(opt.body); assert.equal(b.items[0].product.tax_included, false); return json({id: 'inv_1', uuid: 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE', status: 'valid', total: 1160, stamp: {date: '2026-11-30T18:00:00'}}); }
+    if (m === 'POST' && ruta === 'invoices') { const b = JSON.parse(opt.body); if (b.type === 'P') assert.equal(b.complements[0].type, 'pago'); else assert.equal(b.items[0].product.tax_included, false); if (b.type === 'T') assert.equal(b.complements[0].data.IdCCP, CP.IdCCP); return json({id: 'inv_1', uuid: 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE', status: 'valid', total: 1160, stamp: {date: '2026-11-30T18:00:00'}}); }
     if (m === 'GET' && ruta === 'invoices/inv_1/xml') return new Response('<cfdi:Comprobante Total="1160"/>', {headers: {'content-type': 'application/xml'}});
+    if (m === 'POST' && ruta === 'retentions') { const b = JSON.parse(opt.body); assert.equal(b.cve_retenc, '01'); return json({id: 'rt_1', uuid: 'BBBBBBBB-BBBB-CCCC-DDDD-EEEEEEEEEEEE', status: 'valid'}); }
+    if (m === 'GET' && ruta === 'retentions/rt_1/xml') return new Response('<retenciones:Retenciones/>');
+    if (m === 'DELETE' && ruta.startsWith('retentions/rt_1?')) return json({id: 'rt_1', status: 'canceled'});
     if (m === 'DELETE' && ruta.startsWith('invoices/inv_1?')) { assert.ok(ruta.includes('motive=02')); return json({id: 'inv_1', status: 'valid', cancellation_status: 'pending'}); }
     return json({message: 'ruta no simulada ' + m + ' ' + ruta}, 500);
   },
@@ -108,6 +144,22 @@ await prueba('timbra en pruebas con la llave de prueba de la organización', asy
   assert.equal(r.status, 200); assert.equal(r.j.uuid, 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE'); assert.equal(r.j.id, 'inv_1'); assert.match(r.j.xml, /Comprobante/);
   assert.deepEqual(llamadas, ['GET organizations/org_1/apikeys/test sk_user', 'POST invoices sk_test', 'GET invoices/inv_1/xml sk_test']);
   assert.equal(filas.timbres[0].pac_id, 'inv_1');
+});
+await prueba('timbra una Carta Porte con Facturapi', async () => {
+  const r = await pedir({accion: 'timbrar', cfdi: Object.assign({}, base, {CfdiType: 'T', CartaPorte: CP})}); assert.equal(r.status, 200);
+  assert.equal((await pedir({accion: 'timbrar', cfdi: Object.assign({}, base, {CartaPorte: 'x'})})).status, 400);
+  filas.timbres.splice(1);
+});
+await prueba('timbra un complemento de pagos con Facturapi', async () => {
+  const r = await pedir({accion: 'timbrar', cfdi: PAGO}); assert.equal(r.status, 200);
+  assert.equal((await pedir({accion: 'timbrar', cfdi: Object.assign({}, PAGO, {Pagos: []})})).status, 400);
+  filas.timbres.splice(1);
+});
+await prueba('timbra y cancela una constancia de retenciones', async () => {
+  assert.equal((await pedir({accion: 'retencion', ret: RET}, 'tokB')).status, 403, 'otro usuario no usa el CSD ajeno');
+  const r = await pedir({accion: 'retencion', ret: RET}); assert.equal(r.status, 200); assert.equal(r.j.id, 'ret:rt_1'); assert.match(r.j.xml, /Retenciones/);
+  const c = await pedir({accion: 'cancelar', pacId: 'ret:rt_1', motivo: '02'}); assert.equal(c.status, 200); assert.equal(c.j.estado, 'Cancelado');
+  filas.timbres.splice(1);
 });
 await prueba('otro usuario no puede cancelar lo ajeno; el dueño sí', async () => {
   assert.equal((await pedir({accion: 'cancelar', pacId: 'inv_1', motivo: '02'}, 'tokB')).status, 404);

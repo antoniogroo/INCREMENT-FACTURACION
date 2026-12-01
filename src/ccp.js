@@ -157,7 +157,7 @@ dryPLAT = function () {
     if (tk === '11') warns.push({m: 'Juegos con apuestas y sorteos (tipo 11) también retienen el 100% del IEPS (regla SPT149); captúralo en la constancia antes de emitir.', cell: `socios|${r._i}|Tipo_De_Servicio`, code: 'SPT149', sev: 'warn'});
     const isr = Math.floor(base * tIsr * 100 + 1e-6) / 100, iva = Math.floor(base * tIva * 100 + 1e-6) / 100, tot = r2(isr + iva);
     if (String(r.Total_Retenido_Esperado || '').trim() !== '') { const diff = r2(tot - num(r.Total_Retenido_Esperado)); if (Math.abs(diff) > tol + 1e-9) addErr(errs, `La retención calculada (${money(tot)}) no cuadra con la esperada (${money(num(r.Total_Retenido_Esperado))}).`, 'socios', r, 'Total_Retenido_Esperado'); }
-    const imps = []; if (isr > 0) imps.push({imp: '001', base: f2(base), monto: f2(isr), tipo: '05'}); imps.push({imp: '002', base: f2(r2(base * 0.16)), monto: f2(iva), tipo: '01'});
+    const imps = []; if (isr > 0) imps.push({imp: '001', base: f2(base), monto: f2(isr), tipo: '04'}); imps.push({imp: '002', base: f2(r2(base * 0.16)), monto: f2(iva), tipo: '01'});
     const R = {cve: '26', desc: '', rfc: tiene ? rfc : 'XAXX010101000', curp: tiene ? '' : curp, nombre: String(r.Nombre || '').toUpperCase().trim(), cp, mesIni: pad(mi || 1), mesFin: pad(mi || 1), ejercicio: String(ej), montoOp: f2(base), montoExent: '0', imps, tipoServ: tk};
     docs.push({key: `${R.nombre || 'Fila ' + (r._i + 2)}`, rows: [{sec: 'socios', i: r._i}], ok: !errs.length, errs, warns, note: `Tipo ${tk} · ISR ${r2(tIsr * 1000) / 10}% ${money(isr)} · IVA ${tIva === 0.16 ? '100%' : '50%'} ${money(iva)} (truncado a 2 decimales)`, R, isr, iva, base, sinRfc: !tiene, resumen: `${tiene ? rfc : 'Sin RFC'} · ret. ${money(tot)}`});
   });

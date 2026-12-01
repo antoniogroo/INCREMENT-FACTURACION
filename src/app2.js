@@ -140,12 +140,13 @@ function buildPago(P) {
     conceptos: [{clave: '84111506', unidad: 'ACT', cantidad: '1', descripcion: 'Pago', vu: '0', objeto: '01'}]};
   return {d, xml, sel, moneda};
 }
-async function emitirPago(P) {
-  const em = EM(), {d, xml, sel, moneda} = buildPago(P);
-  d.fecha = nowLocal(); const uuid = uid().toUpperCase();
-  const full = xmlCFDI(d, em, calcDoc(d), {pagos: xml, tfd: {uuid, fecha: d.fecha}});
+async function emitirPago(P, o = {}) {
+  // o.built: el mismo armado que se envió al PAC; o.timbre: {uuid, fecha, xml, pac} con el XML timbrado real
+  const em = EM(), {d, xml, sel, moneda} = o.built || buildPago(P), T = o.timbre;
+  d.fecha = T ? T.fecha : nowLocal(); const uuid = T ? T.uuid : uid().toUpperCase();
+  const full = T ? T.xml : xmlCFDI(d, em, calcDoc(d), {pagos: xml, tfd: {uuid, fecha: d.fecha}});
   const rec = await saveRec('cfdi', {emisorId: em.id, tipo: 'P', serie: d.serie, folio: d.folio, fecha: d.fecha, uuid, estado: 'Vigente', receptor: d.receptor, moneda, total: 0, montoPago: r2(num(P.monto)), fechaPago: P.fecha, forma: P.forma,
-    pagosDe: sel.map(({c, monto}) => ({id: c.id, folio: c.serie + c.folio, monto, parc: (c.pagos || []).length + 1})), xml: full});
+    pagosDe: sel.map(({c, monto}) => ({id: c.id, folio: c.serie + c.folio, monto, parc: (c.pagos || []).length + 1})), xml: full, pac: T ? T.pac : undefined});
   for (const {c, monto} of sel) { c.pagos = (c.pagos || []).concat([{uuid, monto, parc: (c.pagos || []).length + 1, saldo: r2(c.saldo - monto), fecha: P.fecha}]); c.saldo = r2(c.saldo - monto); await saveRec('cfdi', c); }
   em.folios = em.folios || {}; em.folios.P = num(d.folio) + 1; await saveRec('emisor', em);
   return rec;
@@ -153,13 +154,13 @@ async function emitirPago(P) {
 
 /* ============ CFDI DE RETENCIONES 2.0 ============ */
 const RET_PRESETS = {
-  '01': {t: 'Servicios profesionales (honorarios)', imps: [['001', 0.10, '05'], ['002', 0.106667, '01']], ley: 'LISR art. 106; LIVA art. 1-A fr. II a)'},
-  '05': {t: 'Arrendamiento', imps: [['001', 0.10, '05'], ['002', 0.106667, '01']], ley: 'LISR art. 116; LIVA art. 1-A fr. II a)'},
+  '01': {t: 'Servicios profesionales (honorarios)', imps: [['001', 0.10, '04'], ['002', 0.106667, '01']], ley: 'LISR art. 106; LIVA art. 1-A fr. II a)'},
+  '05': {t: 'Arrendamiento', imps: [['001', 0.10, '04'], ['002', 0.106667, '01']], ley: 'LISR art. 116; LIVA art. 1-A fr. II a)'},
   '03': {t: 'Autotransporte terrestre de carga', imps: [['002', 0.04, '01']], ley: 'LIVA art. 1-A fr. II c)'},
-  '04': {t: 'Comisionistas personas físicas', imps: [['001', 0.10, '05'], ['002', 0.106667, '01']], ley: 'LISR art. 106; LIVA art. 1-A fr. II a)'},
-  '26': {t: 'Plataformas tecnológicas (transporte, c_TipoDeServ 01)', imps: [['001', 0.021, '05'], ['002', 0.08, '01']], ley: 'LISR arts. 113-A y 113-C; LIVA art. 18-J; c_TipoDeServ 2026: 01-03 ISR 2.1%, 04 hospedaje 4%, 05-06 2.5%; persona moral 2.5%; IVA 50%'},
-  '14': {t: 'Dividendos a personas físicas', imps: [['001', 0.10, '02']], ley: 'LISR art. 140 (10% adicional)'},
-  '25': {t: 'RESICO persona física (servicios)', imps: [['001', 0.0125, '05'], ['002', 0.106667, '01']], ley: 'LISR art. 113-J'}
+  '04': {t: 'Comisionistas personas físicas', imps: [['001', 0.10, '04'], ['002', 0.106667, '01']], ley: 'LISR art. 106; LIVA art. 1-A fr. II a)'},
+  '26': {t: 'Plataformas tecnológicas (transporte, c_TipoDeServ 01)', imps: [['001', 0.021, '04'], ['002', 0.08, '01']], ley: 'LISR arts. 113-A y 113-C; LIVA art. 18-J; c_TipoDeServ 2026: 01-03 ISR 2.1%, 04 hospedaje 4%, 05-06 2.5%; persona moral 2.5%; IVA 50%'},
+  '14': {t: 'Dividendos a personas físicas', imps: [['001', 0.10, '03']], ley: 'LISR art. 140 (10% adicional)'},
+  '25': {t: 'RESICO persona física (servicios)', imps: [['001', 0.0125, '04'], ['002', 0.106667, '01']], ley: 'LISR art. 113-J'}
 };
 function newRet() { const d = new Date(); return {cve: '01', desc: '', rfc: '', nombre: '', cp: '', nac: 'Nacional', mesIni: pad(d.getMonth() + 1), mesFin: pad(d.getMonth() + 1), ejercicio: String(d.getFullYear()), montoOp: '', montoExent: '0', auto: true, imps: []}; }
 function recalcRet(R) { if (!R.auto) return; const p = RET_PRESETS[R.cve]; const base = r2(num(R.montoOp) - num(R.montoExent)); R.imps = p ? p.imps.map(([imp, t, tp]) => ({imp, base: f2(base), monto: f2(r2(base * t)), tipo: tp})) : R.imps; }
@@ -211,8 +212,8 @@ function retSide() {
   <div class="valid"><h3>${E.length ? 'Falta completar' : 'Listo para emitir'}</h3><ul>${E.map(e => `<li class="e"><span>${esc(e)}</span></li>`).join('')}</ul></div>
   <button class="btn block" data-a="reviewRet" ${E.length ? 'disabled' : ''}>Revisar y emitir</button>`;
 }
-async function emitirRet(R) {
-  const em = EM(), fecha = nowLocal() + '-06:00', uuid = uid().toUpperCase(), folio = String((em.folios || {}).R || 1);
+async function emitirRet(R, o = {}) {
+  const T = o.timbre, em = EM(), fecha = nowLocal() + '-06:00', uuid = T ? T.uuid : uid().toUpperCase(), folio = String((em.folios || {}).R || 1);
   const tot = r2(R.imps.reduce((a, m) => a + num(m.monto), 0)), grav = r2(num(R.montoOp) - num(R.montoExent));
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<retenciones:Retenciones xmlns:retenciones="http://www.sat.gob.mx/esquemas/retencionpago/2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.sat.gob.mx/esquemas/retencionpago/2 http://www.sat.gob.mx/esquemas/retencionpago/2/retencionpagov2.xsd"${attrs({Version: '2.0', FolioInt: ((em.series || {}).R || 'R') + folio, Sello: 'DEMO', NoCertificado: em.csdNo || '00000000000000000000', Certificado: '', FechaExp: fecha, LugarExpRetenc: em.cp, CveRetenc: R.cve, DescRetenc: R.cve === '25' ? R.desc : ''})}>
   <retenciones:Emisor${attrs({RfcE: em.rfc, NomDenRazSocE: em.nombre, RegimenFiscalE: em.regimen})}/>
@@ -227,7 +228,7 @@ ${R.imps.map(m => `    <retenciones:ImpRetenidos${attrs({BaseRet: f2(m.base), Im
     <tfd:TimbreFiscalDigital xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="1.1" UUID="${uuid}" FechaTimbrado="${nowLocal()}" RfcProvCertif="DEMO000000000" SelloCFD="DEMO" NoCertificadoSAT="00000000000000000000" SelloSAT="DEMO-SIN-VALIDEZ-FISCAL"/>
   </retenciones:Complemento>
 </retenciones:Retenciones>\n`;
-  const rec = await saveRec('cfdi', {emisorId: em.id, tipo: 'R', serie: (em.series || {}).R || 'R', folio, fecha: nowLocal(), uuid, estado: 'Vigente', receptor: {rfc: R.rfc.toUpperCase(), nombre: R.nombre.toUpperCase(), cp: R.cp, curp: R.curp || ''}, moneda: 'MXN', total: 0, totalRet: tot, cve: R.cve, periodo: `${R.mesIni}-${R.mesFin}/${R.ejercicio}`, xml});
+  const rec = await saveRec('cfdi', {emisorId: em.id, tipo: 'R', serie: (em.series || {}).R || 'R', folio, fecha: T ? T.fecha : nowLocal(), uuid, estado: 'Vigente', receptor: {rfc: R.rfc.toUpperCase(), nombre: R.nombre.toUpperCase(), cp: R.cp, curp: R.curp || ''}, moneda: 'MXN', total: 0, totalRet: tot, cve: R.cve, periodo: `${R.mesIni}-${R.mesFin}/${R.ejercicio}`, xml: T ? T.xml : xml, pac: T ? T.pac : undefined});
   em.folios = em.folios || {}; em.folios.R = num(folio) + 1; await saveRec('emisor', em); return rec;
 }
 
