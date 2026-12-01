@@ -68,6 +68,7 @@ Folia crea en tu cuenta de Facturapi una organización por RFC (con el nombre de
 ### 5. Producción
 
 1. En Facturapi, **activa tu suscripción** y firma la **Carta Manifiesto** de la organización (panel → Configuración → Manifiesto). Sin eso Facturapi no entrega la llave Live.
+   Cada RFC puede firmarla **dentro de Folia**: Perfil fiscal → aviso del emisor → **Firmar aquí en Folia**. Abre el módulo de firma de Facturapi (`https://www.facturapi.io/embedded/manifiesto`, permitido en `frame-src` de la CSP); la e.firma (.cer, .key y contraseña) se captura en ese módulo y va directo a Facturapi, Folia no la recibe. Al pulsar «Ya la firmé», Folia vuelve a consultar el estado de la organización.
 2. Cambia el ambiente (no hace falta volver a desplegar la función):
    ```bash
    supabase secrets set PAC_AMBIENTE=produccion
