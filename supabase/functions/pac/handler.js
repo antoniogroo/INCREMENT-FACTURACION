@@ -87,6 +87,16 @@ export async function manejar(req, deps) {
         return respuesta(200, {ok: true, csd: {rfc, ambiente, no_certificado: info.noCertificado, vence: info.hasta, nombre: info.nombre}}, ori);
       }
 
+      case 'org_estado': {
+        // Qué le falta a la organización del PAC para facturar con validez (solo para quien cargó el CSD de ese RFC)
+        const rfc = String(body.rfc || '').toUpperCase().trim();
+        if (!RFC_RE.test(rfc)) return respuesta(400, {error: 'RFC no válido'}, ori);
+        const mios = (await deps.db.csd.list(user.id, 'pruebas')).concat(await deps.db.csd.list(user.id, 'produccion'));
+        if (!mios.some(c => c.rfc === rfc)) return respuesta(403, {error: `No has cargado el CSD de ${rfc}.`}, ori);
+        if (!pac.orgEstado) return respuesta(200, {soportado: false}, ori);
+        return respuesta(200, Object.assign({soportado: true}, await pac.orgEstado(rfc)), ori);
+      }
+
       case 'csd_borrar': {
         // Al eliminar un emisor: se borran los registros de su CSD de ESTE usuario (los dos ambientes) y, si ningún otro
         // usuario de Folia lo usa, se retira también de la bóveda del PAC. Los registros de timbres se conservan.

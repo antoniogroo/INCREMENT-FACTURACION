@@ -217,6 +217,17 @@ export function crearFacturapi({env, deps, ambiente, errorPac}) {
       return {id: inv.id, uuid: inv.uuid || '', fecha: (inv.stamp && inv.stamp.date) || inv.date || '', xml: await x.text()};
     },
 
+    async orgEstado(rfc) {
+      const fila = await deps.db.orgs.get('facturapi', rfc);
+      if (!fila || !fila.org_id) return {registrada: false, listo: false, pendientes: [{type: 'certificate', description: 'Carga el CSD desde Folia para registrar el RFC en Facturapi.'}]};
+      const r = await llamar(userKey, `organizations/${encodeURIComponent(fila.org_id)}`, {method: 'GET'});
+      if (!r.ok) throw await falla(r, 'Facturapi no informó el estado de la organización: ');
+      const o = await r.json(), L = o.legal || {}, C = o.certificate || {};
+      return {registrada: true, listo: !!o.is_production_ready,
+        pendientes: (o.pending_steps || []).map(p => ({type: String(p.type || ''), description: String(p.description || '')})),
+        csd: {cargado: !!C.has_certificate, vence: C.expires_at || null},
+        legal: {nombre: L.legal_name || L.name || '', regimen: L.tax_system || '', cp: (L.address || {}).zip || ''}};
+    },
     async borrarCsd(rfc) {
       const fila = await deps.db.orgs.get('facturapi', rfc);
       if (!fila || !fila.org_id) return;
