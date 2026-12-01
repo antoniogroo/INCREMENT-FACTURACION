@@ -83,9 +83,9 @@ const A = {
     <label class="check"><input type="checkbox" id="pk1"> El dinero ya está en mi cuenta o caja; el complemento solo se emite por pagos efectivamente recibidos.</label>
     <footer class="mf"><button class="btn ghost" data-a="close">Volver</button><button class="btn" data-a="doPago">Emitir complemento</button></footer>`, true);
   },
-  doPago: async () => { if (!$('#pk1').checked) return toast('Confirma que recibiste el pago.', 'warn'); $('[data-a="doPago"]').disabled = true; const rec = await emitirPago(S.pago); S.pago = null; closeModal(); render(); toast(`Complemento ${rec.serie}${rec.folio} emitido. Saldos actualizados.`, 'ok'); verCFDI(rec.id); },
+  doPago: async () => { if (!$('#pk1').checked) return toast('Confirma que recibiste el pago.', 'warn'); const bt = $('[data-a="doPago"]'); bt.disabled = true; let rec; try { rec = await emitirPago(S.pago); } catch (e) { bt.disabled = false; return toast(e.message, 'bad'); } S.pago = null; closeModal(); render(); toast(`Complemento ${rec.serie}${rec.folio} emitido. Saldos actualizados.`, 'ok'); verCFDI(rec.id); },
   retPreset: el => { S.ret.cve = el.dataset.k; S.ret.auto = true; recalcRet(S.ret); render(); },
-  retAdd: () => { S.ret.auto = false; S.ret.imps.push({imp: '001', base: f2(num(S.ret.montoOp) - num(S.ret.montoExent)), monto: '', tipo: '05'}); render(); },
+  retAdd: () => { S.ret.auto = false; S.ret.imps.push({imp: '001', base: f2(num(S.ret.montoOp) - num(S.ret.montoExent)), monto: '', tipo: '04'}); render(); },
   retDel: el => { S.ret.imps.splice(+el.dataset.i, 1); render(); },
   retManual: () => { S.ret.auto = false; render(); },
   retAuto: () => { S.ret.auto = true; recalcRet(S.ret); render(); },
@@ -97,7 +97,7 @@ const A = {
     <label class="check"><input type="checkbox" id="rk1"> Las retenciones ya se descontaron del pago y se enterarán en la declaración del mes.</label>
     <footer class="mf"><button class="btn ghost" data-a="close">Volver</button><button class="btn" data-a="doRet">Emitir constancia</button></footer>`);
   },
-  doRet: async () => { if (!$('#rk1').checked) return toast('Marca la confirmación para emitir.', 'warn'); const rec = await emitirRet(S.ret); S.ret = null; closeModal(); render(); toast('Constancia de retenciones emitida.', 'ok'); verCFDI(rec.id); },
+  doRet: async () => { if (!$('#rk1').checked) return toast('Marca la confirmación para emitir.', 'warn'); const bt = $('[data-a="doRet"]'); if (bt) bt.disabled = true; let rec; try { rec = await emitirRet(S.ret); } catch (e) { if (bt) bt.disabled = false; return toast(e.message, 'bad'); } S.ret = null; closeModal(); render(); toast('Constancia de retenciones emitida.', 'ok'); verCFDI(rec.id); },
   edit: el => editRec(el.dataset.c, el.dataset.id, ({cliente: 'Cliente', producto: 'Producto o servicio', vehiculo: 'Vehículo', operador: 'Operador', ubicacion: 'Ubicación'})[el.dataset.c]),
   del: el => { const c = el.dataset.c, id = el.dataset.id; openModal(`<header class="mh"><h3>¿Borrar este registro?</h3><button class="x" data-a="close" aria-label="Cerrar">×</button></header><p>Los comprobantes ya emitidos no cambian.</p><footer class="mf"><button class="btn ghost" data-a="close">Conservar</button><button class="btn danger" data-a="delOk" data-c="${c}" data-id="${id}">Borrar</button></footer>`); },
   delOk: async el => { await delRec(el.dataset.c, el.dataset.id); closeModal(); render(); toast('Registro borrado.'); },

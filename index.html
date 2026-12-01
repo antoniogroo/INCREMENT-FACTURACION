@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ch7UEjwZeH7gTvo+udcOzWKV46vttFG0otXgWVOQ7Bk='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-/wtyGsdtjJntQigc+QTnj9BzITiXx/zFiHCiIuOXmkY='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Facturación CFDI 4.0: ingresos, egresos, traslados, Carta Porte 3.1, complemento de pagos 2.0 y retenciones.">
@@ -733,7 +733,8 @@ const CAT = {
     ['13','Pagos realizados a favor de residentes en el extranjero'],['14','Dividendos o utilidades distribuidas'],
     ['16','Intereses'],['20','Obtención de premios'],['26','Servicios mediante plataformas tecnológicas'],['25','Otro tipo de retenciones']
   ],
-  tipoPagoRet: [['01','Pago definitivo IVA'],['02','Pago definitivo ISR'],['03','Pago definitivo IEPS'],['04','Pago provisional IVA'],['05','Pago provisional ISR'],['06','Pago provisional IEPS']],
+  // Retenciones 2.0 (catRetenciones:c_TipoPagoRet). La versión 1.0 usaba otras claves (05 = provisional ISR).
+  tipoPagoRet: [['01','Pago definitivo IVA'],['02','Pago definitivo IEPS'],['03','Pago definitivo ISR'],['04','Pago provisional ISR']],
   impuesto: [['001','ISR'],['002','IVA'],['003','IEPS']]
 };
 
@@ -2202,7 +2203,7 @@ function review() {
   <label class="check"><input type="checkbox" id="ck1"> Verifiqué RFC, nombre, régimen y código postal del receptor contra su Constancia de Situación Fiscal.</label>
   <label class="check"><input type="checkbox" id="ck2"> Confirmo que la operación es real y los conceptos describen lo que se ${d.tipo === 'T' ? 'traslada' : 'vende o cobra'} (CFF art. 29-A).</label>
   ${v.W.some(w => !w.exc) ? '<label class="check"><input type="checkbox" id="ck3"> Leí las advertencias y quiero continuar.</label>' : ''}
-  <p class="muted small">Modo demostración: el folio fiscal se genera localmente y no tiene validez ante el SAT hasta que conectes un PAC con tu CSD.</p>
+  <p class="muted small">${typeof textoModo === 'function' ? textoModo() : 'Modo demostración: el folio fiscal se genera localmente y no tiene validez ante el SAT hasta que conectes un PAC con tu CSD.'}</p>
   ${d.sustituye ? `<div class="alert warn"><span>Al emitir, se cancelará ${esc((S.cfdis.find(x => x.id === d.sustituye) || {}).serie || '')}${esc((S.cfdis.find(x => x.id === d.sustituye) || {}).folio || '')} con motivo 01.</span></div>` : ''}
   <footer class="mf"><span class="muted small grow"><kbd>Ctrl</kbd><kbd>Enter</kbd> emite cuando marcas las confirmaciones</span><button class="btn ghost" data-a="close">Volver a editar</button><button class="btn" data-a="emitir">Emitir CFDI</button></footer>`);
 }
@@ -2555,12 +2556,13 @@ function buildPago(P) {
     conceptos: [{clave: '84111506', unidad: 'ACT', cantidad: '1', descripcion: 'Pago', vu: '0', objeto: '01'}]};
   return {d, xml, sel, moneda};
 }
-async function emitirPago(P) {
-  const em = EM(), {d, xml, sel, moneda} = buildPago(P);
-  d.fecha = nowLocal(); const uuid = uid().toUpperCase();
-  const full = xmlCFDI(d, em, calcDoc(d), {pagos: xml, tfd: {uuid, fecha: d.fecha}});
+async function emitirPago(P, o = {}) {
+  // o.built: el mismo armado que se envió al PAC; o.timbre: {uuid, fecha, xml, pac} con el XML timbrado real
+  const em = EM(), {d, xml, sel, moneda} = o.built || buildPago(P), T = o.timbre;
+  d.fecha = T ? T.fecha : nowLocal(); const uuid = T ? T.uuid : uid().toUpperCase();
+  const full = T ? T.xml : xmlCFDI(d, em, calcDoc(d), {pagos: xml, tfd: {uuid, fecha: d.fecha}});
   const rec = await saveRec('cfdi', {emisorId: em.id, tipo: 'P', serie: d.serie, folio: d.folio, fecha: d.fecha, uuid, estado: 'Vigente', receptor: d.receptor, moneda, total: 0, montoPago: r2(num(P.monto)), fechaPago: P.fecha, forma: P.forma,
-    pagosDe: sel.map(({c, monto}) => ({id: c.id, folio: c.serie + c.folio, monto, parc: (c.pagos || []).length + 1})), xml: full});
+    pagosDe: sel.map(({c, monto}) => ({id: c.id, folio: c.serie + c.folio, monto, parc: (c.pagos || []).length + 1})), xml: full, pac: T ? T.pac : undefined});
   for (const {c, monto} of sel) { c.pagos = (c.pagos || []).concat([{uuid, monto, parc: (c.pagos || []).length + 1, saldo: r2(c.saldo - monto), fecha: P.fecha}]); c.saldo = r2(c.saldo - monto); await saveRec('cfdi', c); }
   em.folios = em.folios || {}; em.folios.P = num(d.folio) + 1; await saveRec('emisor', em);
   return rec;
@@ -2568,13 +2570,13 @@ async function emitirPago(P) {
 
 /* ============ CFDI DE RETENCIONES 2.0 ============ */
 const RET_PRESETS = {
-  '01': {t: 'Servicios profesionales (honorarios)', imps: [['001', 0.10, '05'], ['002', 0.106667, '01']], ley: 'LISR art. 106; LIVA art. 1-A fr. II a)'},
-  '05': {t: 'Arrendamiento', imps: [['001', 0.10, '05'], ['002', 0.106667, '01']], ley: 'LISR art. 116; LIVA art. 1-A fr. II a)'},
+  '01': {t: 'Servicios profesionales (honorarios)', imps: [['001', 0.10, '04'], ['002', 0.106667, '01']], ley: 'LISR art. 106; LIVA art. 1-A fr. II a)'},
+  '05': {t: 'Arrendamiento', imps: [['001', 0.10, '04'], ['002', 0.106667, '01']], ley: 'LISR art. 116; LIVA art. 1-A fr. II a)'},
   '03': {t: 'Autotransporte terrestre de carga', imps: [['002', 0.04, '01']], ley: 'LIVA art. 1-A fr. II c)'},
-  '04': {t: 'Comisionistas personas físicas', imps: [['001', 0.10, '05'], ['002', 0.106667, '01']], ley: 'LISR art. 106; LIVA art. 1-A fr. II a)'},
-  '26': {t: 'Plataformas tecnológicas (transporte, c_TipoDeServ 01)', imps: [['001', 0.021, '05'], ['002', 0.08, '01']], ley: 'LISR arts. 113-A y 113-C; LIVA art. 18-J; c_TipoDeServ 2026: 01-03 ISR 2.1%, 04 hospedaje 4%, 05-06 2.5%; persona moral 2.5%; IVA 50%'},
-  '14': {t: 'Dividendos a personas físicas', imps: [['001', 0.10, '02']], ley: 'LISR art. 140 (10% adicional)'},
-  '25': {t: 'RESICO persona física (servicios)', imps: [['001', 0.0125, '05'], ['002', 0.106667, '01']], ley: 'LISR art. 113-J'}
+  '04': {t: 'Comisionistas personas físicas', imps: [['001', 0.10, '04'], ['002', 0.106667, '01']], ley: 'LISR art. 106; LIVA art. 1-A fr. II a)'},
+  '26': {t: 'Plataformas tecnológicas (transporte, c_TipoDeServ 01)', imps: [['001', 0.021, '04'], ['002', 0.08, '01']], ley: 'LISR arts. 113-A y 113-C; LIVA art. 18-J; c_TipoDeServ 2026: 01-03 ISR 2.1%, 04 hospedaje 4%, 05-06 2.5%; persona moral 2.5%; IVA 50%'},
+  '14': {t: 'Dividendos a personas físicas', imps: [['001', 0.10, '03']], ley: 'LISR art. 140 (10% adicional)'},
+  '25': {t: 'RESICO persona física (servicios)', imps: [['001', 0.0125, '04'], ['002', 0.106667, '01']], ley: 'LISR art. 113-J'}
 };
 function newRet() { const d = new Date(); return {cve: '01', desc: '', rfc: '', nombre: '', cp: '', nac: 'Nacional', mesIni: pad(d.getMonth() + 1), mesFin: pad(d.getMonth() + 1), ejercicio: String(d.getFullYear()), montoOp: '', montoExent: '0', auto: true, imps: []}; }
 function recalcRet(R) { if (!R.auto) return; const p = RET_PRESETS[R.cve]; const base = r2(num(R.montoOp) - num(R.montoExent)); R.imps = p ? p.imps.map(([imp, t, tp]) => ({imp, base: f2(base), monto: f2(r2(base * t)), tipo: tp})) : R.imps; }
@@ -2626,8 +2628,8 @@ function retSide() {
   <div class="valid"><h3>${E.length ? 'Falta completar' : 'Listo para emitir'}</h3><ul>${E.map(e => `<li class="e"><span>${esc(e)}</span></li>`).join('')}</ul></div>
   <button class="btn block" data-a="reviewRet" ${E.length ? 'disabled' : ''}>Revisar y emitir</button>`;
 }
-async function emitirRet(R) {
-  const em = EM(), fecha = nowLocal() + '-06:00', uuid = uid().toUpperCase(), folio = String((em.folios || {}).R || 1);
+async function emitirRet(R, o = {}) {
+  const T = o.timbre, em = EM(), fecha = nowLocal() + '-06:00', uuid = T ? T.uuid : uid().toUpperCase(), folio = String((em.folios || {}).R || 1);
   const tot = r2(R.imps.reduce((a, m) => a + num(m.monto), 0)), grav = r2(num(R.montoOp) - num(R.montoExent));
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<retenciones:Retenciones xmlns:retenciones="http://www.sat.gob.mx/esquemas/retencionpago/2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.sat.gob.mx/esquemas/retencionpago/2 http://www.sat.gob.mx/esquemas/retencionpago/2/retencionpagov2.xsd"${attrs({Version: '2.0', FolioInt: ((em.series || {}).R || 'R') + folio, Sello: 'DEMO', NoCertificado: em.csdNo || '00000000000000000000', Certificado: '', FechaExp: fecha, LugarExpRetenc: em.cp, CveRetenc: R.cve, DescRetenc: R.cve === '25' ? R.desc : ''})}>
   <retenciones:Emisor${attrs({RfcE: em.rfc, NomDenRazSocE: em.nombre, RegimenFiscalE: em.regimen})}/>
@@ -2642,7 +2644,7 @@ ${R.imps.map(m => `    <retenciones:ImpRetenidos${attrs({BaseRet: f2(m.base), Im
     <tfd:TimbreFiscalDigital xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="1.1" UUID="${uuid}" FechaTimbrado="${nowLocal()}" RfcProvCertif="DEMO000000000" SelloCFD="DEMO" NoCertificadoSAT="00000000000000000000" SelloSAT="DEMO-SIN-VALIDEZ-FISCAL"/>
   </retenciones:Complemento>
 </retenciones:Retenciones>\n`;
-  const rec = await saveRec('cfdi', {emisorId: em.id, tipo: 'R', serie: (em.series || {}).R || 'R', folio, fecha: nowLocal(), uuid, estado: 'Vigente', receptor: {rfc: R.rfc.toUpperCase(), nombre: R.nombre.toUpperCase(), cp: R.cp, curp: R.curp || ''}, moneda: 'MXN', total: 0, totalRet: tot, cve: R.cve, periodo: `${R.mesIni}-${R.mesFin}/${R.ejercicio}`, xml});
+  const rec = await saveRec('cfdi', {emisorId: em.id, tipo: 'R', serie: (em.series || {}).R || 'R', folio, fecha: T ? T.fecha : nowLocal(), uuid, estado: 'Vigente', receptor: {rfc: R.rfc.toUpperCase(), nombre: R.nombre.toUpperCase(), cp: R.cp, curp: R.curp || ''}, moneda: 'MXN', total: 0, totalRet: tot, cve: R.cve, periodo: `${R.mesIni}-${R.mesFin}/${R.ejercicio}`, xml: T ? T.xml : xml, pac: T ? T.pac : undefined});
   em.folios = em.folios || {}; em.folios.R = num(folio) + 1; await saveRec('emisor', em); return rec;
 }
 
@@ -3080,7 +3082,7 @@ function dryPLAT() {
     const tIsr = tiene ? (T[tipoS] || 0) : 0.20, tIva = tiene ? 0.08 : 0.16;
     const isr = r2(base * tIsr), iva = r2(base * tIva), tot = r2(isr + iva);
     if (String(r.Total_Retenido_Esperado || '').trim() !== '') { const diff = r2(tot - num(r.Total_Retenido_Esperado)); if (Math.abs(diff) > tol + 1e-9) addErr(errs, `La retención calculada (${money(tot)}) no cuadra con la esperada (${money(num(r.Total_Retenido_Esperado))}).`, 'socios', r, 'Total_Retenido_Esperado'); }
-    const R = {cve: '26', desc: '', rfc: tiene ? rfc : 'XAXX010101000', curp: tiene ? '' : curp, nombre: String(r.Nombre || '').toUpperCase().trim(), cp, mesIni: pad(mi || 1), mesFin: pad(mf || mi || 1), ejercicio: String(ej), montoOp: f2(base), montoExent: '0', imps: [{imp: '001', base: f2(base), monto: f2(isr), tipo: '05'}, {imp: '002', base: f2(base), monto: f2(iva), tipo: '01'}]};
+    const R = {cve: '26', desc: '', rfc: tiene ? rfc : 'XAXX010101000', curp: tiene ? '' : curp, nombre: String(r.Nombre || '').toUpperCase().trim(), cp, mesIni: pad(mi || 1), mesFin: pad(mf || mi || 1), ejercicio: String(ej), montoOp: f2(base), montoExent: '0', imps: [{imp: '001', base: f2(base), monto: f2(isr), tipo: '04'}, {imp: '002', base: f2(base), monto: f2(iva), tipo: '01'}]};
     docs.push({key: `${R.nombre || 'Fila ' + (r._i + 2)}`, rows: [{sec: 'socios', i: r._i}], ok: !errs.length, errs, warns, note: `ISR ${r2(tIsr * 100)}% ${money(isr)} · IVA ${r2(tIva * 100)}% ${money(iva)}`, R, isr, iva, base, sinRfc: !tiene, resumen: `${tiene ? rfc : 'Sin RFC'} · ret. ${money(tot)}`});
   });
   const ok = docs.filter(d => d.ok);
@@ -3701,9 +3703,9 @@ const A = {
     <label class="check"><input type="checkbox" id="pk1"> El dinero ya está en mi cuenta o caja; el complemento solo se emite por pagos efectivamente recibidos.</label>
     <footer class="mf"><button class="btn ghost" data-a="close">Volver</button><button class="btn" data-a="doPago">Emitir complemento</button></footer>`, true);
   },
-  doPago: async () => { if (!$('#pk1').checked) return toast('Confirma que recibiste el pago.', 'warn'); $('[data-a="doPago"]').disabled = true; const rec = await emitirPago(S.pago); S.pago = null; closeModal(); render(); toast(`Complemento ${rec.serie}${rec.folio} emitido. Saldos actualizados.`, 'ok'); verCFDI(rec.id); },
+  doPago: async () => { if (!$('#pk1').checked) return toast('Confirma que recibiste el pago.', 'warn'); const bt = $('[data-a="doPago"]'); bt.disabled = true; let rec; try { rec = await emitirPago(S.pago); } catch (e) { bt.disabled = false; return toast(e.message, 'bad'); } S.pago = null; closeModal(); render(); toast(`Complemento ${rec.serie}${rec.folio} emitido. Saldos actualizados.`, 'ok'); verCFDI(rec.id); },
   retPreset: el => { S.ret.cve = el.dataset.k; S.ret.auto = true; recalcRet(S.ret); render(); },
-  retAdd: () => { S.ret.auto = false; S.ret.imps.push({imp: '001', base: f2(num(S.ret.montoOp) - num(S.ret.montoExent)), monto: '', tipo: '05'}); render(); },
+  retAdd: () => { S.ret.auto = false; S.ret.imps.push({imp: '001', base: f2(num(S.ret.montoOp) - num(S.ret.montoExent)), monto: '', tipo: '04'}); render(); },
   retDel: el => { S.ret.imps.splice(+el.dataset.i, 1); render(); },
   retManual: () => { S.ret.auto = false; render(); },
   retAuto: () => { S.ret.auto = true; recalcRet(S.ret); render(); },
@@ -3715,7 +3717,7 @@ const A = {
     <label class="check"><input type="checkbox" id="rk1"> Las retenciones ya se descontaron del pago y se enterarán en la declaración del mes.</label>
     <footer class="mf"><button class="btn ghost" data-a="close">Volver</button><button class="btn" data-a="doRet">Emitir constancia</button></footer>`);
   },
-  doRet: async () => { if (!$('#rk1').checked) return toast('Marca la confirmación para emitir.', 'warn'); const rec = await emitirRet(S.ret); S.ret = null; closeModal(); render(); toast('Constancia de retenciones emitida.', 'ok'); verCFDI(rec.id); },
+  doRet: async () => { if (!$('#rk1').checked) return toast('Marca la confirmación para emitir.', 'warn'); const bt = $('[data-a="doRet"]'); if (bt) bt.disabled = true; let rec; try { rec = await emitirRet(S.ret); } catch (e) { if (bt) bt.disabled = false; return toast(e.message, 'bad'); } S.ret = null; closeModal(); render(); toast('Constancia de retenciones emitida.', 'ok'); verCFDI(rec.id); },
   edit: el => editRec(el.dataset.c, el.dataset.id, ({cliente: 'Cliente', producto: 'Producto o servicio', vehiculo: 'Vehículo', operador: 'Operador', ubicacion: 'Ubicación'})[el.dataset.c]),
   del: el => { const c = el.dataset.c, id = el.dataset.id; openModal(`<header class="mh"><h3>¿Borrar este registro?</h3><button class="x" data-a="close" aria-label="Cerrar">×</button></header><p>Los comprobantes ya emitidos no cambian.</p><footer class="mf"><button class="btn ghost" data-a="close">Conservar</button><button class="btn danger" data-a="delOk" data-c="${c}" data-id="${id}">Borrar</button></footer>`); },
   delOk: async el => { await delRec(el.dataset.c, el.dataset.id); closeModal(); render(); toast('Registro borrado.'); },
@@ -3868,7 +3870,7 @@ Object.assign(A, {
     <div class="poliza">${R.poliza.map(p => `<div class="pz${p[2] ? ' strong' : ''}"><span>${esc(p[0])}</span><b>${esc(p[1])}</b></div>`).join('')}</div>
     ${R.docs.some(d => !d.ok) ? `<div class="alert warn"><span>${R.docs.filter(d => !d.ok).length} documentos con errores no se timbrarán y quedarán en la tabla para corregirlos.</span></div>` : ''}
     <label class="check"><input type="checkbox" id="lk1"> Cuadré la póliza contra mis papeles de trabajo y los datos de los receptores son correctos.</label>
-    <p class="muted small" id="loteprog">Modo demostración: los folios fiscales se generan aquí, sin PAC.</p>
+    <p class="muted small" id="loteprog">${typeof textoModo === 'function' ? textoModo() : 'Modo demostración: los folios fiscales se generan aquí, sin PAC.'}</p>
     <footer class="mf"><button class="btn ghost" data-a="close">Volver</button><button class="btn" data-a="doLote">Timbrar ${R.docs.filter(d => d.ok).length}</button></footer>`);
   },
   doLote: async el => {
@@ -4239,7 +4241,7 @@ const folioLoteLabel = cell => { const x = folioLoteSiguiente(cell); return fmtS
 const _buildPagoFol = buildPago;
 buildPago = function (P) { const r = _buildPagoFol(P), em = EM(); r.d.serie = (em.series || {}).P || 'P'; r.d.folio = String(nextFree(r.d.serie)); return r; };
 const _emitirRetFol = emitirRet;
-emitirRet = async function (R) { const em = EM(), s = (em.series || {}).R || 'R'; em.folios = em.folios || {}; em.folios.R = nextFree(s); return _emitirRetFol(R); };
+emitirRet = async function (R, o) { const em = EM(), s = (em.series || {}).R || 'R'; em.folios = em.folios || {}; em.folios.R = nextFree(s); return _emitirRetFol(R, o); };
 
 /* ---- Vista: Control de Series y Folios ---- */
 NAV.splice(NAV.findIndex(n => n[0] === 'comprobantes') + 1, 0, ['series', 'Series y folios']);
@@ -4467,9 +4469,9 @@ emitirDraft = async function (d, o = {}) {
   return rec;
 };
 const _emitirPagoF = emitirPago;
-emitirPago = async function (P) { const rec = await _emitirPagoF(P); rec.sat = satConsulta(rec); await saveRec('cfdi', rec); return rec; };
+emitirPago = async function (P, o) { const rec = await _emitirPagoF(P, o); rec.sat = satConsulta(rec); await saveRec('cfdi', rec); return rec; };
 const _emitirRetF2 = emitirRet;
-emitirRet = async function (R) { const rec = await _emitirRetF2(R); rec.sat = satConsulta(rec); await saveRec('cfdi', rec); return rec; };
+emitirRet = async function (R, o) { const rec = await _emitirRetF2(R, o); rec.sat = satConsulta(rec); await saveRec('cfdi', rec); return rec; };
 
 /* Lote: guardar serie y folio de lo que falle para reservarlo o liberarlo */
 const _emitirLoteF2 = emitirLote;
@@ -5349,7 +5351,7 @@ dryPLAT = function () {
     if (tk === '11') warns.push({m: 'Juegos con apuestas y sorteos (tipo 11) también retienen el 100% del IEPS (regla SPT149); captúralo en la constancia antes de emitir.', cell: `socios|${r._i}|Tipo_De_Servicio`, code: 'SPT149', sev: 'warn'});
     const isr = Math.floor(base * tIsr * 100 + 1e-6) / 100, iva = Math.floor(base * tIva * 100 + 1e-6) / 100, tot = r2(isr + iva);
     if (String(r.Total_Retenido_Esperado || '').trim() !== '') { const diff = r2(tot - num(r.Total_Retenido_Esperado)); if (Math.abs(diff) > tol + 1e-9) addErr(errs, `La retención calculada (${money(tot)}) no cuadra con la esperada (${money(num(r.Total_Retenido_Esperado))}).`, 'socios', r, 'Total_Retenido_Esperado'); }
-    const imps = []; if (isr > 0) imps.push({imp: '001', base: f2(base), monto: f2(isr), tipo: '05'}); imps.push({imp: '002', base: f2(r2(base * 0.16)), monto: f2(iva), tipo: '01'});
+    const imps = []; if (isr > 0) imps.push({imp: '001', base: f2(base), monto: f2(isr), tipo: '04'}); imps.push({imp: '002', base: f2(r2(base * 0.16)), monto: f2(iva), tipo: '01'});
     const R = {cve: '26', desc: '', rfc: tiene ? rfc : 'XAXX010101000', curp: tiene ? '' : curp, nombre: String(r.Nombre || '').toUpperCase().trim(), cp, mesIni: pad(mi || 1), mesFin: pad(mi || 1), ejercicio: String(ej), montoOp: f2(base), montoExent: '0', imps, tipoServ: tk};
     docs.push({key: `${R.nombre || 'Fila ' + (r._i + 2)}`, rows: [{sec: 'socios', i: r._i}], ok: !errs.length, errs, warns, note: `Tipo ${tk} · ISR ${r2(tIsr * 1000) / 10}% ${money(isr)} · IVA ${tIva === 0.16 ? '100%' : '50%'} ${money(iva)} (truncado a 2 decimales)`, R, isr, iva, base, sinRfc: !tiene, resumen: `${tiene ? rfc : 'Sin RFC'} · ret. ${money(tot)}`});
   });
@@ -7137,7 +7139,7 @@ go = function (v, keep) {
 const _emitirBorr = emitirDraft;
 emitirDraft = async function (d, o = {}) { const rec = await _emitirBorr(d, o); if (rec && d === S.draft) await borrarBorrador('draft'); return rec; };
 const _emitirPagoBorr = emitirPago;
-emitirPago = async function (P) { const r = await _emitirPagoBorr(P); if (r !== false) await borrarBorrador('pago'); return r; };
+emitirPago = async function (P, o) { const r = await _emitirPagoBorr(P, o); if (r !== false) await borrarBorrador('pago'); return r; };
 
 Object.assign(A, {
   borrContinuar: () => { const f = S.borrador; if (f && f.draft) go(f.draft.cp ? 'cartaporte' : 'factura'); },
@@ -7344,6 +7346,8 @@ async function pacEstado(forzar) {
 const csdDe = rfc => PAC.estado && PAC.estado.ok ? (PAC.estado.csd || []).find(c => c.rfc === String(rfc || '').toUpperCase()) : null;
 const modoTimbrado = () => { const em = EM(); return !esDemo() && em && csdDe(em.rfc) ? PAC.estado.ambiente : 'demo'; };
 const pacNombre = () => ({facturapi: 'Facturapi', facturama: 'Facturama'})[(PAC.estado || {}).proveedor] || 'el PAC';
+/* Texto para las confirmaciones de emisión según el modo real */
+const textoModo = () => { if (pacCfg() && !esDemo() && S.acct && !PAC.estado) { pacEstado(); return 'Se timbrará con el PAC si tu emisor tiene CSD cargado (Perfil fiscal → Timbrado ante el SAT).'; } const m = modoTimbrado(); return m === 'produccion' ? `Se timbrará con ${pacNombre()} y tendrá validez ante el SAT. Los timbres se consumen al emitir.` : m === 'pruebas' ? `Se timbrará en el ambiente de pruebas de ${pacNombre()}: sin validez fiscal y sin consumir timbres.` : 'Modo demostración: el folio fiscal se genera localmente y no tiene validez ante el SAT hasta que cargues tu CSD en Perfil fiscal.'; };
 const MODO_TXT = {demo: ['Demostración', 'sin validez fiscal', 'warn'], pruebas: ['Pruebas del PAC', 'sandbox, sin validez fiscal', 'warn'], produccion: ['Producción', 'válido ante el SAT', 'ok']};
 
 /* ---------- Carga del CSD ---------- */
@@ -7429,9 +7433,13 @@ VIEWS.perfil = () => _perfilPac().replace(/<section class="block"><h2>Timbrado a
 
 /* ---------- Comprobante en el formato del PAC (Facturama, CFDI 4.0) ---------- */
 const IMP_NOM = {'001': 'ISR', '002': 'IVA', '003': 'IEPS'};
+const conFacturapi = () => (PAC.estado || {}).proveedor === 'facturapi';
+const localesDe = d => (d.locales || []).filter(l => l && (num(l.pct) > 0 || isSet(l.importe)));
 function noSoportadoPac(d) {
-  if (d.cp && (PAC.estado || {}).proveedor !== 'facturapi') return 'La Carta Porte se timbra desde Folia solo con Facturapi. Con tu PAC actual emítela en su portal.';
-  if ((d.locales || []).length) return 'Los impuestos locales todavía no se timbran con el PAC desde Folia.';
+  if (d.cp && !conFacturapi()) return 'La Carta Porte se timbra desde Folia solo con Facturapi. Con tu PAC actual emítela en su portal.';
+  const L = localesDe(d);
+  if (L.length && !conFacturapi()) return 'Los impuestos locales se timbran desde Folia solo con Facturapi. Con tu PAC actual emite este comprobante en su portal.';
+  if (L.some(l => isSet(l.base) || isSet(l.importe) || !num(l.pct))) return 'Para timbrar, los impuestos locales deben calcularse con su tasa: quita la base o el importe capturados a mano.';
   if (!['I', 'E', 'T'].includes(d.tipo)) return 'Este tipo de comprobante todavía no se timbra con el PAC desde Folia.';
   return '';
 }
@@ -7447,6 +7455,9 @@ function aFacturama(d, em) {
     if (c.noIdent) it.IdentificationNumber = c.noIdent;
     if (l.desc > 0) it.Discount = r2(l.desc);
     if (taxes.length) it.Taxes = taxes;
+    // Impuestos locales (implocal): el PAC los aplica concepto por concepto sobre su importe menos descuento
+    const L = localesDe(d);
+    if (L.length && d.tipo !== 'T') it.LocalTaxes = L.map(x => ({Name: x.nombre || 'Impuesto local', Rate: num(x.pct) / 100, Base: r2(l.importe - l.desc), IsRetention: x.tipo === 'Retenido'}));
     return it;
   });
   const o = {CfdiType: d.tipo, Currency: d.moneda, ExpeditionPlace: d.lugarExp, Folio: String(d.folio), Exportation: d.exportacion || '01',
@@ -7495,7 +7506,8 @@ function revisarTimbrado(xml, d, uuid) {
   if (!comp || !tfd) return ['El PAC no devolvió un XML con timbre fiscal.'];
   if ((tfd.getAttribute('UUID') || '').toUpperCase() !== String(uuid).toUpperCase()) dif.push('El UUID del XML no coincide con la respuesta del PAC.');
   const tot = num(comp.getAttribute('Total')), esperado = calcDoc(d).total;
-  if (Math.abs(tot - esperado) > 0.011) dif.push(`El total timbrado (${money(tot, d.moneda)}) no coincide con el capturado (${money(esperado, d.moneda)}).`);
+  const tol = 0.011 + (localesDe(d).length ? 0.01 * d.conceptos.length * localesDe(d).length : 0);   // redondeo por concepto
+  if (Math.abs(tot - esperado) > tol) dif.push(`El total timbrado (${money(tot, d.moneda)}) no coincide con el capturado (${money(esperado, d.moneda)}).`);
   if (d.cp) {
     const cp = x.getElementsByTagNameNS('*', 'CartaPorte')[0];
     if (!cp) dif.push('El XML timbrado no trae el complemento Carta Porte.');
@@ -7519,10 +7531,74 @@ emitirDraft = async function (d, o = {}) {
   const fecha = (res.xml.match(/FechaTimbrado="([^"]+)"/) || [])[1] || res.fecha || nowLocal();
   return _emitirPac(d, Object.assign({}, o, {timbre: {uuid: res.uuid, fecha, xml: res.xml, pac: {id: res.id, ambiente: res.ambiente, proveedor: res.proveedor}}}));
 };
-/* Pagos y retenciones: todavía no se timbran con el PAC; no se mezclan comprobantes reales con demostración */
-const bloqueaReal = tipo => { const m = modoTimbrado(); if (m !== 'demo') throw new Error(`${tipo} todavía no se timbra con el PAC desde Folia. Emítelo en el portal de tu PAC mientras se agrega.`); };
-const _emitirPagoPac = emitirPago; emitirPago = async function (P) { await pacEstado(); bloqueaReal('El complemento de pagos'); return _emitirPagoPac(P); };
-if (typeof emitirRet === 'function') { const _emitirRetPac = emitirRet; emitirRet = async function (R) { await pacEstado(); bloqueaReal('La constancia de retenciones'); return _emitirRetPac(R); }; }
+/* ---------- Complemento de pagos 2.0 ---------- */
+/* Mismo criterio que la Carta Porte: se manda el nodo pago20 que Folia ya arma (y muestra), convertido a objeto con
+   los nombres del SAT. La función lo traduce al formato del PAC. */
+const PAGO_NUM = new Set(['Monto', 'TipoCambioP', 'EquivalenciaDR', 'NumParcialidad', 'ImpSaldoAnt', 'ImpPagado', 'ImpSaldoInsoluto', 'BaseDR', 'ImporteDR', 'TasaOCuotaDR']);
+function datosPagos(xml) {
+  const doc = new DOMParser().parseFromString(`<r xmlns:pago20="http://www.sat.gob.mx/Pagos20">${xml}</r>`, 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error('No se pudo preparar el complemento de pago para el PAC.');
+  const at = el => { const o = {}; for (const a of el.attributes) o[a.name] = PAGO_NUM.has(a.name) ? Number(a.value) : a.value; return o; };
+  const hijos = (el, n) => [...el.children].filter(x => x.localName === n);
+  return [...doc.getElementsByTagNameNS('*', 'Pago')].map(p => Object.assign(at(p), {
+    DoctoRelacionado: hijos(p, 'DoctoRelacionado').map(dr => {
+      const o = at(dr), imp = hijos(dr, 'ImpuestosDR')[0];
+      o.Impuestos = imp ? [...imp.getElementsByTagNameNS('*', 'TrasladoDR')].map(t => Object.assign(at(t), {Retencion: false}))
+        .concat([...imp.getElementsByTagNameNS('*', 'RetencionDR')].map(t => Object.assign(at(t), {Retencion: true}))) : [];
+      return o;
+    }),
+  }));
+}
+function aPagoPac(b, em) {
+  const {d} = b, r = d.receptor;
+  return {CfdiType: 'P', Serie: d.serie, Folio: String(d.folio), ExpeditionPlace: d.lugarExp, Currency: 'XXX', Exportation: '01',
+    Issuer: {Rfc: em.rfc.toUpperCase(), Name: em.nombre, FiscalRegime: em.regimen},
+    Receiver: {Rfc: r.rfc.toUpperCase(), Name: r.nombre, CfdiUse: 'CP01', FiscalRegime: r.regimen, TaxZipCode: r.cp},
+    Pagos: datosPagos(b.xml)};
+}
+const _emitirPagoPac = emitirPago;
+emitirPago = async function (P, o = {}) {
+  await pacEstado();
+  if (o.timbre || modoTimbrado() === 'demo') return _emitirPagoPac(P, o);
+  if (!conFacturapi()) throw new Error('El complemento de pagos se timbra desde Folia solo con Facturapi. Con tu PAC actual emítelo en su portal.');
+  const b = buildPago(P), em = EM(), amb = PAC.estado.ambiente;
+  // Solo se pagan facturas con folio fiscal real del mismo ambiente (o importadas de otro sistema): el SAT rechaza las demás
+  const malas = b.sel.filter(({c}) => !c.externo && (!c.pac || c.pac.ambiente !== amb)).map(({c}) => c.serie + c.folio);
+  if (malas.length) throw new Error(`${malas.join(', ')} ${malas.length > 1 ? 'se emitieron' : 'se emitió'} ${amb === 'produccion' ? 'sin validez fiscal (demostración o pruebas)' : 'en modo demostración'}: su folio fiscal no existe ante el PAC y no puede llevar complemento de pago.`);
+  const res = await pacLlamar('timbrar', {cfdi: aPagoPac(b, em)});
+  const dif = revisarTimbrado(res.xml, b.d, res.uuid);
+  const x = new DOMParser().parseFromString(res.xml, 'application/xml'), pg = x.getElementsByTagNameNS('*', 'Pago')[0];
+  if (!pg) dif.push('El XML timbrado no trae el complemento de pagos.');
+  else if (Math.abs(num(pg.getAttribute('Monto')) - num(P.monto)) > 0.011) dif.push(`El monto timbrado (${money(num(pg.getAttribute('Monto')))}) no coincide con el capturado (${money(num(P.monto))}).`);
+  if (dif.length) bitaLog({fuente: 'timbrado', sev: 'warn', origen: `Pagos · ${b.d.serie}${b.d.folio}`, ref: res.uuid, code: 'DIFERENCIA_PAC', diag: dif.join(' ') + ' Revisa el complemento y, si es necesario, cancélalo.'});
+  const fecha = (res.xml.match(/FechaTimbrado="([^"]+)"/) || [])[1] || res.fecha || nowLocal();
+  return _emitirPagoPac(P, Object.assign({}, o, {built: b, timbre: {uuid: res.uuid, fecha, xml: res.xml, pac: {id: res.id, ambiente: res.ambiente, proveedor: res.proveedor}}}));
+};
+
+/* ---------- CFDI de retenciones 2.0 ---------- */
+function aRetencionPac(R, em) {
+  const rfc = R.rfc.toUpperCase().trim(), cli = S.clientes.find(c => String(c.rfc).toUpperCase() === rfc);
+  const regimen = rfc === 'XAXX010101000' ? '616' : R.regimen || (cli && cli.regimen);
+  if (!regimen) throw new Error(`Para timbrar la constancia, guarda a ${rfc} en Clientes con su régimen fiscal.`);
+  if (R.imps.some(m => !['01', '02', '03', '04'].includes(m.tipo))) throw new Error('Revisa el tipo de pago de cada impuesto retenido (catálogo de Retenciones 2.0).');
+  return {Issuer: {Rfc: em.rfc.toUpperCase()}, CveRetenc: R.cve, DescRetenc: R.cve === '25' ? R.desc : '',
+    Receptor: {Rfc: rfc, Nombre: R.nombre.toUpperCase().trim(), Regimen: regimen, CodigoPostal: R.cp, Email: (cli && cli.email) || ''},
+    Periodo: {MesIni: +R.mesIni, MesFin: +R.mesFin, Ejercicio: +R.ejercicio},
+    Totales: {MontoTotOperacion: num(R.montoOp), MontoTotExent: num(R.montoExent), ImpRetenidos: R.imps.map(m => ({BaseRet: num(m.base), Impuesto: m.imp, MontoRet: num(m.monto), TipoPagoRet: m.tipo}))}};
+}
+if (typeof emitirRet === 'function') {
+  const _emitirRetPac = emitirRet;
+  emitirRet = async function (R, o = {}) {
+    await pacEstado();
+    if (o.timbre || modoTimbrado() === 'demo') return _emitirRetPac(R, o);
+    if (!conFacturapi()) throw new Error('La constancia de retenciones se timbra desde Folia solo con Facturapi. Con tu PAC actual emítela en su portal.');
+    const res = await pacLlamar('retencion', {ret: aRetencionPac(R, EM())});
+    const x = new DOMParser().parseFromString(res.xml, 'application/xml'), tfd = x.getElementsByTagNameNS('*', 'TimbreFiscalDigital')[0];
+    if (!tfd || (tfd.getAttribute('UUID') || '').toUpperCase() !== String(res.uuid).toUpperCase()) bitaLog({fuente: 'timbrado', sev: 'warn', origen: 'Retenciones', ref: res.uuid, code: 'DIFERENCIA_PAC', diag: 'El XML de la constancia no coincide con la respuesta del PAC.'});
+    const fecha = (res.xml.match(/FechaTimbrado="([^"]+)"/) || [])[1] || res.fecha || nowLocal();
+    return _emitirRetPac(R, Object.assign({}, o, {timbre: {uuid: res.uuid, fecha, xml: res.xml, pac: {id: res.id, ambiente: res.ambiente, proveedor: res.proveedor}}}));
+  };
+}
 
 /* Cancelación real: primero el PAC; si acepta, se actualiza el estado local */
 const _doCancelPac = A.doCancel;

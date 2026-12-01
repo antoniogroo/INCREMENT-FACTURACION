@@ -91,9 +91,20 @@ Folia crea en tu cuenta de Facturapi una organización por RFC (con el nombre de
 
 ## Qué se timbra hoy con el PAC
 
-- **Sí, con los dos PAC:** ingreso, egreso y traslado CFDI 4.0, con IVA (16 %, 8 %, 0 %, exento), IEPS, retenciones de ISR e IVA, factura global, CFDI relacionados, cliente extranjero y moneda extranjera. También la cancelación con motivos 01 a 04 y la **carga masiva** de facturas y viajes.
-- **Solo con Facturapi:** **Carta Porte 3.1** por autotransporte, tanto en **traslado** (mercancía propia) como en **ingreso** (cobro de flete). Folia manda el mismo complemento que valida y muestra en la vista previa, y después de timbrar revisa que el XML lo traiga con el mismo IdCCP.
-- **Todavía no:** complemento de pagos 2.0, CFDI de retenciones e impuestos locales. Con un CSD cargado, Folia los bloquea para no mezclar comprobantes reales con de demostración. Mientras tanto, emítelos en el panel del PAC.
+| Comprobante | Facturapi | Facturama |
+|---|---|---|
+| Ingreso, egreso y traslado CFDI 4.0 (IVA 16/8/0 %, exento, IEPS, retenciones ISR/IVA, global, relacionados, extranjero, moneda extranjera) | Sí | Sí |
+| Carga masiva de facturas y viajes | Sí | Sí |
+| Cancelación (motivos 01 a 04) | Sí | Sí |
+| Carta Porte 3.1 (traslado propio e ingreso por flete) | Sí | Bloqueada |
+| Complemento de pagos 2.0 | Sí | Bloqueado |
+| Impuestos locales (implocal), calculados con su tasa | Sí | Bloqueados |
+| CFDI de retenciones 2.0 y su cancelación | Sí | Bloqueado |
+
+- **Bloqueado** significa que Folia no lo emite para no mezclar comprobantes de demostración con reales: emítelo en el portal del PAC.
+- Un **pago** solo se puede registrar sobre facturas timbradas en el mismo ambiente (o importadas de otro sistema). Las de demostración no existen ante el SAT.
+- Los **impuestos locales** se reparten por concepto; si capturaste a mano su base o su importe, Folia pide quitarlos para que el PAC los calcule con la tasa.
+- Después de timbrar, Folia compara el UUID, el total, la Carta Porte (IdCCP) y el monto del pago con lo capturado. Si algo no coincide, lo registra en la **Bitácora**.
 
 ## Notas técnicas
 

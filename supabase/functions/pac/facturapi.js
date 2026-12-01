@@ -28,6 +28,45 @@ function impuestosItem(it) {
   });
 }
 
+/* Complemento de pagos 2.0: del nodo pago20 (nombres del SAT) al formato de Facturapi */
+const IMP = {'001': 'ISR', '002': 'IVA', '003': 'IEPS'};
+function aPagosFacturapi(pagos) {
+  return pagos.map(p => {
+    // FechaPago va con la hora del centro de México (-06:00) si no trae zona
+    const o = {payment_form: p.FormaDePagoP, currency: p.MonedaP || 'MXN', date: /[Z+-]\d\d:?\d\d$|Z$/.test(p.FechaPago || '') ? p.FechaPago : p.FechaPago + '-06:00', related_documents: (p.DoctoRelacionado || []).map(dr => {
+      const x = {uuid: dr.IdDocumento, amount: +dr.ImpPagado, installment: +dr.NumParcialidad, last_balance: +dr.ImpSaldoAnt, taxability: dr.ObjetoImpDR,
+        taxes: (dr.Impuestos || []).map(t => {
+          const tx = {base: +t.BaseDR, type: IMP[t.ImpuestoDR] || t.ImpuestoDR, rate: +(t.TasaOCuotaDR || 0), withholding: !!t.Retencion};
+          if (t.TipoFactorDR && t.TipoFactorDR !== 'Tasa') tx.factor = t.TipoFactorDR;
+          return tx;
+        })};
+      if (dr.MonedaDR && dr.MonedaDR !== 'MXN') x.currency = dr.MonedaDR;
+      if (dr.MonedaDR && dr.MonedaDR !== p.MonedaP && +dr.EquivalenciaDR > 0) x.exchange = +dr.EquivalenciaDR;
+      if (dr.Serie) x.series = dr.Serie;
+      if (/^\d{1,9}$/.test(String(dr.Folio || ''))) x.folio_number = +dr.Folio;
+      return x;
+    })};
+    if (p.MonedaP && p.MonedaP !== 'MXN' && +p.TipoCambioP > 0) o.exchange = +p.TipoCambioP;
+    if (p.NumOperacion) o.numOperacion = p.NumOperacion;
+    return o;
+  });
+}
+
+/* CFDI de retenciones 2.0 (POST /v2/retentions) */
+export function aRetencionFacturapi(r) {
+  const R = r.Receptor, T = r.Totales;
+  const o = {
+    customer: {legal_name: R.Nombre, tax_id: R.Rfc, tax_system: R.Regimen, address: {zip: R.CodigoPostal}},
+    cve_retenc: r.CveRetenc,
+    periodo: {mes_ini: +r.Periodo.MesIni, mes_fin: +r.Periodo.MesFin, ejerc: +r.Periodo.Ejercicio},
+    totales: {monto_tot_operacion: +T.MontoTotOperacion, monto_tot_exent: +T.MontoTotExent,
+      imp_retenidos: T.ImpRetenidos.map(m => ({base_ret: +m.BaseRet, impuesto: IMP[m.Impuesto] || m.Impuesto, monto_ret: +m.MontoRet, tipo_pago_ret: m.TipoPagoRet}))},
+  };
+  if (R.Email) o.customer.email = R.Email;
+  if (r.CveRetenc === '25' && r.DescRetenc) o.desc_retenc = r.DescRetenc;
+  return o;
+}
+
 export function aFacturapi(c) {
   const R = c.Receiver || {};
   const rfc = String(R.Rfc || '').toUpperCase();
@@ -39,6 +78,13 @@ export function aFacturapi(c) {
   } else {
     customer.tax_system = R.FiscalRegime;
     if (R.TaxZipCode) customer.address = {zip: R.TaxZipCode};
+  }
+  if (c.CfdiType === 'P') {
+    const p = {type: 'P', customer, complements: [{type: 'pago', data: aPagosFacturapi(c.Pagos || [])}]};
+    if (c.ExpeditionPlace) p.address = {zip: c.ExpeditionPlace};
+    if (c.Serie) p.series = c.Serie;
+    if (/^\d{1,9}$/.test(String(c.Folio || ''))) p.folio_number = +c.Folio;
+    return p;
   }
   const o = {
     type: c.CfdiType,
@@ -61,6 +107,7 @@ export function aFacturapi(c) {
       };
       if (it.Unit) item.product.unit_name = it.Unit;
       if (it.IdentificationNumber) item.product.sku = it.IdentificationNumber;
+      if (Array.isArray(it.LocalTaxes) && it.LocalTaxes.length) item.product.local_taxes = it.LocalTaxes.map(l => ({type: String(l.Name).slice(0, 100), rate: +l.Rate, base: +l.Base, withholding: !!l.IsRetention}));
       if (+it.Discount > 0) item.discount = r2(it.Discount);
       return item;
     }),
@@ -169,11 +216,24 @@ export function crearFacturapi({env, deps, ambiente, errorPac}) {
       return {id: inv.id, uuid: inv.uuid || '', fecha: (inv.stamp && inv.stamp.date) || inv.date || '', xml: await x.text()};
     },
 
+    async retencion(ret, rfc) {
+      const org = await organizacion(rfc, false);
+      const k = await llaveOrg(org, ambiente);
+      const r = await llamar(k, 'retentions', {method: 'POST', body: JSON.stringify(aRetencionFacturapi(ret))});
+      if (!r.ok) throw await falla(r, 'Facturapi rechazó la constancia de retenciones: ');
+      const rt = await r.json();
+      const x = await llamar(k, `retentions/${encodeURIComponent(rt.id)}/xml`, {method: 'GET', json: false});
+      if (!x.ok) throw Object.assign(new Error('Se timbró la constancia, pero no se pudo descargar el XML. Búscala en Facturapi con el folio ' + (rt.uuid || rt.id)), {publico: true, status: 502});
+      // El prefijo "ret:" indica que se cancela en /retentions y no en /invoices
+      return {id: 'ret:' + rt.id, uuid: rt.uuid || '', fecha: (rt.stamp && rt.stamp.date) || rt.date || '', xml: await x.text()};
+    },
+
     async cancelar({id, motivo, sustituye, timbre}) {
       const org = await organizacion(timbre.rfc, false);
       const k = await llaveOrg(org, timbre.ambiente || ambiente);
       const q = `motive=${motivo}` + (sustituye ? `&substitution=${encodeURIComponent(sustituye)}` : '');
-      const r = await llamar(k, `invoices/${encodeURIComponent(id)}?${q}`, {method: 'DELETE'});
+      const ruta = id.startsWith('ret:') ? 'retentions/' + encodeURIComponent(id.slice(4)) : 'invoices/' + encodeURIComponent(id);
+      const r = await llamar(k, `${ruta}?${q}`, {method: 'DELETE'});
       if (!r.ok) throw await falla(r, 'Facturapi no pudo cancelar: ');
       const inv = await r.json().catch(() => ({}));
       const pend = inv.cancellation_status === 'pending' || (inv.cancellation && inv.cancellation.status === 'pending');

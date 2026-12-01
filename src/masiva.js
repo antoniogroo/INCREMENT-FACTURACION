@@ -290,7 +290,7 @@ function dryPLAT() {
     const tIsr = tiene ? (T[tipoS] || 0) : 0.20, tIva = tiene ? 0.08 : 0.16;
     const isr = r2(base * tIsr), iva = r2(base * tIva), tot = r2(isr + iva);
     if (String(r.Total_Retenido_Esperado || '').trim() !== '') { const diff = r2(tot - num(r.Total_Retenido_Esperado)); if (Math.abs(diff) > tol + 1e-9) addErr(errs, `La retención calculada (${money(tot)}) no cuadra con la esperada (${money(num(r.Total_Retenido_Esperado))}).`, 'socios', r, 'Total_Retenido_Esperado'); }
-    const R = {cve: '26', desc: '', rfc: tiene ? rfc : 'XAXX010101000', curp: tiene ? '' : curp, nombre: String(r.Nombre || '').toUpperCase().trim(), cp, mesIni: pad(mi || 1), mesFin: pad(mf || mi || 1), ejercicio: String(ej), montoOp: f2(base), montoExent: '0', imps: [{imp: '001', base: f2(base), monto: f2(isr), tipo: '05'}, {imp: '002', base: f2(base), monto: f2(iva), tipo: '01'}]};
+    const R = {cve: '26', desc: '', rfc: tiene ? rfc : 'XAXX010101000', curp: tiene ? '' : curp, nombre: String(r.Nombre || '').toUpperCase().trim(), cp, mesIni: pad(mi || 1), mesFin: pad(mf || mi || 1), ejercicio: String(ej), montoOp: f2(base), montoExent: '0', imps: [{imp: '001', base: f2(base), monto: f2(isr), tipo: '04'}, {imp: '002', base: f2(base), monto: f2(iva), tipo: '01'}]};
     docs.push({key: `${R.nombre || 'Fila ' + (r._i + 2)}`, rows: [{sec: 'socios', i: r._i}], ok: !errs.length, errs, warns, note: `ISR ${r2(tIsr * 100)}% ${money(isr)} · IVA ${r2(tIva * 100)}% ${money(iva)}`, R, isr, iva, base, sinRfc: !tiene, resumen: `${tiene ? rfc : 'Sin RFC'} · ret. ${money(tot)}`});
   });
   const ok = docs.filter(d => d.ok);

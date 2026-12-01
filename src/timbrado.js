@@ -33,6 +33,8 @@ async function pacEstado(forzar) {
 const csdDe = rfc => PAC.estado && PAC.estado.ok ? (PAC.estado.csd || []).find(c => c.rfc === String(rfc || '').toUpperCase()) : null;
 const modoTimbrado = () => { const em = EM(); return !esDemo() && em && csdDe(em.rfc) ? PAC.estado.ambiente : 'demo'; };
 const pacNombre = () => ({facturapi: 'Facturapi', facturama: 'Facturama'})[(PAC.estado || {}).proveedor] || 'el PAC';
+/* Texto para las confirmaciones de emisión según el modo real */
+const textoModo = () => { if (pacCfg() && !esDemo() && S.acct && !PAC.estado) { pacEstado(); return 'Se timbrará con el PAC si tu emisor tiene CSD cargado (Perfil fiscal → Timbrado ante el SAT).'; } const m = modoTimbrado(); return m === 'produccion' ? `Se timbrará con ${pacNombre()} y tendrá validez ante el SAT. Los timbres se consumen al emitir.` : m === 'pruebas' ? `Se timbrará en el ambiente de pruebas de ${pacNombre()}: sin validez fiscal y sin consumir timbres.` : 'Modo demostración: el folio fiscal se genera localmente y no tiene validez ante el SAT hasta que cargues tu CSD en Perfil fiscal.'; };
 const MODO_TXT = {demo: ['Demostración', 'sin validez fiscal', 'warn'], pruebas: ['Pruebas del PAC', 'sandbox, sin validez fiscal', 'warn'], produccion: ['Producción', 'válido ante el SAT', 'ok']};
 
 /* ---------- Carga del CSD ---------- */
@@ -118,9 +120,13 @@ VIEWS.perfil = () => _perfilPac().replace(/<section class="block"><h2>Timbrado a
 
 /* ---------- Comprobante en el formato del PAC (Facturama, CFDI 4.0) ---------- */
 const IMP_NOM = {'001': 'ISR', '002': 'IVA', '003': 'IEPS'};
+const conFacturapi = () => (PAC.estado || {}).proveedor === 'facturapi';
+const localesDe = d => (d.locales || []).filter(l => l && (num(l.pct) > 0 || isSet(l.importe)));
 function noSoportadoPac(d) {
-  if (d.cp && (PAC.estado || {}).proveedor !== 'facturapi') return 'La Carta Porte se timbra desde Folia solo con Facturapi. Con tu PAC actual emítela en su portal.';
-  if ((d.locales || []).length) return 'Los impuestos locales todavía no se timbran con el PAC desde Folia.';
+  if (d.cp && !conFacturapi()) return 'La Carta Porte se timbra desde Folia solo con Facturapi. Con tu PAC actual emítela en su portal.';
+  const L = localesDe(d);
+  if (L.length && !conFacturapi()) return 'Los impuestos locales se timbran desde Folia solo con Facturapi. Con tu PAC actual emite este comprobante en su portal.';
+  if (L.some(l => isSet(l.base) || isSet(l.importe) || !num(l.pct))) return 'Para timbrar, los impuestos locales deben calcularse con su tasa: quita la base o el importe capturados a mano.';
   if (!['I', 'E', 'T'].includes(d.tipo)) return 'Este tipo de comprobante todavía no se timbra con el PAC desde Folia.';
   return '';
 }
@@ -136,6 +142,9 @@ function aFacturama(d, em) {
     if (c.noIdent) it.IdentificationNumber = c.noIdent;
     if (l.desc > 0) it.Discount = r2(l.desc);
     if (taxes.length) it.Taxes = taxes;
+    // Impuestos locales (implocal): el PAC los aplica concepto por concepto sobre su importe menos descuento
+    const L = localesDe(d);
+    if (L.length && d.tipo !== 'T') it.LocalTaxes = L.map(x => ({Name: x.nombre || 'Impuesto local', Rate: num(x.pct) / 100, Base: r2(l.importe - l.desc), IsRetention: x.tipo === 'Retenido'}));
     return it;
   });
   const o = {CfdiType: d.tipo, Currency: d.moneda, ExpeditionPlace: d.lugarExp, Folio: String(d.folio), Exportation: d.exportacion || '01',
@@ -184,7 +193,8 @@ function revisarTimbrado(xml, d, uuid) {
   if (!comp || !tfd) return ['El PAC no devolvió un XML con timbre fiscal.'];
   if ((tfd.getAttribute('UUID') || '').toUpperCase() !== String(uuid).toUpperCase()) dif.push('El UUID del XML no coincide con la respuesta del PAC.');
   const tot = num(comp.getAttribute('Total')), esperado = calcDoc(d).total;
-  if (Math.abs(tot - esperado) > 0.011) dif.push(`El total timbrado (${money(tot, d.moneda)}) no coincide con el capturado (${money(esperado, d.moneda)}).`);
+  const tol = 0.011 + (localesDe(d).length ? 0.01 * d.conceptos.length * localesDe(d).length : 0);   // redondeo por concepto
+  if (Math.abs(tot - esperado) > tol) dif.push(`El total timbrado (${money(tot, d.moneda)}) no coincide con el capturado (${money(esperado, d.moneda)}).`);
   if (d.cp) {
     const cp = x.getElementsByTagNameNS('*', 'CartaPorte')[0];
     if (!cp) dif.push('El XML timbrado no trae el complemento Carta Porte.');
@@ -208,10 +218,74 @@ emitirDraft = async function (d, o = {}) {
   const fecha = (res.xml.match(/FechaTimbrado="([^"]+)"/) || [])[1] || res.fecha || nowLocal();
   return _emitirPac(d, Object.assign({}, o, {timbre: {uuid: res.uuid, fecha, xml: res.xml, pac: {id: res.id, ambiente: res.ambiente, proveedor: res.proveedor}}}));
 };
-/* Pagos y retenciones: todavía no se timbran con el PAC; no se mezclan comprobantes reales con demostración */
-const bloqueaReal = tipo => { const m = modoTimbrado(); if (m !== 'demo') throw new Error(`${tipo} todavía no se timbra con el PAC desde Folia. Emítelo en el portal de tu PAC mientras se agrega.`); };
-const _emitirPagoPac = emitirPago; emitirPago = async function (P) { await pacEstado(); bloqueaReal('El complemento de pagos'); return _emitirPagoPac(P); };
-if (typeof emitirRet === 'function') { const _emitirRetPac = emitirRet; emitirRet = async function (R) { await pacEstado(); bloqueaReal('La constancia de retenciones'); return _emitirRetPac(R); }; }
+/* ---------- Complemento de pagos 2.0 ---------- */
+/* Mismo criterio que la Carta Porte: se manda el nodo pago20 que Folia ya arma (y muestra), convertido a objeto con
+   los nombres del SAT. La función lo traduce al formato del PAC. */
+const PAGO_NUM = new Set(['Monto', 'TipoCambioP', 'EquivalenciaDR', 'NumParcialidad', 'ImpSaldoAnt', 'ImpPagado', 'ImpSaldoInsoluto', 'BaseDR', 'ImporteDR', 'TasaOCuotaDR']);
+function datosPagos(xml) {
+  const doc = new DOMParser().parseFromString(`<r xmlns:pago20="http://www.sat.gob.mx/Pagos20">${xml}</r>`, 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error('No se pudo preparar el complemento de pago para el PAC.');
+  const at = el => { const o = {}; for (const a of el.attributes) o[a.name] = PAGO_NUM.has(a.name) ? Number(a.value) : a.value; return o; };
+  const hijos = (el, n) => [...el.children].filter(x => x.localName === n);
+  return [...doc.getElementsByTagNameNS('*', 'Pago')].map(p => Object.assign(at(p), {
+    DoctoRelacionado: hijos(p, 'DoctoRelacionado').map(dr => {
+      const o = at(dr), imp = hijos(dr, 'ImpuestosDR')[0];
+      o.Impuestos = imp ? [...imp.getElementsByTagNameNS('*', 'TrasladoDR')].map(t => Object.assign(at(t), {Retencion: false}))
+        .concat([...imp.getElementsByTagNameNS('*', 'RetencionDR')].map(t => Object.assign(at(t), {Retencion: true}))) : [];
+      return o;
+    }),
+  }));
+}
+function aPagoPac(b, em) {
+  const {d} = b, r = d.receptor;
+  return {CfdiType: 'P', Serie: d.serie, Folio: String(d.folio), ExpeditionPlace: d.lugarExp, Currency: 'XXX', Exportation: '01',
+    Issuer: {Rfc: em.rfc.toUpperCase(), Name: em.nombre, FiscalRegime: em.regimen},
+    Receiver: {Rfc: r.rfc.toUpperCase(), Name: r.nombre, CfdiUse: 'CP01', FiscalRegime: r.regimen, TaxZipCode: r.cp},
+    Pagos: datosPagos(b.xml)};
+}
+const _emitirPagoPac = emitirPago;
+emitirPago = async function (P, o = {}) {
+  await pacEstado();
+  if (o.timbre || modoTimbrado() === 'demo') return _emitirPagoPac(P, o);
+  if (!conFacturapi()) throw new Error('El complemento de pagos se timbra desde Folia solo con Facturapi. Con tu PAC actual emítelo en su portal.');
+  const b = buildPago(P), em = EM(), amb = PAC.estado.ambiente;
+  // Solo se pagan facturas con folio fiscal real del mismo ambiente (o importadas de otro sistema): el SAT rechaza las demás
+  const malas = b.sel.filter(({c}) => !c.externo && (!c.pac || c.pac.ambiente !== amb)).map(({c}) => c.serie + c.folio);
+  if (malas.length) throw new Error(`${malas.join(', ')} ${malas.length > 1 ? 'se emitieron' : 'se emitió'} ${amb === 'produccion' ? 'sin validez fiscal (demostración o pruebas)' : 'en modo demostración'}: su folio fiscal no existe ante el PAC y no puede llevar complemento de pago.`);
+  const res = await pacLlamar('timbrar', {cfdi: aPagoPac(b, em)});
+  const dif = revisarTimbrado(res.xml, b.d, res.uuid);
+  const x = new DOMParser().parseFromString(res.xml, 'application/xml'), pg = x.getElementsByTagNameNS('*', 'Pago')[0];
+  if (!pg) dif.push('El XML timbrado no trae el complemento de pagos.');
+  else if (Math.abs(num(pg.getAttribute('Monto')) - num(P.monto)) > 0.011) dif.push(`El monto timbrado (${money(num(pg.getAttribute('Monto')))}) no coincide con el capturado (${money(num(P.monto))}).`);
+  if (dif.length) bitaLog({fuente: 'timbrado', sev: 'warn', origen: `Pagos · ${b.d.serie}${b.d.folio}`, ref: res.uuid, code: 'DIFERENCIA_PAC', diag: dif.join(' ') + ' Revisa el complemento y, si es necesario, cancélalo.'});
+  const fecha = (res.xml.match(/FechaTimbrado="([^"]+)"/) || [])[1] || res.fecha || nowLocal();
+  return _emitirPagoPac(P, Object.assign({}, o, {built: b, timbre: {uuid: res.uuid, fecha, xml: res.xml, pac: {id: res.id, ambiente: res.ambiente, proveedor: res.proveedor}}}));
+};
+
+/* ---------- CFDI de retenciones 2.0 ---------- */
+function aRetencionPac(R, em) {
+  const rfc = R.rfc.toUpperCase().trim(), cli = S.clientes.find(c => String(c.rfc).toUpperCase() === rfc);
+  const regimen = rfc === 'XAXX010101000' ? '616' : R.regimen || (cli && cli.regimen);
+  if (!regimen) throw new Error(`Para timbrar la constancia, guarda a ${rfc} en Clientes con su régimen fiscal.`);
+  if (R.imps.some(m => !['01', '02', '03', '04'].includes(m.tipo))) throw new Error('Revisa el tipo de pago de cada impuesto retenido (catálogo de Retenciones 2.0).');
+  return {Issuer: {Rfc: em.rfc.toUpperCase()}, CveRetenc: R.cve, DescRetenc: R.cve === '25' ? R.desc : '',
+    Receptor: {Rfc: rfc, Nombre: R.nombre.toUpperCase().trim(), Regimen: regimen, CodigoPostal: R.cp, Email: (cli && cli.email) || ''},
+    Periodo: {MesIni: +R.mesIni, MesFin: +R.mesFin, Ejercicio: +R.ejercicio},
+    Totales: {MontoTotOperacion: num(R.montoOp), MontoTotExent: num(R.montoExent), ImpRetenidos: R.imps.map(m => ({BaseRet: num(m.base), Impuesto: m.imp, MontoRet: num(m.monto), TipoPagoRet: m.tipo}))}};
+}
+if (typeof emitirRet === 'function') {
+  const _emitirRetPac = emitirRet;
+  emitirRet = async function (R, o = {}) {
+    await pacEstado();
+    if (o.timbre || modoTimbrado() === 'demo') return _emitirRetPac(R, o);
+    if (!conFacturapi()) throw new Error('La constancia de retenciones se timbra desde Folia solo con Facturapi. Con tu PAC actual emítela en su portal.');
+    const res = await pacLlamar('retencion', {ret: aRetencionPac(R, EM())});
+    const x = new DOMParser().parseFromString(res.xml, 'application/xml'), tfd = x.getElementsByTagNameNS('*', 'TimbreFiscalDigital')[0];
+    if (!tfd || (tfd.getAttribute('UUID') || '').toUpperCase() !== String(res.uuid).toUpperCase()) bitaLog({fuente: 'timbrado', sev: 'warn', origen: 'Retenciones', ref: res.uuid, code: 'DIFERENCIA_PAC', diag: 'El XML de la constancia no coincide con la respuesta del PAC.'});
+    const fecha = (res.xml.match(/FechaTimbrado="([^"]+)"/) || [])[1] || res.fecha || nowLocal();
+    return _emitirRetPac(R, Object.assign({}, o, {timbre: {uuid: res.uuid, fecha, xml: res.xml, pac: {id: res.id, ambiente: res.ambiente, proveedor: res.proveedor}}}));
+  };
+}
 
 /* Cancelación real: primero el PAC; si acepta, se actualiza el estado local */
 const _doCancelPac = A.doCancel;

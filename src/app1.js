@@ -391,7 +391,7 @@ function review() {
   <label class="check"><input type="checkbox" id="ck1"> Verifiqué RFC, nombre, régimen y código postal del receptor contra su Constancia de Situación Fiscal.</label>
   <label class="check"><input type="checkbox" id="ck2"> Confirmo que la operación es real y los conceptos describen lo que se ${d.tipo === 'T' ? 'traslada' : 'vende o cobra'} (CFF art. 29-A).</label>
   ${v.W.some(w => !w.exc) ? '<label class="check"><input type="checkbox" id="ck3"> Leí las advertencias y quiero continuar.</label>' : ''}
-  <p class="muted small">Modo demostración: el folio fiscal se genera localmente y no tiene validez ante el SAT hasta que conectes un PAC con tu CSD.</p>
+  <p class="muted small">${typeof textoModo === 'function' ? textoModo() : 'Modo demostración: el folio fiscal se genera localmente y no tiene validez ante el SAT hasta que conectes un PAC con tu CSD.'}</p>
   ${d.sustituye ? `<div class="alert warn"><span>Al emitir, se cancelará ${esc((S.cfdis.find(x => x.id === d.sustituye) || {}).serie || '')}${esc((S.cfdis.find(x => x.id === d.sustituye) || {}).folio || '')} con motivo 01.</span></div>` : ''}
   <footer class="mf"><span class="muted small grow"><kbd>Ctrl</kbd><kbd>Enter</kbd> emite cuando marcas las confirmaciones</span><button class="btn ghost" data-a="close">Volver a editar</button><button class="btn" data-a="emitir">Emitir CFDI</button></footer>`);
 }

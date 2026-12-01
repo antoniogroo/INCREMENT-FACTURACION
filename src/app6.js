@@ -28,9 +28,9 @@ emitirDraft = async function (d, o = {}) {
   return rec;
 };
 const _emitirPagoF = emitirPago;
-emitirPago = async function (P) { const rec = await _emitirPagoF(P); rec.sat = satConsulta(rec); await saveRec('cfdi', rec); return rec; };
+emitirPago = async function (P, o) { const rec = await _emitirPagoF(P, o); rec.sat = satConsulta(rec); await saveRec('cfdi', rec); return rec; };
 const _emitirRetF2 = emitirRet;
-emitirRet = async function (R) { const rec = await _emitirRetF2(R); rec.sat = satConsulta(rec); await saveRec('cfdi', rec); return rec; };
+emitirRet = async function (R, o) { const rec = await _emitirRetF2(R, o); rec.sat = satConsulta(rec); await saveRec('cfdi', rec); return rec; };
 
 /* Lote: guardar serie y folio de lo que falle para reservarlo o liberarlo */
 const _emitirLoteF2 = emitirLote;

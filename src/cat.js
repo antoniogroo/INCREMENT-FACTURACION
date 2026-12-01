@@ -125,7 +125,8 @@ const CAT = {
     ['13','Pagos realizados a favor de residentes en el extranjero'],['14','Dividendos o utilidades distribuidas'],
     ['16','Intereses'],['20','Obtención de premios'],['26','Servicios mediante plataformas tecnológicas'],['25','Otro tipo de retenciones']
   ],
-  tipoPagoRet: [['01','Pago definitivo IVA'],['02','Pago definitivo ISR'],['03','Pago definitivo IEPS'],['04','Pago provisional IVA'],['05','Pago provisional ISR'],['06','Pago provisional IEPS']],
+  // Retenciones 2.0 (catRetenciones:c_TipoPagoRet). La versión 1.0 usaba otras claves (05 = provisional ISR).
+  tipoPagoRet: [['01','Pago definitivo IVA'],['02','Pago definitivo IEPS'],['03','Pago definitivo ISR'],['04','Pago provisional ISR']],
   impuesto: [['001','ISR'],['002','IVA'],['003','IEPS']]
 };
 
