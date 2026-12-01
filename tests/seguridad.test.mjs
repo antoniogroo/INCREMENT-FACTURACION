@@ -29,7 +29,7 @@ console.error = (...a) => logs.push(a.join(' '));
 const deps = {
   env: {FOLIA_ORIGINS: 'https://app.ejemplo.mx', FACTURAMA_USUARIO: 'u', FACTURAMA_PASSWORD: 'p'}, leerCertificado,
   getUser: async jwt => ({tokA: {id: 'A'}, tokB: {id: 'B'}})[jwt] || null,
-  db: {csd: {list: async (o, a) => filas.csd.filter(r => r.owner === o && r.ambiente === a), upsert: async r => { filas.csd = filas.csd.filter(x => !(x.owner === r.owner && x.rfc === r.rfc)).concat([r]); }},
+  db: {csd: {list: async (o, a) => filas.csd.filter(r => r.owner === o && r.ambiente === a), otros: async (o, rfc) => filas.csd.filter(r => r.rfc === rfc && r.owner !== o).length, borrar: async (o, rfc) => { filas.csd = filas.csd.filter(r => !(r.owner === o && r.rfc === rfc)); }, upsert: async r => { filas.csd = filas.csd.filter(x => !(x.owner === r.owner && x.rfc === r.rfc)).concat([r]); }},
        timbres: {insert: async r => filas.timbres.push(r), get: async (o, id) => filas.timbres.find(t => t.owner === o && t.pac_id === id) || null, update: async (o, id, c) => Object.assign(filas.timbres.find(t => t.pac_id === id), c)}},
   fetch: async (url, opt) => {
     assert.equal(opt.headers.Authorization, 'Basic ' + Buffer.from('u:p').toString('base64'));
@@ -66,5 +66,8 @@ await prueba('con Facturama, pagos, retenciones e impuestos locales se rechazan'
 await prueba('otro usuario no puede cancelar lo ajeno', async () => assert.equal((await pedir({accion: 'cancelar', pacId: 'F1', motivo: '02'}, {jwt: 'tokB'})).status, 404));
 await prueba('motivo 01 exige el UUID sustituto', async () => assert.equal((await pedir({accion: 'cancelar', pacId: 'F1', motivo: '01'})).status, 400));
 await prueba('el dueño cancela', async () => assert.equal((await pedir({accion: 'cancelar', pacId: 'F1', motivo: '02'})).status, 200));
+await prueba('al eliminar el emisor se retira su CSD de Facturama', async () => {
+  const r = await pedir({accion: 'csd_borrar', rfc: 'EKU9003173C9'}); assert.equal(r.status, 200); assert.equal(r.j.retirado, true); assert.equal(filas.csd.length, 0);
+});
 await prueba('los registros de error nunca llevan el CSD ni la contraseña', () => assert.ok(!logs.join(' ').includes('12345678a')));
 console.log(`\n${ok} pruebas correctas`);

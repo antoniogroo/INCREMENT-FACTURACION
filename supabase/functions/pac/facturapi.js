@@ -216,6 +216,13 @@ export function crearFacturapi({env, deps, ambiente, errorPac}) {
       return {id: inv.id, uuid: inv.uuid || '', fecha: (inv.stamp && inv.stamp.date) || inv.date || '', xml: await x.text()};
     },
 
+    async borrarCsd(rfc) {
+      const fila = await deps.db.orgs.get('facturapi', rfc);
+      if (!fila || !fila.org_id) return;
+      const r = await llamar(userKey, `organizations/${encodeURIComponent(fila.org_id)}/certificate`, {method: 'DELETE'});
+      if (!r.ok && r.status !== 404) throw await falla(r, 'Facturapi no retiró el CSD: ');
+    },
+
     async retencion(ret, rfc) {
       const org = await organizacion(rfc, false);
       const k = await llaveOrg(org, ambiente);

@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")"
 ALL=$(mktemp)
 trap 'rm -f "$ALL"' EXIT
-cat seguridad0.js cat.js catsat.js ccpsat.js catapply.js storage.js core.js pdf.js xlsx.js app1.js zf.js app2.js masiva.js bita.js app3.js app4.js app5.js series.js sat.js app6.js geo.js taxes.js catsat2.js ccp.js combo.js xlsread.js unidad.js mejoras.js impuestos.js formal.js cobros.js mapas.js pesos.js pdfcfdi.js mercancias.js vistaprevia.js borrador.js confirmacion.js certsat.js timbrado.js seguridad.js sencillo.js ayuda.js > "$ALL"
+cat seguridad0.js cat.js catsat.js ccpsat.js catapply.js storage.js core.js pdf.js xlsx.js app1.js zf.js app2.js masiva.js bita.js app3.js app4.js app5.js series.js sat.js app6.js geo.js taxes.js catsat2.js ccp.js combo.js xlsread.js unidad.js mejoras.js impuestos.js formal.js cobros.js mapas.js pesos.js pdfcfdi.js mercancias.js vistaprevia.js borrador.js confirmacion.js certsat.js timbrado.js emisorbaja.js seguridad.js sencillo.js ayuda.js > "$ALL"
 
 # ---- Sitio independiente: documento HTML completo + folia.config.js opcional ----
 OUT=..

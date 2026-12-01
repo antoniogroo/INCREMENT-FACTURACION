@@ -93,7 +93,7 @@ const deps = {
   env, leerCertificado,
   getUser: async jwt => ({tokA: {id: 'A'}, tokB: {id: 'B'}})[jwt] || null,
   db: {
-    csd: {list: async (o, a) => filas.csd.filter(r => r.owner === o && r.ambiente === a), upsert: async r => { filas.csd = filas.csd.filter(x => !(x.owner === r.owner && x.rfc === r.rfc && x.ambiente === r.ambiente)).concat([r]); }},
+    csd: {list: async (o, a) => filas.csd.filter(r => r.owner === o && r.ambiente === a), otros: async (o, rfc) => filas.csd.filter(r => r.rfc === rfc && r.owner !== o).length, borrar: async (o, rfc) => { filas.csd = filas.csd.filter(r => !(r.owner === o && r.rfc === rfc)); }, upsert: async r => { filas.csd = filas.csd.filter(x => !(x.owner === r.owner && x.rfc === r.rfc && x.ambiente === r.ambiente)).concat([r]); }},
     timbres: {insert: async r => filas.timbres.push(r), get: async (o, id) => filas.timbres.find(t => t.owner === o && t.pac_id === id) || null, update: async (o, id, c) => Object.assign(filas.timbres.find(t => t.pac_id === id), c)},
     orgs: {get: async (p, rfc) => filas.orgs.find(r => r.proveedor === p && r.rfc === rfc) || null, upsert: async r => { const i = filas.orgs.findIndex(x => x.proveedor === r.proveedor && x.rfc === r.rfc); if (i >= 0) Object.assign(filas.orgs[i], r); else filas.orgs.push(Object.assign({}, r)); }},
   },
@@ -107,6 +107,7 @@ const deps = {
     if (m === 'PUT' && ruta === 'organizations/org_1/legal') { const b = JSON.parse(opt.body); assert.equal(b.tax_system, '601'); assert.equal(b.address.zip, '64000'); return json({id: 'org_1'}); }
     if (m === 'PUT' && ruta === 'organizations/org_1/certificate') { assert.ok(opt.body instanceof FormData); const bien = opt.body.get('password') === '12345678a'; return bien ? json({id: 'org_1'}) : json({message: 'La contraseña de la llave privada es incorrecta'}, 400); }
     if (m === 'GET' && ruta === 'organizations/org_1/apikeys/test') return json(TEST);
+    if (m === 'DELETE' && ruta === 'organizations/org_1/certificate') return json({id: 'org_1'});
     if (m === 'PUT' && ruta === 'organizations/org_1/apikeys/live') return json(LIVE);
     if (ruta.startsWith('invoices')) assert.ok([`Bearer ${TEST}`, `Bearer ${LIVE}`].includes(auth), 'las facturas usan la llave de la organización');
     if (m === 'POST' && ruta === 'invoices') { const b = JSON.parse(opt.body); if (b.type === 'P') assert.equal(b.complements[0].type, 'pago'); else assert.equal(b.items[0].product.tax_included, false); if (b.type === 'T') assert.equal(b.complements[0].data.IdCCP, CP.IdCCP); return json({id: 'inv_1', uuid: 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE', status: 'valid', total: 1160, stamp: {date: '2026-11-30T18:00:00'}}); }
@@ -175,6 +176,17 @@ await prueba('en producción crea la llave Live una vez y la guarda cifrada', as
   assert.equal((await pedir({accion: 'timbrar', cfdi: base})).status, 200);
   assert.equal(llamadas.filter(l => l.includes('apikeys/live')).length, 1, 'no se crea una llave nueva en cada factura');
   delete env.PAC_AMBIENTE;
+});
+await prueba('al eliminar un emisor: el CSD ajeno se conserva y el propio se retira del PAC', async () => {
+  filas.csd.push({owner: 'B', rfc: 'EKU9003173C9', ambiente: 'pruebas', no_certificado: '1'});
+  llamadas.length = 0;
+  let r = await pedir({accion: 'csd_borrar', rfc: 'EKU9003173C9'});
+  assert.equal(r.status, 200); assert.equal(r.j.retirado, false, 'B también lo usa'); assert.ok(!llamadas.some(l => l.includes('certificate')));
+  assert.ok(!filas.csd.some(c => c.owner === 'A'), 'se borran los dos ambientes de A'); assert.ok(filas.csd.some(c => c.owner === 'B'));
+  r = await pedir({accion: 'csd_borrar', rfc: 'EKU9003173C9'}, 'tokB');
+  assert.equal(r.j.retirado, true); assert.deepEqual(llamadas, ['DELETE organizations/org_1/certificate sk_user']);
+  assert.equal((await pedir({accion: 'csd_borrar', rfc: 'EKU9003173C9'}, 'tokB')).j.retirado, false, 'sin CSD propio no toca el PAC');
+  assert.equal((await pedir({accion: 'csd_borrar', rfc: 'malo'})).status, 400);
 });
 await prueba('los registros de error nunca llevan el CSD, la contraseña ni llaves', () => { const t = logs.join(' '); assert.ok(!t.includes('12345678a') && !t.includes('sk_')); });
 console.log(`\n${ok} pruebas correctas`);

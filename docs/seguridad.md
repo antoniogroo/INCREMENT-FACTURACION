@@ -47,7 +47,8 @@ La librería `phpcfdi/finkok` decidió **no** implementar `sign_stamp` porque im
 4. **Límite de timbrado por usuario y día** en la función, para acotar el daño si se roba una sesión.
 5. **Aviso de privacidad** en la página de acceso y en `autofactura.html`.
 6. **Respaldo:** activa los respaldos de Supabase y descarga periódicamente el respaldo JSON de cada cuenta.
-7. **Si se compromete un CSD**, revócalo de inmediato en el portal del SAT y elimínalo del PAC (Facturama: `DELETE api-lite/csds/{rfc}`; Facturapi: `DELETE organizations/{id}/certificate`).
+7. **Al eliminar un emisor** Folia retira su CSD del PAC (si ningún otro usuario de Folia lo usa) y exige respaldo, el RFC y la contraseña de la cuenta. No permite eliminar emisores con comprobantes con validez fiscal (CFF art. 30).
+8. **Si se compromete un CSD**, revócalo de inmediato en el portal del SAT y elimínalo del PAC (Facturama: `DELETE api-lite/csds/{rfc}`; Facturapi: `DELETE organizations/{id}/certificate`).
 
 ## Pruebas
 

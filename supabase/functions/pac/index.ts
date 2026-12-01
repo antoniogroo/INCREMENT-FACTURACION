@@ -16,6 +16,15 @@ const db = {
       const { data, error } = await admin.from("folia_csd").select("rfc, ambiente, no_certificado, vence, nombre").eq("owner", owner).eq("ambiente", ambiente);
       if (error) throw error; return data ?? [];
     },
+    // ¿Otro usuario de Folia tiene cargado el CSD de este RFC? (entonces no se retira del PAC)
+    async otros(owner: string, rfc: string) {
+      const { count, error } = await admin.from("folia_csd").select("rfc", { count: "exact", head: true }).eq("rfc", rfc).neq("owner", owner);
+      if (error) throw error; return count ?? 0;
+    },
+    async borrar(owner: string, rfc: string) {
+      const { error } = await admin.from("folia_csd").delete().eq("owner", owner).eq("rfc", rfc);
+      if (error) throw error;
+    },
     async upsert(row: Record<string, unknown>) {
       const { error } = await admin.from("folia_csd").upsert({ ...row, cargado: new Date().toISOString() }, { onConflict: "owner,rfc,ambiente" });
       if (error) throw error;

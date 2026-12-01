@@ -83,6 +83,19 @@ export async function manejar(req, deps) {
         return respuesta(200, {ok: true, csd: {rfc, ambiente, no_certificado: info.noCertificado, vence: info.hasta, nombre: info.nombre}}, ori);
       }
 
+      case 'csd_borrar': {
+        // Al eliminar un emisor: se borran los registros de su CSD de ESTE usuario (los dos ambientes) y, si ningún otro
+        // usuario de Folia lo usa, se retira también de la bóveda del PAC. Los registros de timbres se conservan.
+        const rfc = String(body.rfc || '').toUpperCase().trim();
+        if (!RFC_RE.test(rfc)) return respuesta(400, {error: 'RFC no válido'}, ori);
+        const mios = (await deps.db.csd.list(user.id, 'pruebas')).concat(await deps.db.csd.list(user.id, 'produccion')).filter(c => c.rfc === rfc);
+        if (!mios.length) return respuesta(200, {ok: true, retirado: false}, ori);
+        const otros = await deps.db.csd.otros(user.id, rfc);
+        if (!otros) await pac.borrarCsd(rfc);
+        await deps.db.csd.borrar(user.id, rfc);
+        return respuesta(200, {ok: true, retirado: !otros}, ori);
+      }
+
       case 'timbrar': {
         const cfdi = body.cfdi;
         const esPago = cfdi && cfdi.CfdiType === 'P';
@@ -160,6 +173,10 @@ function crearFacturama({env, deps, ambiente}) {
       if (!x.ok) throw Object.assign(new Error('Se timbró, pero no se pudo descargar el XML. Búscalo en el PAC con el folio ' + (tfd.Uuid || id)), {publico: true, status: 502});
       const xj = await x.json();
       return {id, uuid: tfd.Uuid || '', fecha: tfd.Date || '', xml: new TextDecoder('utf-8').decode(b64aBytes(xj.Content || ''))};
+    },
+    async borrarCsd(rfc) {
+      const r = await pac('api-lite/csds/' + encodeURIComponent(rfc), {method: 'DELETE'});
+      if (!r.ok && r.status !== 404) throw await falla(r, 'El PAC no retiró el CSD: ');
     },
     async cancelar({id, motivo, sustituye}) {
       const r = await pac(`api-lite/cfdis/${encodeURIComponent(id)}?motive=${motivo}&uuidReplacement=${sustituye ? encodeURIComponent(sustituye) : 'null'}`, {method: 'DELETE'});

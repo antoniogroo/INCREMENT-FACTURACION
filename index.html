@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-/wtyGsdtjJntQigc+QTnj9BzITiXx/zFiHCiIuOXmkY='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VnYVl+uyXgRuHB1NL7RWxbrs10vH7PkNzkfCb+b8z7U='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Facturación CFDI 4.0: ingresos, egresos, traslados, Carta Porte 3.1, complemento de pagos 2.0 y retenciones.">
@@ -2733,7 +2733,7 @@ VIEWS.perfil = () => `<header class="ph"><div><p class="eyebrow">Cuenta de ${esc
   ${!S.emisores.length ? '<div class="alert info"><span>Para empezar, agrega los datos fiscales de quien emite las facturas. Si eres contador, agrega un emisor por cada cliente que atiendes y cambia entre ellos desde el menú.</span></div>' : ''}
   <div class="emgrid">${S.emisores.map(e => `<article class="emcard${EM() && e.id === EM().id ? ' on' : ''}"><p class="eyebrow mono">${esc(e.rfc)}</p><h3>${esc(e.nombre)}</h3><p class="small">Régimen ${esc(e.regimen)} · ${esc(lbl(CAT.regimen, e.regimen))}<br>CP ${esc(e.cp)}${e.frontera ? ' · IVA 8% frontera' : ''}</p>
   <p class="small">${e.csdNo ? `CSD <span class="mono">${esc(e.csdNo)}</span>${e.csdVence ? ' · vence ' + fmtDate(e.csdVence) : ''}` : chip('Sin CSD registrado', 'warn')}</p>
-  <div class="row wrap"><button class="btn sm ghost" data-a="editEm" data-id="${e.id}">Editar</button>${EM() && e.id !== EM().id ? `<button class="btn sm ghost" data-a="useEm" data-id="${e.id}">Usar este emisor</button>` : ''}</div></article>`).join('')}</div>
+  <div class="row wrap"><button class="btn sm ghost" data-a="editEm" data-id="${e.id}">Editar</button>${EM() && e.id !== EM().id ? `<button class="btn sm ghost" data-a="useEm" data-id="${e.id}">Usar este emisor</button>` : ''}<button class="btn sm ghost" data-a="emBaja" data-id="${e.id}" style="margin-left:auto;color:var(--bad)">Eliminar</button></div></article>`).join('')}</div>
   ${EM() ? pdfCustomHTML() : ''}
   <section class="block"><h2>Timbrado ante el SAT</h2><p>Este sistema arma el XML con la estructura del Anexo 20 y revisa las reglas fiscales antes de emitir. Para que un CFDI tenga validez, un Proveedor de Certificación (PAC) autorizado debe sellarlo con tu CSD (.cer y .key) y timbrarlo. En esta versión el timbre es de demostración: el folio fiscal se genera aquí y lleva la marca DEMO.</p></section>
   <section class="block"><h2>Tus datos</h2><p class="muted">${Store.adapter !== Store.primary ? 'La cuenta de ejemplo se guarda solo en este navegador.' : Store.mode === 'db' ? 'Se guardan en una base de datos privada ligada a tu cuenta de Claude: solo tú los ves.' : `Se guardan en ${esc(Store.label)}.`}</p>
@@ -3387,7 +3387,7 @@ function progDraw() { const el = $('#prog'); if (el) el.innerHTML = progHTML(); 
 
 /* ---- Bitácora de errores y validaciones ---- */
 S.bita = []; S.bf = {fuente: '', sev: '', code: '', q: ''};
-const BITA_FUENTE = {xml: 'Carga de XML', excel: 'Excel / lote', timbrado: 'Timbrado', cancelacion: 'Cancelación'};
+const BITA_FUENTE = {xml: 'Carga de XML', excel: 'Excel / lote', timbrado: 'Timbrado', cancelacion: 'Cancelación', perfil: 'Perfil fiscal'};
 let bitaSaveT;
 function bitaLog(e) {
   S.bita.unshift(Object.assign({id: sid(), ts: new Date().toISOString(), sev: 'crit'}, e));
@@ -7633,6 +7633,140 @@ validar = function (d, em) {
   if (modoTimbrado() === 'pruebas') { const i = v.E.findIndex(e => /CSD está vencido/.test(e.m)); if (i >= 0) { const [e] = v.E.splice(i, 1); v.W.push(Object.assign({}, e, {m: e.m + ' (ambiente de pruebas: se permite).'})); } }
   return v;
 };
+/* ============ ELIMINAR UN EMISOR (con verificaciones) ============
+   Bloquea:   comprobantes con validez fiscal (producción). El CFF (art. 30) obliga a conservarlos 5 años y Folia es
+              donde están guardados; se ofrece el respaldo.
+   Exige:     respaldo descargado (si hay datos), aceptar cada consecuencia, escribir el RFC y la contraseña de la cuenta.
+   Hace, en orden: retira el CSD del PAC (si nadie más lo usa), borra comprobantes de demostración/pruebas, recurrentes,
+              logo y sello del PDF, series y folios, el borrador abierto y, al final, el emisor. Si algo falla, se detiene
+              antes de borrar el emisor para que se pueda reintentar. */
+
+function analizarBaja(em) {
+  const cf = S.cfdis.filter(c => c.emisorId === em.id);
+  const reales = cf.filter(c => c.pac && c.pac.ambiente === 'produccion');
+  const cxc = cf.filter(c => c.tipo === 'I' && c.metodo === 'PPD' && c.estado !== 'Cancelado' && c.saldo > 0.009);
+  const mismoRfc = S.emisores.filter(e => e.id !== em.id && String(e.rfc).toUpperCase() === String(em.rfc).toUpperCase());
+  return {
+    cf, reales, cxc, mismoRfc,
+    externos: cf.filter(c => c.externo),
+    pruebas: cf.filter(c => c.pac && c.pac.ambiente !== 'produccion'),
+    demo: cf.filter(c => !c.pac && !c.externo),
+    rec: S.recurrentes.filter(r => r.emisorId === em.id),
+    imgs: Object.keys((S.pdfimg || {})[em.id] || {}),
+    activo: !!EM() && EM().id === em.id,
+    borrador: !!EM() && EM().id === em.id && !!(S.borrador && (S.borrador.draft || S.borrador.pago || S.borrador.ret)),
+    // El CSD se retira del PAC solo si hay timbrado configurado y ningún otro emisor de la cuenta usa ese RFC
+    csd: !!pacCfg() && !esDemo() && !mismoRfc.length && !!(em.csdNo || csdDe(em.rfc)),
+  };
+}
+
+let BAJA = null;   // estado del formulario mientras está abierto
+function respaldoEmisor(em) {
+  const a = analizarBaja(em), F = (S.folReg || {})[em.id] || null;
+  const data = {tipo: 'respaldo-emisor', generado: nowLocal(), emisor: em, comprobantes: a.cf, recurrentes: a.rec, folios: F, imagenesPdf: (S.pdfimg || {})[em.id] || {}};
+  const blob = new Blob([JSON.stringify(data, null, 1)], {type: 'application/json'});
+  const u = URL.createObjectURL(blob), link = Object.assign(document.createElement('a'), {href: u, download: `respaldo_${em.rfc}_${nowLocal().slice(0, 10)}.json`});
+  document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+}
+
+function abrirBaja(id) {
+  const em = S.emisores.find(e => e.id === id); if (!em) return;
+  const a = analizarBaja(em), cuenta = (n, s, p) => `${n} ${n === 1 ? s : p}`;
+  BAJA = {id, respaldo: false};
+  const cab = `<header class="mh"><div><p class="eyebrow mono">${esc(em.rfc)}</p><h3>Eliminar emisor · ${esc(em.nombre)}</h3></div><button class="x" data-a="bajaCerrar" aria-label="Cerrar">×</button></header>`;
+  if (a.reales.length) {
+    openModal(`${cab}<div class="alert bad"><span><b>No se puede eliminar.</b> Este emisor tiene ${cuenta(a.reales.length, 'comprobante timbrado', 'comprobantes timbrados')} con validez ante el SAT. La ley obliga a conservarlos al menos 5 años (Código Fiscal de la Federación, art. 30) y Folia es donde están guardados.</span></div>
+      <p class="small">Si ya no lo atiendes, simplemente deja de usarlo: cambia a otro emisor desde el menú. Si de todos modos quieres sacar sus datos, descarga el respaldo.</p>
+      <footer class="mf"><button class="btn ghost" data-a="bajaRespaldo">Descargar respaldo de este emisor</button><button class="btn" data-a="bajaCerrar">Entendido</button></footer>`);
+    return;
+  }
+  const filas = [
+    [cuenta(a.demo.length, 'comprobante de demostración', 'comprobantes de demostración'), a.demo.length],
+    [cuenta(a.pruebas.length, 'comprobante de pruebas del PAC', 'comprobantes de pruebas del PAC'), a.pruebas.length],
+    [cuenta(a.externos.length, 'XML importado de otro sistema', 'XML importados de otro sistema'), a.externos.length],
+    [cuenta(a.rec.length, 'factura recurrente programada', 'facturas recurrentes programadas'), a.rec.length],
+    ['Logo y sello del PDF', a.imgs.length],
+    ['Series y folios de este emisor', 1],
+    ['El borrador que tienes abierto', a.borrador],
+  ].filter(f => f[1]);
+  const avisos = [];   // [id, texto] → cada uno se debe aceptar
+  if (a.cxc.length) avisos.push(['cxc', `Tiene ${cuenta(a.cxc.length, 'factura por cobrar', 'facturas por cobrar')} (${money(a.cxc.reduce((s, c) => s + c.saldo, 0))}). Se pierde su control de cobranza y no podrás emitir sus complementos de pago desde Folia.`]);
+  if (a.externos.length) avisos.push(['ext', 'Los XML importados se borran de Folia. Los originales siguen en el SAT y en el sistema donde se emitieron.']);
+  if (a.csd) avisos.push(['csd', `Se retirará el CSD de ${em.rfc} del PAC. Para volver a timbrar con este RFC tendrás que cargarlo otra vez.`]);
+  if (a.mismoRfc.length) avisos.push(['dup', `Otro emisor de tu cuenta usa el mismo RFC (${em.rfc}): su CSD en el PAC se conserva.`]);
+  if (a.activo) avisos.push(['act', S.emisores.length > 1 ? 'Es el emisor que estás usando: Folia cambiará al siguiente de la lista.' : 'Es tu único emisor: no podrás facturar hasta agregar otro.']);
+  const conDatos = a.cf.length || a.rec.length;
+  const pideClave = !esDemo();
+  openModal(`${cab}
+    <p>Se borrará de forma <b>permanente</b>:</p>
+    <ul class="small">${filas.map(f => `<li>${esc(f[0])}</li>`).join('')}</ul>
+    ${a.cf.length ? '' : '<p class="muted small">No tiene comprobantes.</p>'}
+    <p class="muted small">Tus clientes, productos y demás emisores no cambian.</p>
+    ${conDatos ? `<div class="row wrap" style="margin:.6rem 0"><button class="btn ghost" data-a="bajaRespaldo">1. Descargar respaldo de este emisor</button><span class="small" id="baja_resp">${chip('Pendiente', 'warn')}</span></div>` : ''}
+    ${avisos.map(([k, t]) => `<label class="check"><input type="checkbox" data-baja="${k}"> ${esc(t)}</label>`).join('')}
+    <div class="grid2">
+      <div class="fld"><label for="baja_rfc">Escribe el RFC <b class="mono">${esc(em.rfc)}</b> para confirmar</label><input id="baja_rfc" class="mono up" maxlength="13" autocomplete="off" spellcheck="false"></div>
+      ${pideClave ? '<div class="fld"><label for="baja_pass">Contraseña de tu cuenta</label><input type="password" id="baja_pass" autocomplete="current-password"></div>' : ''}
+    </div>
+    <p class="ferr" id="baja_err" hidden></p>
+    <footer class="mf"><button class="btn ghost" data-a="bajaCerrar">Cancelar</button><button class="btn danger" data-a="bajaOk">Eliminar definitivamente</button></footer>`);
+}
+
+async function verificarClave(pass) {
+  if (esDemo()) return true;
+  if (!pass) throw new Error('Escribe la contraseña de tu cuenta.');
+  if (AuthHooks) { try { await AuthHooks.signIn({email: S.user.email, password: pass}); return true; } catch (e) { throw new Error(e && e.limite ? 'Demasiados intentos. Espera unos minutos.' : 'La contraseña no es correcta.'); } }
+  if (S.user.hash && S.user.hash === await sha256(S.user.salt + ':' + pass)) return true;
+  throw new Error('La contraseña no es correcta.');
+}
+
+async function ejecutarBaja(em, a) {
+  // 1. CSD en el PAC: primero, para no dejarlo huérfano si después algo falla
+  if (a.csd) await pacLlamar('csd_borrar', {rfc: em.rfc.toUpperCase()});
+  // 2. Datos del emisor (el emisor se borra al final)
+  for (const c of a.cf) await delRec('cfdi', c.id);
+  for (const r of a.rec) await delRec('recurrente', r.id);
+  for (const slot of a.imgs) await Store.del(docId('pdfimg', em.id + '_' + slot)).catch(() => {});
+  if (S.pdfimg) delete S.pdfimg[em.id];
+  await Store.del(docId('folios', em.id)).catch(() => {}); if (S.folReg) delete S.folReg[em.id];
+  if (a.activo) { S.draft = null; S.pago = null; S.ret = null; if (typeof borrarBorrador === 'function') await borrarBorrador(); }
+  // 3. El emisor
+  await delRec('emisor', em.id);
+  if (a.activo || !S.emisores.some(e => e.id === S.user.activeEmisor)) { S.user.activeEmisor = (S.emisores[0] || {}).id || ''; await saveUser(); }
+  if (typeof bitaLog === 'function') bitaLog({fuente: 'perfil', sev: 'warn', origen: 'Perfil fiscal', ref: em.rfc, code: 'EMISOR_ELIMINADO', diag: `Se eliminó el emisor ${em.rfc} (${em.nombre}) con ${a.cf.length} comprobantes sin validez fiscal${a.csd ? ' y se retiró su CSD del PAC' : ''}.`});
+  if (a.csd) await pacEstado(true).catch(() => {});
+}
+
+Object.assign(A, {
+  emBaja: el => abrirBaja(el.dataset.id),
+  bajaCerrar: () => { BAJA = null; closeModal(); },
+  bajaRespaldo: () => {
+    const em = BAJA && S.emisores.find(e => e.id === BAJA.id); if (!em) return;
+    respaldoEmisor(em); BAJA.respaldo = true;
+    const s = $('#baja_resp'); if (s) s.innerHTML = chip('Descargado', 'ok');
+  },
+  bajaOk: async el => {
+    const em = BAJA && S.emisores.find(e => e.id === BAJA.id); if (!em) return;
+    const err = m => { const e = $('#baja_err'); e.hidden = !m; e.textContent = m || ''; };
+    const a = analizarBaja(em);   // se vuelve a revisar al confirmar, por si algo cambió con la ventana abierta
+    if (a.reales.length) return err('Este emisor ya tiene comprobantes con validez fiscal: no se puede eliminar.');
+    if ((a.cf.length || a.rec.length) && !BAJA.respaldo) return err('Primero descarga el respaldo de este emisor.');
+    const falta = [...document.querySelectorAll('[data-baja]')].filter(x => !x.checked);
+    if (falta.length) return err('Marca cada aviso para confirmar que lo entiendes.');
+    if (String(($('#baja_rfc') || {}).value || '').trim().toUpperCase() !== String(em.rfc).toUpperCase()) return err('El RFC no coincide.');
+    el.disabled = true; el.textContent = 'Verificando…'; err('');
+    try {
+      await verificarClave(($('#baja_pass') || {}).value || '');
+      el.textContent = 'Eliminando…';
+      await ejecutarBaja(em, a);
+    } catch (e) {
+      el.disabled = false; el.textContent = 'Eliminar definitivamente'; const p = $('#baja_pass'); if (p) p.value = '';
+      return err(e.message || 'No se pudo eliminar. Intenta de nuevo.');
+    }
+    BAJA = null; closeModal(); render();
+    toast(`Emisor ${em.rfc} eliminado.`, 'ok');
+  },
+});
 /* ============ SEGURIDAD DE LA SESIÓN Y DEL ALMACENAMIENTO ============
    1. Falla cerrada: si hay una base en la nube configurada (Supabase o API) pero no conecta, NO se entra guardando
       en el navegador sin avisar (así se perdían datos o se mezclaban equipos). Se muestra el problema.
@@ -7749,6 +7883,7 @@ const AYUDA_KB = [
   {k: 'kilometros distancia km mapa ruta google carta porte', q: '¿Cómo calculo los kilómetros de la Carta Porte?', a: 'En la sección **Ruta** captura el CP (y si puedes la calle) de origen y destinos, y pulsa **Calcular km con mapa**. Se llena la distancia de cada destino y el total. Con tu servidor usa **Google Maps**; sin servidor, **OpenStreetMap**. Es una estimación por carretera: revísala con **Ver la ruta en Google Maps** y corrígela si tu ruta es otra.'},
   {k: 'mercancia mercancias factura xml pdf peso cargar carta porte estimar', q: '¿Puedo llenar las mercancías con la factura?', a: 'Sí. En **Mercancías** pulsa **Cargar factura de la mercancía (XML o PDF)**. El XML se lee exacto; el PDF se lee en tu navegador y te muestra una **vista previa** para confirmar. Luego **Estimar pesos** calcula el peso sin IA con la unidad, la densidad, la descripción (\"50 kg\"), el peso por unidad de tus **Productos** o tus Carta Portes anteriores; la IA solo para lo que falte. Confirma los pesos estimados con la remisión o la báscula.'},
   {k: 'vista previa ver antes pdf borrador guardar guardado cerrar perder recuperar', q: '¿Puedo ver la factura antes de emitirla o recuperar una que no terminé?', a: 'Sí. En el editor pulsa **Vista previa**: ves el PDF tal como saldrá, con la marca *VISTA PREVIA · SIN VALIDEZ FISCAL*, y puedes descargarlo. Además, la factura se **guarda sola** mientras escribes: si cierras la página por error, al volver verás en **Inicio** el aviso **Tienes una factura sin terminar** con **Continuar**; también se recupera al abrir **Nueva factura**. Al emitirla, el borrador se borra.'},
+  {k: 'eliminar borrar quitar emisor rfc dar de baja', q: '¿Cómo elimino un emisor?', a: 'En **Perfil fiscal**, en la tarjeta del emisor, pulsa **Eliminar**. Si tiene comprobantes **con validez ante el SAT** no se puede: la ley obliga a conservarlos 5 años (CFF art. 30); solo deja de usarlo. Si no, Folia te pide **descargar su respaldo**, aceptar cada aviso (cobros pendientes, CSD en el PAC), **escribir su RFC** y tu **contraseña**. Se borran sus comprobantes de demostración y pruebas, recurrentes, logo, folios y su CSD del PAC. Tus clientes y productos no cambian.'},
   {k: 'csd sello digital cer key timbrar timbrado pac validez real facturama facturapi certificado', q: '¿Cómo empiezo a facturar con validez ante el SAT?', a: 'En **Perfil fiscal → Timbrado ante el SAT** pulsa **Cargar CSD** y elige tus archivos **.cer** y **.key** del **certificado de sello digital** (no la e.firma) y su contraseña. Se guardan en la bóveda del PAC, no en Folia. Desde ese momento tus facturas de ingreso, egreso y traslado se timbran de verdad. El CSD se tramita gratis en el portal del SAT con tu e.firma.'},
   {k: 'retencion isr iva resico persona moral honorarios arrendamiento', q: '¿Cuándo retengo impuestos?', a: 'Si tú (persona física) facturas a una **persona moral**: en servicios profesionales o arrendamiento te retienen **10 % de ISR** y **2/3 del IVA** (10.6667 %). En **RESICO** la retención de ISR es **1.25 %**. Los fletes llevan retención de IVA del **4 %**.'},
   {k: 'clave producto servicio prodserv unidad catalogo sat buscar', q: '¿Cómo encuentro la clave de producto del SAT?', a: 'En el editor de factura, en el campo **Clave** escribe una palabra (p. ej. "consultoría") y elige del buscador. Si no sabes cuál, **01010101 · No existe en el catálogo** es válida en algunos casos, pero es mejor usar la específica. Guarda tus productos frecuentes en **Productos** para no buscarlos otra vez.'},
