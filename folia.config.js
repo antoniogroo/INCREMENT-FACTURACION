@@ -47,6 +47,13 @@ window.FOLIA_CONFIG = {
   const token = async () => { const {data} = await (await sb()).auth.getSession(); return data.session ? data.session.access_token : null; };
 
   window.FOLIA_CONFIG.supabase = {url: SUPABASE_URL, anonKey: SUPABASE_ANON_KEY, table: 'folia_docs', getToken: token};
+  // Los datos se guardan siempre en Supabase (no en la API de servicios de abajo)
+  window.FOLIA_CONFIG.backend = 'supabase';
+  // Servicios: asistente con IA, factura desde texto, mercancías, kilómetros y portal de autofacturación
+  // (función supabase/functions/servicios). Usa la misma sesión de Supabase.
+  const SERVICIOS = SUPABASE_URL + '/functions/v1/servicios';
+  window.FOLIA_CONFIG.api = {baseUrl: SERVICIOS, headers: async () => { const t = await token().catch(() => null); return Object.assign({apikey: SUPABASE_ANON_KEY}, t ? {Authorization: 'Bearer ' + t} : {}); }};
+  window.FOLIA_CONFIG.ia = {endpoint: SERVICIOS + '/ia/chat'};
   // Timbrado real: función de servidor "pac" (supabase/functions/pac). Guarda el CSD en la bóveda del PAC y timbra.
   // Mientras no esté desplegada, la página sigue emitiendo en modo demostración.
   window.FOLIA_CONFIG.pac = {endpoint: SUPABASE_URL + '/functions/v1/pac', getToken: token};
