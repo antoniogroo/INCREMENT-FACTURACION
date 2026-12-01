@@ -21,6 +21,9 @@ const RFC_RE = /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/;
 const MOTIVOS = ['01', '02', '03', '04'];
 const B64_RE = /^[A-Za-z0-9+/=\r\n]+$/;
 
+/* Secretos pegados con espacios, saltos de línea o comillas (frecuente al copiar en Windows): se limpian */
+export const limpiarEnv = env => Object.fromEntries(Object.entries(env || {}).map(([k, v]) => [k, typeof v === 'string' ? v.trim().replace(/^(["'])(.*)\1$/s, '$2').trim() : v]));
+
 export function respuesta(status, body, origen) {
   return new Response(status === 204 ? null : JSON.stringify(body), {status, headers: Object.assign({'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}, cors(origen))});
 }
@@ -38,7 +41,7 @@ async function errorPac(r) {
 }
 
 export async function manejar(req, deps) {
-  const {env} = deps;
+  const env = limpiarEnv(deps.env);
   const permitidos = String(env.FOLIA_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
   const origen = req.headers.get('origin') || '';
   const ok = !origen || permitidos.includes(origen);

@@ -138,6 +138,12 @@ const pedir = async (body, jwt = 'tokA') => {
 const legal = {nombre: 'ESCUELA KEMPER URGATE', regimen: '601', cp: '64000'};
 
 await prueba('estado informa el proveedor y el ambiente', async () => { const r = await pedir({accion: 'estado'}); assert.equal(r.status, 200); assert.equal(r.j.proveedor, 'facturapi'); assert.equal(r.j.ambiente, 'pruebas'); });
+await prueba('la llave se limpia de espacios y comillas; un 401 dice qué secreto revisar', async () => {
+  env.FACTURAPI_USER_KEY = '  "' + USER + '"\r\n'; assert.equal((await pedir({accion: 'estado'})).status, 200, 'llave pegada con comillas y salto de línea'); env.FACTURAPI_USER_KEY = USER;
+  const f = deps.fetch; deps.fetch = async () => new Response(JSON.stringify({message: 'La user key proporcionada no es válida'}), {status: 401});
+  try { const r = await pedir(Object.assign({accion: 'csd_guardar', rfc: 'EKU9003173C9', cer, key, password: '12345678a'}, {nombre: 'X', regimen: '601', cp: '64000'}), 'tokB'); assert.equal(r.status, 422); assert.match(r.j.error, /FACTURAPI_USER_KEY/); }
+  finally { deps.fetch = f; }
+});
 await prueba('sin User Key válida no hay timbrado', async () => {
   env.FACTURAPI_USER_KEY = 'sk_test_ORG1'; assert.equal((await pedir({accion: 'estado'})).status, 503, 'una llave de organización no sirve como User Key'); env.FACTURAPI_USER_KEY = USER;
 });
