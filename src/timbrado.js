@@ -119,7 +119,7 @@ VIEWS.perfil = () => _perfilPac().replace(/<section class="block"><h2>Timbrado a
 /* ---------- Comprobante en el formato del PAC (Facturama, CFDI 4.0) ---------- */
 const IMP_NOM = {'001': 'ISR', '002': 'IVA', '003': 'IEPS'};
 function noSoportadoPac(d) {
-  if (d.cp) return 'El complemento Carta Porte todavía no se timbra con el PAC desde Folia. Emítelo en el portal de tu PAC o usa el modo demostración.';
+  if (d.cp && (PAC.estado || {}).proveedor !== 'facturapi') return 'La Carta Porte se timbra desde Folia solo con Facturapi. Con tu PAC actual emítela en su portal.';
   if ((d.locales || []).length) return 'Los impuestos locales todavía no se timbran con el PAC desde Folia.';
   if (!['I', 'E', 'T'].includes(d.tipo)) return 'Este tipo de comprobante todavía no se timbra con el PAC desde Folia.';
   return '';
@@ -149,6 +149,32 @@ function aFacturama(d, em) {
   if (d.global && d.global.on) o.GlobalInformation = {Periodicity: d.global.periodicidad, Months: d.global.meses, Year: num(d.global.anio)};
   const uuids = String((d.relacion || {}).uuids || '').split(/[\s,]+/).filter(Boolean);
   if (d.relacion && d.relacion.tipo && uuids.length) o.Relations = {Type: d.relacion.tipo, Cfdis: uuids.map(u => ({Uuid: u.toUpperCase()}))};
+  if (d.cp) o.CartaPorte = datosCP(d);
+  return o;
+}
+
+/* Carta Porte 3.1 como objeto con los nombres del SAT (formato de Facturapi). Se obtiene del MISMO nodo que genera
+   xmlCP para la vista previa y la validación, así lo que se revisa es exactamente lo que se timbra. */
+const CP_NUM = new Set(['TotalDistRec', 'DistanciaRecorrida', 'PesoBrutoTotal', 'NumTotalMercancias', 'Cantidad', 'PesoEnKg', 'ValorMercancia', 'PesoBrutoVehicular', 'PrimaSeguro', 'PesoNetoTotal']);
+function cpAttrs(el) { const o = {}; for (const a of el.attributes) o[a.name] = CP_NUM.has(a.name) ? Number(a.value) : a.value; return o; }
+function datosCP(d) {
+  const doc = new DOMParser().parseFromString(`<r xmlns:cartaporte31="http://www.sat.gob.mx/CartaPorte31">${xmlCP(d)}</r>`, 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error('No se pudo preparar la Carta Porte para el PAC.');
+  const hijos = (el, n) => [...el.children].filter(x => x.localName === n), uno = (el, n) => hijos(el, n)[0];
+  const cp = uno(doc.documentElement, 'CartaPorte'), o = cpAttrs(cp); delete o.Version;
+  o.Ubicaciones = hijos(uno(cp, 'Ubicaciones'), 'Ubicacion').map(u => { const x = cpAttrs(u), dom = uno(u, 'Domicilio'); if (dom) x.Domicilio = cpAttrs(dom); return x; });
+  const M = uno(cp, 'Mercancias'); o.Mercancias = cpAttrs(M);
+  o.Mercancias.Mercancia = hijos(M, 'Mercancia').map(cpAttrs);
+  const A = uno(M, 'Autotransporte');
+  if (A) {
+    const at = cpAttrs(A), iv = uno(A, 'IdentificacionVehicular'), sg = uno(A, 'Seguros'), rm = uno(A, 'Remolques');
+    if (iv) at.IdentificacionVehicular = cpAttrs(iv);
+    if (sg) at.Seguros = cpAttrs(sg);
+    if (rm) at.Remolques = hijos(rm, 'Remolque').map(cpAttrs);
+    o.Mercancias.Autotransporte = at;
+  }
+  const F = uno(cp, 'FiguraTransporte');
+  if (F) o.FiguraTransporte = hijos(F, 'TiposFigura').map(t => { const x = cpAttrs(t), pt = hijos(t, 'PartesTransporte'); if (pt.length) x.PartesTransporte = pt.map(cpAttrs); return x; });
   return o;
 }
 /* Revisa que lo timbrado coincida con lo capturado (RFC, total, UUID) */
@@ -159,13 +185,20 @@ function revisarTimbrado(xml, d, uuid) {
   if ((tfd.getAttribute('UUID') || '').toUpperCase() !== String(uuid).toUpperCase()) dif.push('El UUID del XML no coincide con la respuesta del PAC.');
   const tot = num(comp.getAttribute('Total')), esperado = calcDoc(d).total;
   if (Math.abs(tot - esperado) > 0.011) dif.push(`El total timbrado (${money(tot, d.moneda)}) no coincide con el capturado (${money(esperado, d.moneda)}).`);
+  if (d.cp) {
+    const cp = x.getElementsByTagNameNS('*', 'CartaPorte')[0];
+    if (!cp) dif.push('El XML timbrado no trae el complemento Carta Porte.');
+    else if (cp.getAttribute('IdCCP') !== d.cp.idccp) dif.push('El IdCCP timbrado no coincide con el capturado.');
+  }
   return dif;
 }
 
 /* ---------- Emisión: timbra con el PAC cuando el emisor tiene CSD ---------- */
 const _emitirPac = emitirDraft;
 emitirDraft = async function (d, o = {}) {
-  if (o.timbre || o.silent || o.demo || d !== S.draft) return _emitirPac(d, o);
+  // Solo la cuenta de ejemplo (o.demo) y la reentrada con el timbre ya hecho se saltan el PAC. La carga masiva (o.silent)
+  // también se timbra: si no, saldrían folios de demostración mezclados con los reales.
+  if (o.timbre || o.demo) return _emitirPac(d, o);
   await pacEstado();
   const modo = modoTimbrado(); if (modo === 'demo') return _emitirPac(d, o);
   const no = noSoportadoPac(d); if (no) throw new Error(no);

@@ -73,6 +73,9 @@ export function aFacturapi(c) {
   if (c.Currency && c.Currency !== 'MXN' && +c.ExchangeRate > 0) o.exchange = +c.ExchangeRate;
   if (c.GlobalInformation) o.global = {periodicity: PERIODICIDAD[c.GlobalInformation.Periodicity] || c.GlobalInformation.Periodicity, months: c.GlobalInformation.Months, year: +c.GlobalInformation.Year};
   if (c.Relations && Array.isArray(c.Relations.Cfdis) && c.Relations.Cfdis.length) o.related_documents = [{relationship: c.Relations.Type, documents: c.Relations.Cfdis.map(x => x.Uuid)}];
+  if (c.CfdiType === 'T') delete o.export;   // el traslado de Facturapi no lleva este campo
+  // Carta Porte 3.1: Folia ya la arma con los nombres del SAT (ver datosCP en src/timbrado.js), que son los que usa Facturapi
+  if (c.CartaPorte) { o.complements = [{type: 'carta_porte', data: c.CartaPorte}]; o.pdf_options = {render_carta_porte: true}; }
   return o;
 }
 

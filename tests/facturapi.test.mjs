@@ -46,6 +46,18 @@ await prueba('factura global, extranjero, moneda, relacionados y traslado', () =
   assert.deepEqual(e.related_documents, [{relationship: '01', documents: ['AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE']}]);
   const t = aFacturapi(Object.assign({}, base, {CfdiType: 'T'})); assert.equal(t.payment_form, undefined); assert.equal(t.payment_method, undefined);
 });
+const CP = {IdCCP: 'CCC5A2B3-1D4E-4F60-8A7B-9C0D1E2F3A4B', TranspInternac: 'No', TotalDistRec: 250,
+  Ubicaciones: [{TipoUbicacion: 'Origen', IDUbicacion: 'OR000001', RFCRemitenteDestinatario: 'EKU9003173C9', FechaHoraSalidaLlegada: '2026-12-02T08:00:00', Domicilio: {Estado: 'NLE', Pais: 'MEX', CodigoPostal: '64000'}},
+    {TipoUbicacion: 'Destino', IDUbicacion: 'DE000001', RFCRemitenteDestinatario: 'XIA190128J61', FechaHoraSalidaLlegada: '2026-12-02T14:00:00', DistanciaRecorrida: 250, Domicilio: {Estado: 'COA', Pais: 'MEX', CodigoPostal: '25000'}}],
+  Mercancias: {PesoBrutoTotal: 1200, UnidadPeso: 'KGM', NumTotalMercancias: 1, Mercancia: [{BienesTransp: '31181701', Descripcion: 'Cajas', Cantidad: 100, ClaveUnidad: 'H87', PesoEnKg: 1200}],
+    Autotransporte: {PermSCT: 'TPXX00', NumPermisoSCT: 'Permiso no contemplado en el catálogo', IdentificacionVehicular: {ConfigVehicular: 'C2', PesoBrutoVehicular: 10, PlacaVM: 'ABC1234', AnioModeloVM: '2022'}, Seguros: {AseguraRespCivil: 'ASEG', PolizaRespCivil: '123'}}},
+  FiguraTransporte: [{TipoFigura: '01', RFCFigura: 'VAAM130719H60', NumLicencia: 'LIC123', NombreFigura: 'OPERADOR'}]};
+await prueba('Carta Porte: traslado propio e ingreso por flete llevan el complemento', () => {
+  const t = aFacturapi(Object.assign({}, base, {CfdiType: 'T', CartaPorte: CP}));
+  assert.deepEqual(t.complements, [{type: 'carta_porte', data: CP}]); assert.equal(t.export, undefined, 'el traslado de Facturapi no lleva export'); assert.equal(t.pdf_options.render_carta_porte, true);
+  const i = aFacturapi(Object.assign({}, base, {CartaPorte: CP})); assert.equal(i.type, 'I'); assert.equal(i.complements[0].type, 'carta_porte'); assert.equal(i.export, '01');
+  assert.equal(aFacturapi(base).complements, undefined);
+});
 await prueba('cifra y descifra la llave Live; sin secreto no se guarda', async () => {
   const c = await cifrar(LIVE, SECRETO); assert.ok(!c.includes(LIVE)); assert.equal(await descifrar(c, SECRETO), LIVE);
   await assert.rejects(descifrar(c, 'otro-secreto-de-cifrado-largo-999')); await assert.rejects(cifrar(LIVE, ''), /FOLIA_CIFRADO/);
@@ -76,7 +88,7 @@ const deps = {
     if (m === 'GET' && ruta === 'organizations/org_1/apikeys/test') return json(TEST);
     if (m === 'PUT' && ruta === 'organizations/org_1/apikeys/live') return json(LIVE);
     if (ruta.startsWith('invoices')) assert.ok([`Bearer ${TEST}`, `Bearer ${LIVE}`].includes(auth), 'las facturas usan la llave de la organización');
-    if (m === 'POST' && ruta === 'invoices') { const b = JSON.parse(opt.body); assert.equal(b.items[0].product.tax_included, false); return json({id: 'inv_1', uuid: 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE', status: 'valid', total: 1160, stamp: {date: '2026-11-30T18:00:00'}}); }
+    if (m === 'POST' && ruta === 'invoices') { const b = JSON.parse(opt.body); assert.equal(b.items[0].product.tax_included, false); if (b.type === 'T') assert.equal(b.complements[0].data.IdCCP, CP.IdCCP); return json({id: 'inv_1', uuid: 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE', status: 'valid', total: 1160, stamp: {date: '2026-11-30T18:00:00'}}); }
     if (m === 'GET' && ruta === 'invoices/inv_1/xml') return new Response('<cfdi:Comprobante Total="1160"/>', {headers: {'content-type': 'application/xml'}});
     if (m === 'DELETE' && ruta.startsWith('invoices/inv_1?')) { assert.ok(ruta.includes('motive=02')); return json({id: 'inv_1', status: 'valid', cancellation_status: 'pending'}); }
     return json({message: 'ruta no simulada ' + m + ' ' + ruta}, 500);
@@ -108,6 +120,11 @@ await prueba('timbra en pruebas con la llave de prueba de la organización', asy
   assert.equal(r.status, 200); assert.equal(r.j.uuid, 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE'); assert.equal(r.j.id, 'inv_1'); assert.match(r.j.xml, /Comprobante/);
   assert.deepEqual(llamadas, ['GET organizations/org_1/apikeys/test sk_user', 'POST invoices sk_test', 'GET invoices/inv_1/xml sk_test']);
   assert.equal(filas.timbres[0].pac_id, 'inv_1');
+});
+await prueba('timbra una Carta Porte con Facturapi', async () => {
+  const r = await pedir({accion: 'timbrar', cfdi: Object.assign({}, base, {CfdiType: 'T', CartaPorte: CP})}); assert.equal(r.status, 200);
+  assert.equal((await pedir({accion: 'timbrar', cfdi: Object.assign({}, base, {CartaPorte: 'x'})})).status, 400);
+  filas.timbres.splice(1);
 });
 await prueba('otro usuario no puede cancelar lo ajeno; el dueño sí', async () => {
   assert.equal((await pedir({accion: 'cancelar', pacId: 'inv_1', motivo: '02'}, 'tokB')).status, 404);

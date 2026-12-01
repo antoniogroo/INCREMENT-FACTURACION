@@ -91,8 +91,9 @@ Folia crea en tu cuenta de Facturapi una organización por RFC (con el nombre de
 
 ## Qué se timbra hoy con el PAC
 
-- **Sí:** ingreso, egreso y traslado CFDI 4.0, con IVA (16 %, 8 %, 0 %, exento), IEPS, retenciones de ISR e IVA, factura global, CFDI relacionados, cliente extranjero y moneda extranjera. También la cancelación con motivos 01 a 04.
-- **Todavía no:** complemento de pagos 2.0, Carta Porte 3.1, CFDI de retenciones e impuestos locales. Con un CSD cargado, Folia los bloquea para no mezclar comprobantes reales con de demostración. Mientras tanto, emítelos en el panel del PAC (Facturapi los soporta, así que son los siguientes en conectarse).
+- **Sí, con los dos PAC:** ingreso, egreso y traslado CFDI 4.0, con IVA (16 %, 8 %, 0 %, exento), IEPS, retenciones de ISR e IVA, factura global, CFDI relacionados, cliente extranjero y moneda extranjera. También la cancelación con motivos 01 a 04 y la **carga masiva** de facturas y viajes.
+- **Solo con Facturapi:** **Carta Porte 3.1** por autotransporte, tanto en **traslado** (mercancía propia) como en **ingreso** (cobro de flete). Folia manda el mismo complemento que valida y muestra en la vista previa, y después de timbrar revisa que el XML lo traiga con el mismo IdCCP.
+- **Todavía no:** complemento de pagos 2.0, CFDI de retenciones e impuestos locales. Con un CSD cargado, Folia los bloquea para no mezclar comprobantes reales con de demostración. Mientras tanto, emítelos en el panel del PAC.
 
 ## Notas técnicas
 

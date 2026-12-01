@@ -86,6 +86,8 @@ export async function manejar(req, deps) {
       case 'timbrar': {
         const cfdi = body.cfdi;
         if (!cfdi || typeof cfdi !== 'object' || !cfdi.Issuer || !Array.isArray(cfdi.Items) || !cfdi.Items.length || cfdi.Items.length > 500) return respuesta(400, {error: 'Comprobante no válido'}, ori);
+        if (cfdi.CartaPorte !== undefined && (typeof cfdi.CartaPorte !== 'object' || !Array.isArray(cfdi.CartaPorte.Ubicaciones) || !cfdi.CartaPorte.Mercancias)) return respuesta(400, {error: 'Carta Porte no válida'}, ori);
+        if (cfdi.CartaPorte && pac.nombre !== 'facturapi') return respuesta(422, {error: 'La Carta Porte solo se timbra desde Folia con Facturapi. Con Facturama emítela en su portal.'}, ori);
         const rfc = String(cfdi.Issuer.Rfc || '').toUpperCase();
         const propios = await deps.db.csd.list(user.id, ambiente);
         if (!propios.some(c => c.rfc === rfc)) return respuesta(403, {error: `No has cargado el CSD de ${rfc} en este ambiente. Cárgalo en Perfil fiscal.`}, ori);
