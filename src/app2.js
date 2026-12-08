@@ -24,7 +24,7 @@ function verCFDI(id, tab = 'res') {
     <div><p class="eyebrow">Receptor</p><p><b>${esc(c.receptor.nombre)}</b><br><span class="mono">${esc(c.receptor.rfc)}</span>${c.receptor.uso ? ' · Uso ' + esc(c.receptor.uso) : ''}</p></div>
     <div><p class="eyebrow">Fecha</p><p>${esc(c.fecha.replace('T', ' '))}</p></div>
     <div><p class="eyebrow">${c.tipo === 'P' ? 'Monto del pago' : c.tipo === 'R' ? 'Total retenido' : 'Total'}</p><p class="big">${c.tipo === 'P' ? money(c.montoPago, c.moneda) : c.tipo === 'R' ? money(c.totalRet) : money(c.total, c.moneda)}</p></div>
-    <div><p class="eyebrow">Estado</p><p>${estadoChip(c)}${c.cancel ? `<br><small>Motivo ${esc(c.cancel.motivo)} · ${esc(c.cancel.fecha)}</small>` : ''}</p></div></div>
+    <div><p class="eyebrow">Cobranza</p><p>${estadoChip(c)}${c.cancel ? `<br><small>Motivo ${esc(c.cancel.motivo)} · ${esc(c.cancel.fecha)}</small>` : ''}</p></div></div>
     ${c.tipo === 'I' && c.metodo === 'PPD' ? `<h4 class="sub">Historial de cobro</h4>${(c.pagos || []).length ? `<div class="tw"><table><thead><tr><th>Parcialidad</th><th>Complemento</th><th class="n">Pagado</th><th class="n">Saldo</th></tr></thead><tbody>${c.pagos.map(p => `<tr><td>${p.parc}</td><td class="mono small">${esc(p.uuid.slice(0, 8))}…</td><td class="n">${money(p.monto, c.moneda)}</td><td class="n">${money(p.saldo, c.moneda)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Sin pagos registrados.</p>'}` : ''}
     ${c.tipo === 'P' ? `<h4 class="sub">Facturas pagadas</h4><ul class="plain">${(c.pagosDe || []).map(p => `<li><span class="mono">${esc(p.folio)}</span> · parcialidad ${p.parc} · ${money(p.monto, c.moneda)}</li>`).join('')}</ul>` : ''}`}
   ${typeof archivosPacHTML === 'function' ? archivosPacHTML(c) : ''}

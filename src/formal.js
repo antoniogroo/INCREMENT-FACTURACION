@@ -63,14 +63,14 @@ VIEWS.comprobantes = () => {
   <div class="filters"><div class="fld grow"><label for="fq">Buscar</label><input id="fq" data-f="q" value="${esc(f.q)}" placeholder="Folio, UUID, RFC, cliente o monto"></div>
   <div class="fld"><label for="ft">Tipo</label><select id="ft" data-f="tipo">${opts([['I', 'Ingreso'], ['E', 'Egreso'], ['T', 'Traslado'], ['P', 'Pago'], ['R', 'Retenciones'], ['CP', 'Con Carta Porte']], f.tipo, false, 'Todos')}</select></div>
   <div class="fld"><label for="fe">Estatus</label><select id="fe" data-f="estado">${opts([['Vigente', 'Vigentes'], ['proc', 'En proceso de cancelación'], ['Cancelado', 'Cancelados'], ['efos', 'Alerta EFOS 69-B'], ['nf', 'No encontrados en el SAT'], ['sinver', 'Sin verificar en el SAT'], ['PPD', 'Por cobrar (PPD)']], f.estado, false, 'Todos')}</select></div></div>
-  ${rows.length ? `<div class="tw scroll"><table class="comptbl"><thead><tr><th>Serie-Folio</th><th>Fecha</th><th class="uuidc">UUID</th><th>RFC receptor</th><th>Razón social</th><th>Mét./Forma</th><th class="n">Subtotal</th><th class="n">IVA</th><th class="n" title="Retenciones">Ret.</th><th class="n">Total</th><th>Cobranza</th><th>Estatus SAT</th></tr></thead><tbody>
+  ${rows.length ? `<div class="tw scroll"><table class="comptbl"><thead><tr><th>Serie-Folio</th><th>Fecha</th><th class="uuidc">UUID</th><th>RFC receptor</th><th>Razón social</th><th title="Método de pago (PUE: una sola exhibición, PPD: en parcialidades o diferido) / forma de pago">Método / forma</th><th class="n">Subtotal</th><th class="n">IVA</th><th class="n" title="Retenciones">Ret.</th><th class="n">Total</th><th>Cobranza</th><th>Estatus SAT</th></tr></thead><tbody>
   ${rows.map(c => { const fis = ['I', 'E'].includes(c.tipo); return `<tr class="click" data-a="ver" data-id="${c.id}" tabindex="0">
     <td class="mono nw" title="UUID ${esc(c.uuid)}">${esc(c.serie)}-${esc(c.folio)}<span class="muted"> · ${esc(c.tipo)}${c.cp ? '+CP' : ''}</span>${c.demo ? ' <span class="tag" title="Dato de ejemplo">EJ</span>' : ''}${c.externo ? ' <span class="tag" title="Importado de XML">XML</span>' : ''}</td>
     <td class="mono nw">${fechaCorta(c.fecha)}</td>
     <td class="mono nw small uuidc" title="${esc(c.uuid)}">…${esc(String(c.uuid || '').slice(-8))}</td>
     <td class="mono nw">${esc(c.receptor.rfc)}</td>
     <td class="rs" title="${esc(c.receptor.nombre)}">${esc(c.receptor.nombre)}</td>
-    <td class="mono nw">${fis ? `${esc(c.metodo || '')}/${esc(c.forma || '')}` : '—'}</td>
+    <td class="mono nw"${fis ? ` title="${esc(lbl(CAT.metodoPago, c.metodo))} · forma ${esc(lbl(CAT.formaPago, c.forma))}"` : ''}>${fis ? `${esc(c.metodo || '')}/${esc(c.forma || '')}` : '—'}</td>
     <td class="n">${fis ? money(c.subtotal, c.moneda) : '—'}</td><td class="n">${fis ? money(ivaDe(c), c.moneda) : '—'}</td><td class="n">${fis && retDe(c) ? '−' + money(retDe(c), c.moneda) : '—'}</td>
     <td class="n"><b>${monto(c)}</b></td><td class="nw"${c.saldo > 0.009 ? ` title="Saldo ${money(c.saldo, c.moneda)}"` : ''}>${estadoChip(c).replace(/\s*\$[\d,]+\.\d{2}/, '')}</td><td>${satBadge(c)}</td>
   </tr>`; }).join('')}

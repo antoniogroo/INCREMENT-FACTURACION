@@ -23,7 +23,14 @@ function closeModal() { const m = $('#modal'); m.hidden = true; m.innerHTML = ''
 function getPath(o, p) { return p.split('.').reduce((a, k) => a == null ? a : a[k], o); }
 function setPath(o, p, v) { const ks = p.split('.'); let a = o; ks.slice(0, -1).forEach(k => a = a[k]); a[ks[ks.length - 1]] = v; }
 const chip = (t, k = '') => `<span class="chip ${k}">${esc(t)}</span>`;
-const estadoChip = r => r.estado === 'Cancelado' ? chip('Cancelado', 'bad') : (r.tipo === 'I' && r.metodo === 'PPD' ? (r.saldo > 0.009 ? chip('Por cobrar ' + money(r.saldo, r.moneda), 'warn') : chip('Pagada', 'ok')) : chip('Vigente', 'ok'));
+/* Cobranza del comprobante. «Vigente» se reserva al estatus del SAT (satBadge) para no decir lo mismo de dos cosas distintas. */
+const estadoChip = r => {
+  if (r.estado === 'Cancelado') return chip('Cancelado', 'bad');
+  if (r.tipo !== 'I') return chip('No aplica');
+  if (r.metodo !== 'PPD' || r.saldo <= 0.009) return chip('Pagada', 'ok'); // PUE: se paga al emitir
+  const vencida = typeof vencimiento === 'function' && r.fecha && vencimiento(r).fecha < nowLocal().slice(0, 10);
+  return chip((vencida ? 'Vencida ' : 'Por cobrar ') + money(r.saldo, r.moneda), vencida ? 'bad' : 'warn');
+};
 const tipoNombre = r => r.tipo === 'R' ? 'Retenciones' : (lbl(CAT.tipo, r.tipo) + (r.cp ? ' + Carta Porte' : ''));
 
 /* ============ FORMULARIOS GENÉRICOS ============ */

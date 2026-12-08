@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q3G9ebg5/apxPj2QuRs8B0uCtGovNcfrV9KSlKx1b90='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob: https://www.facturapi.io; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VO5cSwjuXG6nWdjiPqzJw1Tfx2NBBcPae552/SPMCtQ='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob: https://www.facturapi.io; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Facturación CFDI 4.0: ingresos, egresos, traslados, Carta Porte 3.1, complemento de pagos 2.0 y retenciones.">
@@ -218,8 +218,10 @@ table.legal td:first-child{white-space:nowrap}
 .cal li{display:grid;grid-template-columns:8rem minmax(0,1fr);gap:1rem;background:var(--surface);padding:.7rem .9rem}
 .cal b{font-family:var(--f-display);}
 #toasts{position:fixed;bottom:calc(1rem + env(safe-area-inset-bottom,0px));right:max(1rem,env(safe-area-inset-right,0px));display:grid;gap:.5rem;z-index:80;max-width:min(26rem,calc(100vw - 2rem))}
-.toast{background:var(--fg);color:var(--bg);padding:.7rem 1rem;border-radius:8px;font-size:var(--t4);box-shadow:0 8px 24px rgb(0 0 0 / .25);transition:opacity .4s,transform .4s;border-left:4px solid var(--muted)}
-.toast.ok{border-color:var(--ok)}.toast.warn{border-color:var(--warn)}.toast.bad{border-color:var(--bad)}
+.toast{background:var(--fg);color:var(--bg);padding:.7rem 1rem;border-radius:8px;font-size:var(--t4);box-shadow:0 8px 24px rgb(0 0 0 / .25);transition:opacity .4s,transform .4s;border:1px solid transparent;display:flex;gap:.6rem;align-items:baseline}
+.toast::before{content:"";flex:none;width:.55rem;height:.55rem;border-radius:50%;background:var(--muted);transform:translateY(-.05rem)}
+.toast.ok::before{background:#3ccf74}.toast.warn::before{background:#f0ad3d}.toast.bad::before{background:#ff6b5c}
+
 .toast.out{opacity:0;transform:translateY(6px)}
 
 
@@ -683,6 +685,20 @@ body:has(.eside) .ayfab{display:none}
   .cfgform.grid3{grid-template-columns:minmax(0,1fr)}
 }
 @media (prefers-reduced-motion:reduce){.cfgtile,.cfgtile-h .ico{transition:none}.cfgtile:hover .cfgtile-h .ico{transform:none}}
+
+/* Detalle del CFDI: una acción principal, las diarias a la vista, el resto en «Más acciones» y «Cancelar» aparte */
+.mf.acc{justify-content:flex-start;align-items:center}
+.mf.acc .peligro{margin-left:auto;color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,transparent)}
+.mf.acc .peligro:hover{background:var(--bad-bg)}
+.accmenu{position:relative}
+.accmenu>summary{list-style:none;display:inline-flex;align-items:center;gap:.4rem;cursor:pointer}
+.accmenu>summary::-webkit-details-marker{display:none}
+.accmenu>summary .ico{width:1rem;height:1rem}
+.accmenu[open]>summary{background:var(--surface-2)}
+.accpop{position:absolute;bottom:calc(100% + .35rem);left:0;z-index:5;min-width:15rem;display:grid;padding:.3rem;background:var(--surface);border:1px solid var(--line-strong);border-radius:8px;box-shadow:0 8px 24px rgb(0 0 0 / .18)}
+.accitem{font:inherit;font-size:var(--t3);text-align:left;color:var(--fg);background:none;border:0;border-radius:5px;padding:.5rem .65rem;cursor:pointer}
+.accitem:hover,.accitem:focus-visible{background:var(--surface-2);outline:none}
+@media (max-width:600px){.mf.acc .peligro{margin-left:0}.accpop{left:auto;right:0}}
 </style>
 </head>
 <body>
@@ -1963,7 +1979,14 @@ function closeModal() { const m = $('#modal'); m.hidden = true; m.innerHTML = ''
 function getPath(o, p) { return p.split('.').reduce((a, k) => a == null ? a : a[k], o); }
 function setPath(o, p, v) { const ks = p.split('.'); let a = o; ks.slice(0, -1).forEach(k => a = a[k]); a[ks[ks.length - 1]] = v; }
 const chip = (t, k = '') => `<span class="chip ${k}">${esc(t)}</span>`;
-const estadoChip = r => r.estado === 'Cancelado' ? chip('Cancelado', 'bad') : (r.tipo === 'I' && r.metodo === 'PPD' ? (r.saldo > 0.009 ? chip('Por cobrar ' + money(r.saldo, r.moneda), 'warn') : chip('Pagada', 'ok')) : chip('Vigente', 'ok'));
+/* Cobranza del comprobante. «Vigente» se reserva al estatus del SAT (satBadge) para no decir lo mismo de dos cosas distintas. */
+const estadoChip = r => {
+  if (r.estado === 'Cancelado') return chip('Cancelado', 'bad');
+  if (r.tipo !== 'I') return chip('No aplica');
+  if (r.metodo !== 'PPD' || r.saldo <= 0.009) return chip('Pagada', 'ok'); // PUE: se paga al emitir
+  const vencida = typeof vencimiento === 'function' && r.fecha && vencimiento(r).fecha < nowLocal().slice(0, 10);
+  return chip((vencida ? 'Vencida ' : 'Por cobrar ') + money(r.saldo, r.moneda), vencida ? 'bad' : 'warn');
+};
 const tipoNombre = r => r.tipo === 'R' ? 'Retenciones' : (lbl(CAT.tipo, r.tipo) + (r.cp ? ' + Carta Porte' : ''));
 
 /* ============ FORMULARIOS GENÉRICOS ============ */
@@ -2579,7 +2602,7 @@ function verCFDI(id, tab = 'res') {
     <div><p class="eyebrow">Receptor</p><p><b>${esc(c.receptor.nombre)}</b><br><span class="mono">${esc(c.receptor.rfc)}</span>${c.receptor.uso ? ' · Uso ' + esc(c.receptor.uso) : ''}</p></div>
     <div><p class="eyebrow">Fecha</p><p>${esc(c.fecha.replace('T', ' '))}</p></div>
     <div><p class="eyebrow">${c.tipo === 'P' ? 'Monto del pago' : c.tipo === 'R' ? 'Total retenido' : 'Total'}</p><p class="big">${c.tipo === 'P' ? money(c.montoPago, c.moneda) : c.tipo === 'R' ? money(c.totalRet) : money(c.total, c.moneda)}</p></div>
-    <div><p class="eyebrow">Estado</p><p>${estadoChip(c)}${c.cancel ? `<br><small>Motivo ${esc(c.cancel.motivo)} · ${esc(c.cancel.fecha)}</small>` : ''}</p></div></div>
+    <div><p class="eyebrow">Cobranza</p><p>${estadoChip(c)}${c.cancel ? `<br><small>Motivo ${esc(c.cancel.motivo)} · ${esc(c.cancel.fecha)}</small>` : ''}</p></div></div>
     ${c.tipo === 'I' && c.metodo === 'PPD' ? `<h4 class="sub">Historial de cobro</h4>${(c.pagos || []).length ? `<div class="tw"><table><thead><tr><th>Parcialidad</th><th>Complemento</th><th class="n">Pagado</th><th class="n">Saldo</th></tr></thead><tbody>${c.pagos.map(p => `<tr><td>${p.parc}</td><td class="mono small">${esc(p.uuid.slice(0, 8))}…</td><td class="n">${money(p.monto, c.moneda)}</td><td class="n">${money(p.saldo, c.moneda)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Sin pagos registrados.</p>'}` : ''}
     ${c.tipo === 'P' ? `<h4 class="sub">Facturas pagadas</h4><ul class="plain">${(c.pagosDe || []).map(p => `<li><span class="mono">${esc(p.folio)}</span> · parcialidad ${p.parc} · ${money(p.monto, c.moneda)}</li>`).join('')}</ul>` : ''}`}
   ${typeof archivosPacHTML === 'function' ? archivosPacHTML(c) : ''}
@@ -6624,14 +6647,14 @@ VIEWS.comprobantes = () => {
   <div class="filters"><div class="fld grow"><label for="fq">Buscar</label><input id="fq" data-f="q" value="${esc(f.q)}" placeholder="Folio, UUID, RFC, cliente o monto"></div>
   <div class="fld"><label for="ft">Tipo</label><select id="ft" data-f="tipo">${opts([['I', 'Ingreso'], ['E', 'Egreso'], ['T', 'Traslado'], ['P', 'Pago'], ['R', 'Retenciones'], ['CP', 'Con Carta Porte']], f.tipo, false, 'Todos')}</select></div>
   <div class="fld"><label for="fe">Estatus</label><select id="fe" data-f="estado">${opts([['Vigente', 'Vigentes'], ['proc', 'En proceso de cancelación'], ['Cancelado', 'Cancelados'], ['efos', 'Alerta EFOS 69-B'], ['nf', 'No encontrados en el SAT'], ['sinver', 'Sin verificar en el SAT'], ['PPD', 'Por cobrar (PPD)']], f.estado, false, 'Todos')}</select></div></div>
-  ${rows.length ? `<div class="tw scroll"><table class="comptbl"><thead><tr><th>Serie-Folio</th><th>Fecha</th><th class="uuidc">UUID</th><th>RFC receptor</th><th>Razón social</th><th>Mét./Forma</th><th class="n">Subtotal</th><th class="n">IVA</th><th class="n" title="Retenciones">Ret.</th><th class="n">Total</th><th>Cobranza</th><th>Estatus SAT</th></tr></thead><tbody>
+  ${rows.length ? `<div class="tw scroll"><table class="comptbl"><thead><tr><th>Serie-Folio</th><th>Fecha</th><th class="uuidc">UUID</th><th>RFC receptor</th><th>Razón social</th><th title="Método de pago (PUE: una sola exhibición, PPD: en parcialidades o diferido) / forma de pago">Método / forma</th><th class="n">Subtotal</th><th class="n">IVA</th><th class="n" title="Retenciones">Ret.</th><th class="n">Total</th><th>Cobranza</th><th>Estatus SAT</th></tr></thead><tbody>
   ${rows.map(c => { const fis = ['I', 'E'].includes(c.tipo); return `<tr class="click" data-a="ver" data-id="${c.id}" tabindex="0">
     <td class="mono nw" title="UUID ${esc(c.uuid)}">${esc(c.serie)}-${esc(c.folio)}<span class="muted"> · ${esc(c.tipo)}${c.cp ? '+CP' : ''}</span>${c.demo ? ' <span class="tag" title="Dato de ejemplo">EJ</span>' : ''}${c.externo ? ' <span class="tag" title="Importado de XML">XML</span>' : ''}</td>
     <td class="mono nw">${fechaCorta(c.fecha)}</td>
     <td class="mono nw small uuidc" title="${esc(c.uuid)}">…${esc(String(c.uuid || '').slice(-8))}</td>
     <td class="mono nw">${esc(c.receptor.rfc)}</td>
     <td class="rs" title="${esc(c.receptor.nombre)}">${esc(c.receptor.nombre)}</td>
-    <td class="mono nw">${fis ? `${esc(c.metodo || '')}/${esc(c.forma || '')}` : '—'}</td>
+    <td class="mono nw"${fis ? ` title="${esc(lbl(CAT.metodoPago, c.metodo))} · forma ${esc(lbl(CAT.formaPago, c.forma))}"` : ''}>${fis ? `${esc(c.metodo || '')}/${esc(c.forma || '')}` : '—'}</td>
     <td class="n">${fis ? money(c.subtotal, c.moneda) : '—'}</td><td class="n">${fis ? money(ivaDe(c), c.moneda) : '—'}</td><td class="n">${fis && retDe(c) ? '−' + money(retDe(c), c.moneda) : '—'}</td>
     <td class="n"><b>${monto(c)}</b></td><td class="nw"${c.saldo > 0.009 ? ` title="Saldo ${money(c.saldo, c.moneda)}"` : ''}>${estadoChip(c).replace(/\s*\$[\d,]+\.\d{2}/, '')}</td><td>${satBadge(c)}</td>
   </tr>`; }).join('')}
@@ -9239,6 +9262,38 @@ updateSide = function () {
 
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && AYUDA.open && $('#modal').hidden && $('#modal2').hidden) A.ayudaToggle(); });
 ayudaRoot();
+/* ============ ACCIONES DEL DETALLE DEL CFDI ============
+   Varios módulos agregan botones al pie del detalle (enviar, cobro, recurrente…). Aquí se ordenan al final, con
+   jerarquía: una acción principal, las de uso diario a la vista, las ocasionales en «Más acciones» y «Cancelar»
+   aparte, porque es la única que no se puede deshacer. Un botón que no esté en estas listas queda a la vista. */
+const ACC_PRINCIPAL = ['enviarCFDI', 'verPDF'];
+const ACC_MENU = ['duplicar', 'hacerRecurrente', 'notaCredito', 'sustituir', 'zipXML', 'copyXML'];
+const ACC_ORDEN = ['enviarCFDI', 'verPDF', 'dlPDF', 'dlXML', 'pagarDesde', 'recordarCobro'];
+function ordenarAcciones() {
+  const f = $('#modal .mf'); if (!f || f.dataset.ord) return;
+  const bs = [...f.querySelectorAll(':scope > button[data-a]')]; if (bs.length < 4) return;
+  f.dataset.ord = '1'; f.classList.add('acc');
+  const por = a => bs.find(b => b.dataset.a === a);
+  const cancelar = por('cancelar'), menu = bs.filter(b => ACC_MENU.includes(b.dataset.a)).sort((a, b) => ACC_MENU.indexOf(a.dataset.a) - ACC_MENU.indexOf(b.dataset.a));
+  const vista = bs.filter(b => b !== cancelar && !menu.includes(b)).sort((a, b) => {
+    const i = x => { const k = ACC_ORDEN.indexOf(x.dataset.a); return k < 0 ? 99 : k; }; return i(a) - i(b); });
+  const principal = ACC_PRINCIPAL.map(por).find(Boolean);
+  vista.forEach(b => { b.classList.toggle('ghost', b !== principal); });
+  f.textContent = '';
+  vista.forEach(b => f.append(b));
+  if (menu.length) {
+    const d = document.createElement('details'); d.className = 'accmenu';
+    d.innerHTML = `<summary class="btn ghost">Más acciones ${IC.more}</summary><div class="accpop" role="menu"></div>`;
+    menu.forEach(b => { b.className = 'accitem'; b.setAttribute('role', 'menuitem'); d.lastElementChild.append(b); });
+    f.append(d);
+  }
+  if (cancelar) { cancelar.className = 'btn ghost peligro'; f.append(cancelar); }
+}
+const _verCFDIAcc = verCFDI;
+verCFDI = function (id, tab) { const r = _verCFDIAcc(id, tab); ordenarAcciones(); return r; };
+// El menú se cierra al elegir una opción, al hacer clic fuera o con Escape
+document.addEventListener('click', e => { document.querySelectorAll('.accmenu[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.accitem')) d.open = false; }); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { const d = document.querySelector('.accmenu[open]'); if (d) { d.open = false; d.querySelector('summary').focus(); e.stopPropagation(); } } }, true);
 </script>
 </body>
 </html>

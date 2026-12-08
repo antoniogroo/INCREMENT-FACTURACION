@@ -211,8 +211,10 @@ table.legal td:first-child{white-space:nowrap}
 .cal li{display:grid;grid-template-columns:8rem minmax(0,1fr);gap:1rem;background:var(--surface);padding:.7rem .9rem}
 .cal b{font-family:var(--f-display);}
 #toasts{position:fixed;bottom:calc(1rem + env(safe-area-inset-bottom,0px));right:max(1rem,env(safe-area-inset-right,0px));display:grid;gap:.5rem;z-index:80;max-width:min(26rem,calc(100vw - 2rem))}
-.toast{background:var(--fg);color:var(--bg);padding:.7rem 1rem;border-radius:8px;font-size:var(--t4);box-shadow:0 8px 24px rgb(0 0 0 / .25);transition:opacity .4s,transform .4s;border-left:4px solid var(--muted)}
-.toast.ok{border-color:var(--ok)}.toast.warn{border-color:var(--warn)}.toast.bad{border-color:var(--bad)}
+.toast{background:var(--fg);color:var(--bg);padding:.7rem 1rem;border-radius:8px;font-size:var(--t4);box-shadow:0 8px 24px rgb(0 0 0 / .25);transition:opacity .4s,transform .4s;border:1px solid transparent;display:flex;gap:.6rem;align-items:baseline}
+.toast::before{content:"";flex:none;width:.55rem;height:.55rem;border-radius:50%;background:var(--muted);transform:translateY(-.05rem)}
+.toast.ok::before{background:#3ccf74}.toast.warn::before{background:#f0ad3d}.toast.bad::before{background:#ff6b5c}
+
 .toast.out{opacity:0;transform:translateY(6px)}
 
 
@@ -676,6 +678,20 @@ body:has(.eside) .ayfab{display:none}
   .cfgform.grid3{grid-template-columns:minmax(0,1fr)}
 }
 @media (prefers-reduced-motion:reduce){.cfgtile,.cfgtile-h .ico{transition:none}.cfgtile:hover .cfgtile-h .ico{transform:none}}
+
+/* Detalle del CFDI: una acción principal, las diarias a la vista, el resto en «Más acciones» y «Cancelar» aparte */
+.mf.acc{justify-content:flex-start;align-items:center}
+.mf.acc .peligro{margin-left:auto;color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,transparent)}
+.mf.acc .peligro:hover{background:var(--bad-bg)}
+.accmenu{position:relative}
+.accmenu>summary{list-style:none;display:inline-flex;align-items:center;gap:.4rem;cursor:pointer}
+.accmenu>summary::-webkit-details-marker{display:none}
+.accmenu>summary .ico{width:1rem;height:1rem}
+.accmenu[open]>summary{background:var(--surface-2)}
+.accpop{position:absolute;bottom:calc(100% + .35rem);left:0;z-index:5;min-width:15rem;display:grid;padding:.3rem;background:var(--surface);border:1px solid var(--line-strong);border-radius:8px;box-shadow:0 8px 24px rgb(0 0 0 / .18)}
+.accitem{font:inherit;font-size:var(--t3);text-align:left;color:var(--fg);background:none;border:0;border-radius:5px;padding:.5rem .65rem;cursor:pointer}
+.accitem:hover,.accitem:focus-visible{background:var(--surface-2);outline:none}
+@media (max-width:600px){.mf.acc .peligro{margin-left:0}.accpop{left:auto;right:0}}
 </style>
 <div id="app"></div>
 <div id="modal" class="overlay" hidden></div>
