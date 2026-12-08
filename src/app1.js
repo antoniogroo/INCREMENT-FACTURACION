@@ -369,7 +369,7 @@ function updateSide() {
     ${k.ret.map(t => `<div class="ret"><dt>Ret. ${t.imp === '001' ? 'ISR' : 'IVA'}</dt><dd>−${money(t.importe, d.moneda)}</dd></div>`).join('')}
     <div class="grand"><dt>Total</dt><dd>${money(k.total, d.moneda)}</dd></div></dl>`}
   </div>
-  <details class="valid" id="vdet"${(S._vOpen ?? window.innerWidth >= 1500) ? ' open' : ''}><summary><h3>${v.E.length ? `${v.E.length} ${v.E.length === 1 ? 'dato por corregir' : 'datos por corregir'}` : 'Listo para emitir'}${v.W.length ? ` · ${v.W.length} aviso${v.W.length > 1 ? 's' : ''}` : ''}</h3></summary>
+  <details class="valid" id="vdet"${(S._vOpen ?? window.innerWidth >= 1700) ? ' open' : ''}><summary><h3>${v.E.length ? `${v.E.length} ${v.E.length === 1 ? 'dato por corregir' : 'datos por corregir'}` : 'Listo para emitir'}${v.W.length ? ` · ${v.W.length} aviso${v.W.length > 1 ? 's' : ''}` : ''}</h3></summary>
   <ul>${v.E.concat(v.W).map((e, j) => `<li class="${j < v.E.length ? 'e' : 'w'}"><span>${esc(e.m)}</span><small>${e.code ? `<b class="mono">${esc(e.code)}</b> · ` : ''}${e.attr ? `<span class="mono">${esc(e.attr)}</span> · ` : ''}${esc(e.ley)}</small>${e.fix && FIXES[e.fix] ? `<button class="btn sm ghost fixb" data-a="fix" data-f="${e.fix}">${esc(FIXES[e.fix].l)}</button>` : ''}</li>`).join('')}</ul>
   ${!v.E.length && !v.W.length ? '<p class="muted small">Todas las reglas del Anexo 20 que revisamos se cumplen.</p>' : ''}</details>
   <div class="sidebtns"><button class="btn block" data-a="review" ${v.E.length ? 'disabled' : ''}>Revisar y emitir <kbd>Ctrl</kbd><kbd>Enter</kbd></button>
