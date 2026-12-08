@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-xkr7jagBi8bs/OPsDHon+tQejUh13ScNnsQ/TDccbtw='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob: https://www.facturapi.io; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2+vKRDIXruanvfiykqHCRRdjkTCQeofTFQAR7IsX2gA='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob: https://www.facturapi.io; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Facturación CFDI 4.0: ingresos, egresos, traslados, Carta Porte 3.1, complemento de pagos 2.0 y retenciones.">
@@ -710,6 +710,34 @@ body:has(.eside) .ayfab{display:none}
 .detcomp[open]>summary{margin-bottom:1rem}
 .detcomp[open] .detres{display:none}
 @media (prefers-reduced-motion:reduce){.detcomp>summary::after{transition:none}}
+
+/* Menú agrupado por tarea */
+.nav.agrupado{gap:.15rem}
+.navg{display:flex;flex-direction:column;gap:2px}
+.navg+.navg{margin-top:.55rem}
+.navt{margin:0 0 .15rem;padding:0 .7rem;font-size:var(--t1);font-weight:600;color:var(--muted)}
+.navtog{display:flex;align-items:center;gap:.35rem;margin-top:.55rem;text-align:left;background:none;border:0;padding:.45rem .7rem;border-radius:8px;cursor:pointer;color:var(--muted);font:inherit;font-size:var(--t3);font-weight:500}
+.navtog::after{content:"";width:.85em;height:.85em;background:currentColor;opacity:.7;-webkit-mask:var(--i-plus) center/contain no-repeat;mask:var(--i-plus) center/contain no-repeat}
+.navtog.abierto::after{-webkit-mask-image:var(--i-minus);mask-image:var(--i-minus)}
+.navtog:hover{color:var(--fg);background:var(--surface-2)}
+@media (max-width:860px){.nav.agrupado{flex-direction:row;flex-wrap:wrap}.navg{display:contents}.navt{display:none}.navg+.navg{margin-top:0}.navtog{margin-top:0}}
+
+/* Inicio: primeros pasos */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.pasos .bh{display:flex;align-items:baseline;gap:.8rem}.pasos .bh h2{margin-right:auto}
+.pbar{height:6px;border-radius:999px;background:var(--surface-2);overflow:hidden;margin:.2rem 0 .9rem}
+.pbar span{display:block;height:100%;background:var(--ok);border-radius:inherit}
+.plist{list-style:none;margin:0;padding:0;display:grid;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.plist li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.9rem;align-items:center;padding:.8rem 1rem}
+.plist li+li{border-top:1px solid var(--line)}
+.plist b{display:block;font-size:var(--t4)}
+.plist small{display:block;color:var(--muted);font-size:var(--t3);margin-top:.1rem}
+.pmark{width:1.7rem;height:1.7rem;border-radius:50%;display:grid;place-items:center;font-size:var(--t2);font-weight:600;border:1px solid var(--line-strong);color:var(--muted)}
+.plist li.sig .pmark{border-color:var(--ink);color:var(--ink)}
+.plist li.hecho .pmark{background:var(--ok-bg);border-color:transparent;color:var(--ok)}
+.plist li.hecho .pmark .ico{width:1rem;height:1rem}
+.plist li.hecho b{color:var(--muted);font-weight:500}
+@media (max-width:600px){.plist li{grid-template-columns:auto minmax(0,1fr)}.plist li .btn{grid-column:2;justify-self:start}}
 </style>
 </head>
 <body>
@@ -9353,6 +9381,62 @@ updateSide = function () {
 // «Corregir» enfoca un campo por su id: si está dentro de la sección plegada, primero se abre
 const _fixEd = A.fix;
 A.fix = el => { _fixEd(el); const f = FIXES[el.dataset.f]; const n = f && f.focus && document.getElementById(f.focus); const d = n && n.closest('details:not([open])'); if (d) { d.open = true; n.focus(); n.scrollIntoView({block: 'center'}); } };
+/* ============ MENÚ AGRUPADO POR TAREA ============
+   Sobre el modo sencillo: las opciones se agrupan por lo que la persona quiere hacer. Las especializadas siguen
+   ocultas hasta abrir «Más opciones», pero al mostrarse aparecen dentro de su grupo y no en un montón aparte.
+   Una opción especializada que esté abierta siempre se ve. Las opciones que nadie clasificó van al final. */
+const NAV_GRUPOS = [
+  ['', ['inicio']],
+  ['Facturar', ['factura', 'cartaporte', 'retenciones', 'recurrentes', 'masiva', 'autofactura']],
+  ['Cobrar y consultar', ['pagos', 'comprobantes', 'boveda']],
+  ['Catálogos', ['clientes', 'productos', 'flota', 'series']],
+  ['', ['guia', 'perfil']],
+];
+const _renderGrupos = render;
+render = function () {
+  _renderGrupos();
+  const nav = $('#app aside .nav'); if (!nav) return;
+  const bs = [...nav.querySelectorAll('button[data-v]')]; if (!bs.length) return;
+  const por = k => bs.find(b => b.dataset.v === k), mas = navMasAbierto();
+  const visible = b => mas || NAV_PRINCIPAL.includes(b.dataset.v) || ['guia', 'perfil'].includes(b.dataset.v) || b.classList.contains('on');
+  const usados = new Set(); let ocultos = 0;
+  const grupo = (t, ks) => {
+    const items = ks.map(por).filter(Boolean); items.forEach(b => usados.add(b));
+    const vis = items.filter(visible); ocultos += items.length - vis.length; if (!vis.length) return '';
+    vis.forEach(b => b.classList.add('navi'));
+    return `<div class="navg">${t ? `<p class="navt">${t}</p>` : ''}${vis.map(b => b.outerHTML).join('')}</div>`;
+  };
+  let h = NAV_GRUPOS.map(([t, ks]) => grupo(t, ks)).join('');
+  const sueltos = bs.filter(b => !usados.has(b)); if (sueltos.length) h += grupo('Otras', sueltos.map(b => b.dataset.v));
+  h += ocultos || mas ? `<button class="navtog${mas ? ' abierto' : ''}" data-a="navMas" aria-expanded="${mas}">${mas ? 'Menos opciones' : `Más opciones (${ocultos})`}</button>` : '';
+  nav.innerHTML = h; nav.classList.add('agrupado');
+};
+A.navMas = () => { try { localStorage.setItem(NAV_KEY, navMasAbierto() ? '0' : '1'); } catch (e) { /* opcional */ } render(); const t = $('#app .navtog'); if (t) t.focus(); };
+/* ============ PRIMEROS PASOS EN INICIO ============
+   Una ruta corta para emitir la primera factura sin conocimientos fiscales: cada paso dice qué falta y lleva a la
+   pantalla donde se hace. Se marca solo con los datos reales y desaparece al completarse o si la persona la oculta. */
+function pasosInicio() {
+  const em = EM(); if (!em) return [];
+  return [
+    ['Registra tu certificado de sello digital (CSD)', 'Lo necesitas para timbrar con validez ante el SAT.', !!em.csdNo, 'perfil', 'emisores'],
+    ['Carga tu Constancia de Situación Fiscal', 'Folia revisa que tu nombre, régimen y CP coincidan con el SAT antes de timbrar.', !!em.csf, 'perfil', 'emisores'],
+    ['Agrega tu primer cliente', 'Su RFC, régimen y código postal se llenan solos en cada factura.', S.clientes.length > 0, 'clientes'],
+    ['Agrega un producto o servicio', 'Con su clave SAT y precio, para no capturarlos cada vez.', S.productos.length > 0, 'productos'],
+    ['Emite tu primera factura', 'Revisamos las reglas del SAT antes de emitir.', S.cfdis.some(c => c.emisorId === em.id && !c.demo), 'factura'],
+  ];
+}
+const PASO_OK = ico('<path d="M20 6 9 17l-5-5"/>');
+const _inicioPasos = VIEWS.inicio;
+VIEWS.inicio = () => {
+  const h = _inicioPasos(), p = pasosInicio(), hechos = p.filter(x => x[2]).length;
+  if (!p.length || hechos === p.length || S.user.ocultarPasos) return h;
+  const sig = p.findIndex(x => !x[2]);
+  const lista = p.map(([t, d, ok, v, tab], i) => `<li class="${ok ? 'hecho' : i === sig ? 'sig' : ''}"><span class="pmark" aria-hidden="true">${ok ? PASO_OK : i + 1}</span><div><b>${t}</b><small>${d}</small></div>${ok ? '<span class="sr">Hecho</span>' : `<button class="btn sm${i === sig ? '' : ' ghost'}" data-a="go" data-v="${v}"${tab ? ` data-t="${tab}"` : ''}>${i === sig ? 'Empezar' : 'Ir'}</button>`}</li>`).join('');
+  const bloque = `<section class="block pasos" aria-labelledby="pasos_t"><div class="bh"><h2 id="pasos_t">Primeros pasos</h2><span class="muted small">${hechos} de ${p.length} listos</span><button class="link small" data-a="ocultarPasos">Ocultar</button></div>
+  <div class="pbar" role="progressbar" aria-valuemin="0" aria-valuemax="${p.length}" aria-valuenow="${hechos}" aria-label="Avance de primeros pasos"><span style="width:${Math.round(hechos / p.length * 100)}%"></span></div><ol class="plist">${lista}</ol></section>`;
+  const i = h.indexOf('</header>'); return i < 0 ? bloque + h : h.slice(0, i + 9) + bloque + h.slice(i + 9);
+};
+A.ocultarPasos = async () => { S.user.ocultarPasos = true; await saveUser(); render(); toast('Puedes seguir los pasos desde Configuración y Clientes cuando quieras.', 'ok'); };
 </script>
 </body>
 </html>

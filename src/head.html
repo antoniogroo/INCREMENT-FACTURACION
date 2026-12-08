@@ -703,6 +703,34 @@ body:has(.eside) .ayfab{display:none}
 .detcomp[open]>summary{margin-bottom:1rem}
 .detcomp[open] .detres{display:none}
 @media (prefers-reduced-motion:reduce){.detcomp>summary::after{transition:none}}
+
+/* Menú agrupado por tarea */
+.nav.agrupado{gap:.15rem}
+.navg{display:flex;flex-direction:column;gap:2px}
+.navg+.navg{margin-top:.55rem}
+.navt{margin:0 0 .15rem;padding:0 .7rem;font-size:var(--t1);font-weight:600;color:var(--muted)}
+.navtog{display:flex;align-items:center;gap:.35rem;margin-top:.55rem;text-align:left;background:none;border:0;padding:.45rem .7rem;border-radius:8px;cursor:pointer;color:var(--muted);font:inherit;font-size:var(--t3);font-weight:500}
+.navtog::after{content:"";width:.85em;height:.85em;background:currentColor;opacity:.7;-webkit-mask:var(--i-plus) center/contain no-repeat;mask:var(--i-plus) center/contain no-repeat}
+.navtog.abierto::after{-webkit-mask-image:var(--i-minus);mask-image:var(--i-minus)}
+.navtog:hover{color:var(--fg);background:var(--surface-2)}
+@media (max-width:860px){.nav.agrupado{flex-direction:row;flex-wrap:wrap}.navg{display:contents}.navt{display:none}.navg+.navg{margin-top:0}.navtog{margin-top:0}}
+
+/* Inicio: primeros pasos */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.pasos .bh{display:flex;align-items:baseline;gap:.8rem}.pasos .bh h2{margin-right:auto}
+.pbar{height:6px;border-radius:999px;background:var(--surface-2);overflow:hidden;margin:.2rem 0 .9rem}
+.pbar span{display:block;height:100%;background:var(--ok);border-radius:inherit}
+.plist{list-style:none;margin:0;padding:0;display:grid;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.plist li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.9rem;align-items:center;padding:.8rem 1rem}
+.plist li+li{border-top:1px solid var(--line)}
+.plist b{display:block;font-size:var(--t4)}
+.plist small{display:block;color:var(--muted);font-size:var(--t3);margin-top:.1rem}
+.pmark{width:1.7rem;height:1.7rem;border-radius:50%;display:grid;place-items:center;font-size:var(--t2);font-weight:600;border:1px solid var(--line-strong);color:var(--muted)}
+.plist li.sig .pmark{border-color:var(--ink);color:var(--ink)}
+.plist li.hecho .pmark{background:var(--ok-bg);border-color:transparent;color:var(--ok)}
+.plist li.hecho .pmark .ico{width:1rem;height:1rem}
+.plist li.hecho b{color:var(--muted);font-weight:500}
+@media (max-width:600px){.plist li{grid-template-columns:auto minmax(0,1fr)}.plist li .btn{grid-column:2;justify-self:start}}
 </style>
 <div id="app"></div>
 <div id="modal" class="overlay" hidden></div>
