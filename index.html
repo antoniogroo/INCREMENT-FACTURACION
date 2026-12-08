@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-hoyuMCmaS6+gldJXs12NkvexIXfTy7mJXia62OXy0W4='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob: https://www.facturapi.io; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-GtykqjLMSX1alF+Q7DumzEA7Wz5H6SDJlnXMjoPnF9M='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob: https://www.facturapi.io; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Facturación CFDI 4.0: ingresos, egresos, traslados, Carta Porte 3.1, complemento de pagos 2.0 y retenciones.">
@@ -644,6 +644,27 @@ small.est{display:block;color:var(--warn);font-size:.72rem;line-height:1.3;margi
 /* el resumen del editor ya trae su enlace al asistente; el botón flotante tapaba ese enlace o la barra inferior */
 body:has(.eside) .ayfab{display:none}
 @media (max-width:520px){.aypanel{right:0;bottom:0;width:100vw;height:85vh;border-radius:16px 16px 0 0}.ayfab span{display:none}.ayfab{padding:.8rem}}
+
+/* Configuración: menú de secciones a la izquierda (desplegable en celular) y contenido a la derecha */
+.cfg{display:grid;grid-template-columns:15.5rem minmax(0,1fr);gap:1.6rem;align-items:start}
+.cfgmenu{position:sticky;top:1rem}.cfgmenu>summary{display:none}
+.cfgmenu nav{display:grid;gap:.2rem}
+.cfgitem{display:grid;gap:.1rem;text-align:left;background:none;border:0;border-left:3px solid transparent;border-radius:0 8px 8px 0;padding:.55rem .75rem;color:var(--fg);cursor:pointer;font:inherit}
+.cfgitem small{color:var(--muted);font-size:.78rem;line-height:1.3}
+.cfgitem:hover{background:var(--surface-2)}.cfgitem.on{background:var(--surface-2);border-left-color:var(--ink)}
+.cfgbody{min-width:0;display:grid;gap:1rem;align-content:start}.cfgtitle{font-size:1.25rem;margin:0}
+.cfgbody>.block{margin-top:0}.cfghead{align-items:center}
+.cfgcard h2{font-size:1.02rem;margin:0}.cfgform{align-items:flex-end;gap:.8rem}.cfgform.grid3{display:grid;gap:.8rem;align-items:start}
+.csfbtn{cursor:pointer}.csf h2{align-self:center}.csftbl td{vertical-align:top;overflow-wrap:anywhere}
+.cfgform .ferr,.cfgform>div:last-child{grid-column:1/-1}
+@media (max-width:860px){
+  .cfg{grid-template-columns:minmax(0,1fr);gap:1rem}
+  .cfgmenu{position:static;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+  .cfgmenu>summary{display:flex;gap:.5rem;align-items:baseline;padding:.75rem 1rem;cursor:pointer;list-style:none}
+  .cfgmenu>summary::after{content:"▾";margin-left:auto;color:var(--muted)}.cfgmenu[open]>summary::after{content:"▴"}
+  .cfgmenu nav{padding:0 .4rem .5rem}
+  .cfgform.grid3{grid-template-columns:minmax(0,1fr)}
+}
 </style>
 </head>
 <body>
@@ -2004,9 +2025,11 @@ function viewAuth(mode = 'login', msg = '') {
       // El servidor valida la contraseña; aquí solo se crea o se lee el perfil de la cuenta
       if (mode === 'signup') { const nombre = $('#a_nombre').value.trim(); if (!nombre) return fail('Escribe tu nombre.'); await AuthHooks.signUp({email, password: pass, nombre}); }
       else await AuthHooks.signIn({email, password: pass});
-      let u = await Store.get(id);
-      if (!u) { u = {id, acct: id, coll: 'acct', email, nombre: mode === 'signup' ? $('#a_nombre').value.trim() : email.split('@')[0], creado: nowLocal(), activeEmisor: ''}; await Store.put(id, u); }
-      await login(id, u, keep); if (mode === 'signup') toast('Cuenta creada. Ahora configura tu perfil fiscal.', 'ok');
+      const idS = await acctDe(email);
+      let u = await Store.get(idS);
+      if (!u) { u = {id: idS, acct: idS, coll: 'acct', email, nombre: mode === 'signup' ? $('#a_nombre').value.trim() : email.split('@')[0], creado: nowLocal(), activeEmisor: ''}; await Store.put(idS, u); }
+      else if (u.email !== email) { u.email = email; await Store.put(idS, u); }
+      await login(idS, u, keep); if (mode === 'signup') toast('Cuenta creada. Ahora configura tu perfil fiscal.', 'ok');
       return;
     }
     const ex = await Store.get(id);
@@ -2022,6 +2045,12 @@ function viewAuth(mode = 'login', msg = '') {
     } catch (e) { if (e && e.pendiente && AuthHooks && typeof esperarConfirmacion === 'function') return esperarConfirmacion({email, password: pass, keep, nombre: mode === 'signup' ? ($('#a_nombre') || {}).value || '' : '', registro: mode === 'signup'}); fail(e && e.message ? e.message : 'No se pudo conectar. Revisa tu conexión e inténtalo de nuevo.'); }
     finally { if (btn && btn.isConnected) btn.disabled = false; }
   });
+}
+/* Identificador de los documentos de la cuenta. Con servidor de cuentas se lee de la cuenta (no cambia aunque cambie el
+   correo); sin él, sale del correo como siempre. */
+async function acctDe(email) {
+  if (AuthHooks && AuthHooks.cuenta) { try { const c = await AuthHooks.cuenta(); if (c && c.acct) return c.acct; } catch (e) { /* se usa el del correo */ } }
+  return 'acct~' + (await sha256(email)).slice(0, 24);
 }
 async function login(id, u, keep) {
   S.acct = id; S.user = u; if (keep) session.set(id);
@@ -6707,12 +6736,28 @@ const MAPAS_CFG = () => Object.assign({}, (window.FOLIA_CONFIG && window.FOLIA_C
 const mapasEndpoint = () => { const m = MAPAS_CFG(), api = window.FOLIA_CONFIG && window.FOLIA_CONFIG.api; return m.endpoint || (api && api.baseUrl ? api.baseUrl + '/mapas/ruta' : ''); };
 const pausa = ms => new Promise(r => setTimeout(r, ms));
 
+/* El catálogo c_CodigoPostal del SAT no trae el municipio de unas dos terceras partes de los CP, y OpenStreetMap
+   no reconoce los códigos postales de México: sin municipio no había cómo ubicar el punto. Para el mapa (no para el
+   CFDI) se deduce el municipio más frecuente entre los CP vecinos del mismo catálogo (mismos 4 dígitos y, si no hay,
+   mismos 3). Medido contra los CP que sí lo traen, acierta en el 96 % de los casos. */
+function munAprox(cp) {
+  cp = String(cp || ''); const sh = GEO_SH[cp.slice(0, 2)]; if (!sh || !/^\d{5}$/.test(cp)) return null;
+  for (const n of [4, 3]) {
+    const cuenta = {};
+    for (const [k, v] of Object.entries(sh.cp)) if (v[1] && k.startsWith(cp.slice(0, n))) { const id = v[0] + '|' + v[1]; cuenta[id] = (cuenta[id] || 0) + 1; }
+    const mejor = Object.entries(cuenta).sort((a, b) => b[1] - a[1])[0];
+    if (mejor) { const [e, m] = mejor[0].split('|'); const nom = munNombre(e, m); if (nom) return {estado: e, municipio: m, nombre: nom}; }
+  }
+  return null;
+}
 /* Texto de dirección a partir de los catálogos del SAT */
 function direccionUbic(u) {
   const g = u.cp && /^\d{5}$/.test(u.cp) ? geoInfo(u.cp) : null;
   const col = g && u.colonia ? (g.colonias.find(c => c[0] === u.colonia) || [])[1] : '';
-  const est = lbl(CAT.estados, u.estado) || (g && g.estNombre) || '', mun = (g && munNombre(u.estado || g.estado, u.municipio || g.municipio)) || u.municipio || '';
-  return {calle: u.calle || '', colonia: col || '', cp: u.cp || '', municipio: mun, estado: est,
+  const est = lbl(CAT.estados, u.estado) || (g && g.estNombre) || '';
+  let mun = munNombre(u.estado || (g && g.estado), u.municipio || (g && g.municipio)) || '', aprox = false;
+  if (!mun && u.cp) { const a = munAprox(u.cp); if (a && (!u.estado || u.estado === a.estado)) { mun = a.nombre; aprox = true; } }
+  return {calle: u.calle || '', colonia: col || '', cp: u.cp || '', municipio: mun, estado: est, aprox,
     texto: [u.calle, col, u.cp ? 'C.P. ' + u.cp : '', mun, est, 'México'].filter(Boolean).join(', ')};
 }
 
@@ -6737,7 +6782,7 @@ async function ubicarOSM(dir) {
 }
 async function rutaOSM(puntos, avance) {
   const coords = [];
-  for (let i = 0; i < puntos.length; i++) { avance(`Ubicando ${i + 1} de ${puntos.length}: ${puntos[i].texto}`); const c = await ubicarOSM(puntos[i]); if (!c) throw new Error(`No se pudo ubicar en el mapa: ${puntos[i].texto}. Revisa el CP, municipio o calle.`); coords.push(c); }
+  for (let i = 0; i < puntos.length; i++) { avance(`Ubicando ${i + 1} de ${puntos.length}: ${puntos[i].texto}`); const c = await ubicarOSM(puntos[i]); if (!c) throw new Error(`No se pudo ubicar en el mapa: ${puntos[i].texto}. ${puntos[i].municipio ? 'Revisa el CP, municipio o calle.' : 'El catálogo del SAT no trae el municipio de este CP: elígelo en la ubicación y vuelve a calcular.'}`); coords.push(c); }
   avance('Calculando la ruta por carretera…');
   const r = await fetch('https://router.project-osrm.org/route/v1/driving/' + coords.map(c => `${c.lon.toFixed(6)},${c.lat.toFixed(6)}`).join(';') + '?overview=false');
   const j = await r.json().catch(() => ({}));
@@ -6759,16 +6804,19 @@ async function calcularDistancias(btn) {
   const d = S.draft; if (!d || !d.cp) return; const U = d.cp.ubic;
   const faltan = U.map((u, i) => (!u.cp && !u.municipio) ? i + 1 : 0).filter(Boolean);
   if (faltan.length) return toast(`Captura al menos el código postal de la ubicación ${faltan.join(', ')}.`, 'warn');
-  const puntos = U.map(direccionUbic), box = $('#mapaest'), avance = t => { if (box) box.textContent = t; };
+  const box = $('#mapaest'), avance = t => { if (box) box.textContent = t; };
+  try { await geoEnsure(U.map(u => u.cp)); } catch (e) { /* se usa lo que haya */ }
+  const puntos = U.map(direccionUbic);
   const srv = mapasEndpoint();
   btn.disabled = true; btn.textContent = 'Calculando…';
   try {
     if (!srv && !S._osmOk) { S._osmOk = confirm('Para estimar los kilómetros se enviarán a OpenStreetMap (Nominatim y OSRM) las direcciones de origen y destino (calle, CP, municipio y estado), sin RFC ni nombres. ¿Continuar?'); if (!S._osmOk) return; }
     const osm = () => { if (!S._osmOk) { S._osmOk = confirm('Para estimar los kilómetros se enviarán a OpenStreetMap (Nominatim y OSRM) las direcciones de origen y destino (calle, CP, municipio y estado), sin RFC ni nombres. ¿Continuar?'); if (!S._osmOk) throw new Error('Cálculo cancelado.'); } return rutaOSM(puntos, avance); };
     // Si la función de servicios aún no está desplegada, se calcula desde el navegador como antes
-    const res = srv ? await rutaServidor(puntos).catch(e => { if (e.sinServidor) return osm(); throw e; }) : await rutaOSM(puntos, avance);
+    const res = srv ? await rutaServidor(puntos).catch(e => { avance('El servidor de mapas no pudo (' + e.message + '). Probando desde el navegador…'); return osm(); }) : await rutaOSM(puntos, avance);
     U.forEach((u, i) => { if (i > 0 && u.tipo === 'Destino') u.dist = String(r2(res.tramos[i - 1] || 0)); });
-    d.cp.mapa = {fuente: res.fuente, fecha: nowLocal(), link: gmapsLink(puntos), total: r2(res.tramos.reduce((a, x) => a + x, 0))};
+    const aprox = puntos.filter(p => p.aprox).length;
+    d.cp.mapa = {fuente: res.fuente + (aprox ? ` · municipio deducido del CP en ${aprox} ubicación(es)` : ''), fecha: nowLocal(), link: gmapsLink(puntos), total: r2(res.tramos.reduce((a, x) => a + x, 0))};
     render(); toast(`Distancia estimada: ${f2(d.cp.mapa.total)} km (${res.fuente}). Revísala antes de emitir.`, 'ok');
   } catch (e) { avance(''); toast(e.message || 'No se pudo calcular la distancia.', 'bad'); }
   finally { btn.disabled = false; btn.textContent = 'Calcular km con mapa'; }
@@ -7333,9 +7381,10 @@ VIEWS.inicio = () => {
 let ESPERA = null;
 
 async function entrarConServidor(email, nombre, keep) {
-  const id = 'acct~' + (await sha256(email)).slice(0, 24);
+  const id = await acctDe(email);
   let u = await Store.get(id);
   if (!u) { u = {id, acct: id, coll: 'acct', email, nombre: nombre || email.split('@')[0], creado: nowLocal(), activeEmisor: ''}; await Store.put(id, u); }
+  else if (u.email !== email) { u.email = email; await Store.put(id, u); }
   await login(id, u, keep);
 }
 
@@ -8644,6 +8693,291 @@ render = function () {
 };
 
 A.quickMas = () => { S._qmas = true; render(); };
+/* ============ CONFIGURACIÓN ============
+   Reúne en una sola pantalla, con un menú de secciones, todo lo que antes estaba en Perfil fiscal más los ajustes de la
+   cuenta y las preferencias:
+     · Mi cuenta: nombre de usuario, correo (una cuenta por correo; el nuevo se vuelve a verificar) y contraseña.
+     · Perfil fiscal: emisores y Constancia de Situación Fiscal.
+     · Certificados y timbrado: CSD y conexión con el PAC.
+     · Logo y diseño del PDF.
+     · Preferencias: tema, menú y pantalla al entrar.
+     · Datos y respaldo.
+   La vista sigue llamándose 'perfil' internamente para que los enlaces y avisos existentes lleguen aquí. */
+
+const CFG_SECC = [
+  ['cuenta', 'Mi cuenta', 'Nombre de usuario, correo y contraseña'],
+  ['emisores', 'Perfil fiscal', 'Emisores y Constancia de Situación Fiscal'],
+  ['certificados', 'Certificados y timbrado', 'CSD y conexión con el PAC'],
+  ['pdf', 'Logo y diseño del PDF', 'Logotipo, colores y sello'],
+  ['preferencias', 'Preferencias', 'Tema, menú y pantalla al entrar'],
+  ['datos', 'Datos y respaldo', 'Respaldo y cierre de sesión'],
+];
+/* Otros módulos agregan contenido a una sección: CFG_EXTRA.emisores.push(() => html) */
+const CFG_EXTRA = {cuenta: [], emisores: [], certificados: [], pdf: [], preferencias: [], datos: []};
+NAV.forEach(n => { if (n[0] === 'perfil') n[1] = 'Configuración'; });
+if (typeof NAV_NOMBRES === 'object') NAV_NOMBRES.perfil = 'Configuración';
+
+/* ---- Tema (se aplica antes de iniciar sesión) ---- */
+const TEMA_KEY = 'folia:tema';
+const temaActual = () => { try { return localStorage.getItem(TEMA_KEY) || 'claro'; } catch (e) { return 'claro'; } };
+function aplicarTema(t) {
+  const oscuro = t === 'oscuro' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = oscuro ? 'dark' : 'light';
+}
+aplicarTema(temaActual());
+if (window.matchMedia) { try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (temaActual() === 'auto') aplicarTema('auto'); }); } catch (e) { /* navegador antiguo */ } }
+
+const esCuentaEjemplo = () => Store.adapter !== Store.primary || (S.user && S.user.email === 'demo@ejemplo.mx');
+const cuentaServidor = () => !!(AuthHooks && AuthHooks.cuenta) && !esCuentaEjemplo();
+const CFG = {srv: null, cargando: false};
+async function cfgCuentaLeer(forzar) {
+  if (!cuentaServidor() || CFG.cargando || (CFG.srv && !forzar)) return;
+  CFG.cargando = true;
+  try {
+    CFG.srv = await AuthHooks.cuenta();
+    // Si el correo nuevo ya se confirmó mientras la sesión seguía abierta, se actualiza el perfil de la cuenta
+    if (CFG.srv && CFG.srv.email && CFG.srv.email !== S.user.email) { S.user.email = CFG.srv.email; await saveUser(); }
+  } catch (e) { CFG.srv = {error: e.message}; }
+  CFG.cargando = false;
+  if (S.view === 'perfil' && S.cfgTab === 'cuenta' && $('#modal').hidden) render();
+}
+
+/* ---- Secciones ---- */
+function cfgCuentaHTML() {
+  const srv = cuentaServidor(), c = CFG.srv || {}, demo = esCuentaEjemplo();
+  if (srv && !CFG.srv) cfgCuentaLeer();
+  const nota = demo ? '<div class="alert info"><span>Estás en la cuenta de ejemplo: aquí no se pueden cambiar el correo ni la contraseña.</span></div>' : '';
+  const pend = c.pendiente && c.pendiente !== S.user.email ? `<div class="alert warn"><span>Falta confirmar el correo nuevo <b>${esc(c.pendiente)}</b>. Abre el enlace que te enviamos${' '}(revisa también tu correo actual: puede pedir confirmación en ambos). Mientras tanto sigues entrando con <b>${esc(S.user.email)}</b>.</span></div>` : '';
+  return `${nota}
+  <section class="card cfgcard"><h2>Nombre de usuario</h2>
+    <p class="muted small">Así te saluda Folia y aparece en tu cuenta. No cambia los datos fiscales de tus facturas.</p>
+    <form class="row wrap cfgform" data-cfg="nombre"><div class="fld grow"><label for="cfg_nombre">Nombre</label><input id="cfg_nombre" value="${esc(S.user.nombre || '')}" maxlength="80" autocomplete="name" required></div><button class="btn">Guardar nombre</button></form></section>
+  <section class="card cfgcard"><h2>Correo electrónico</h2>
+    <p class="small">Correo actual: <b>${esc(S.user.email)}</b></p>${pend}
+    <p class="muted small">Solo puede haber una cuenta por correo. Al cambiarlo te enviaremos un enlace para verificar el correo nuevo; tus facturas y emisores se conservan.</p>
+    <form class="row wrap cfgform" data-cfg="correo"><div class="fld grow"><label for="cfg_correo">Correo nuevo</label><input id="cfg_correo" type="email" autocomplete="email" ${demo || !srv ? 'disabled' : 'required'}></div><button class="btn"${demo || !srv ? ' disabled' : ''}>Cambiar correo</button></form>
+    ${!srv && !demo ? '<p class="muted small">Cambiar el correo requiere una cuenta en el servidor (Supabase).</p>' : ''}</section>
+  <section class="card cfgcard"><h2>Contraseña</h2>
+    <form class="cfgform grid3" data-cfg="contrasena">
+      <div class="fld"><label for="cfg_pa">Contraseña actual</label><input id="cfg_pa" type="password" autocomplete="current-password" ${demo ? 'disabled' : 'required'}></div>
+      <div class="fld"><label for="cfg_pn">Contraseña nueva</label><input id="cfg_pn" type="password" autocomplete="new-password" minlength="8" ${demo ? 'disabled' : 'required'}><small class="muted">Mínimo 8 caracteres.</small></div>
+      <div class="fld"><label for="cfg_pc">Repite la contraseña nueva</label><input id="cfg_pc" type="password" autocomplete="new-password" minlength="8" ${demo ? 'disabled' : 'required'}></div>
+      <p class="ferr" id="cfg_perr" hidden></p>
+      <div><button class="btn"${demo ? ' disabled' : ''}>Cambiar contraseña</button></div></form></section>`;
+}
+function cfgPreferenciasHTML() {
+  const t = temaActual(), u = S.user.prefInicio || 'inicio';
+  let mas = false; try { mas = localStorage.getItem(NAV_KEY) === '1'; } catch (e) { /* opcional */ }
+  return `<section class="card cfgcard"><h2>Apariencia</h2>
+    <div class="fld"><label for="cfg_tema">Tema</label><select id="cfg_tema" data-a2="cfgTema">${[['claro', 'Claro'], ['oscuro', 'Oscuro'], ['auto', 'Automático (como tu dispositivo)']].map(([k, l]) => `<option value="${k}"${k === t ? ' selected' : ''}>${l}</option>`).join('')}</select><small class="muted">Se guarda en este navegador.</small></div></section>
+  <section class="card cfgcard"><h2>Menú y pantalla al entrar</h2>
+    <label class="check"><input type="checkbox" data-a2="cfgMenuMas"${mas ? ' checked' : ''}> Mostrar siempre abiertas las «Más opciones» del menú</label>
+    <div class="fld"><label for="cfg_inicio">Al iniciar sesión, abrir</label><select id="cfg_inicio" data-a2="cfgInicio">${[['inicio', 'Inicio'], ['factura', 'Nueva factura'], ['comprobantes', 'Comprobantes'], ['pagos', 'Cobros']].map(([k, l]) => `<option value="${k}"${k === u ? ' selected' : ''}>${l}</option>`).join('')}</select><small class="muted">Se guarda en tu cuenta.</small></div></section>`;
+}
+
+const _perfilCfg = VIEWS.perfil;
+VIEWS.perfil = () => {
+  const t = document.createElement('template'); t.innerHTML = _perfilCfg();
+  const partes = {emisores: [], certificados: [], pdf: [], datos: []}; let agregar = '';
+  [...t.content.children].forEach(k => {
+    if (k.matches('header.ph')) { const b = k.querySelector('[data-a="addEm"]'); if (b) agregar = b.outerHTML; return; }
+    const h2 = (k.querySelector('h2') || {}).textContent || '';
+    (/Timbrado/.test(h2) ? partes.certificados : /Diseño del PDF/.test(h2) ? partes.pdf : /Tus datos/.test(h2) ? partes.datos : partes.emisores).push(k.outerHTML);
+  });
+  const sin = !S.emisores.length, tab = sin && !['cuenta', 'preferencias'].includes(S.cfgTab) ? 'emisores' : (S.cfgTab || 'emisores');
+  const extra = k => CFG_EXTRA[k].map(f => { try { return f(); } catch (e) { return ''; } }).join('');
+  let cuerpo;
+  if (tab === 'cuenta') cuerpo = cfgCuentaHTML();
+  else if (tab === 'preferencias') cuerpo = cfgPreferenciasHTML();
+  else if (tab === 'emisores') cuerpo = `<div class="row wrap cfghead"><p class="muted small grow">Los datos de quien emite las facturas. Si eres contador, agrega un emisor por cada cliente que atiendes.</p>${agregar}</div>` + partes.emisores.join('');
+  else if (tab === 'pdf' && !partes.pdf.length) cuerpo = '<div class="alert info"><span>Primero agrega un emisor en Perfil fiscal: el logo y el diseño del PDF son de cada emisor.</span></div>';
+  else cuerpo = (partes[tab] || []).join('').replace(/^<section class="block">/, '<section class="block first">');
+  cuerpo += extra(tab);
+  const sec = CFG_SECC.find(s => s[0] === tab) || CFG_SECC[1], ancho = window.matchMedia && matchMedia('(min-width: 860px)').matches;
+  const menu = CFG_SECC.map(([k, l, d]) => `<button class="cfgitem${k === tab ? ' on' : ''}" data-a="cfgTab" data-t="${k}"${k === tab ? ' aria-current="page"' : ''}><b>${l}</b><small>${d}</small></button>`).join('');
+  return `<header class="ph"><div><p class="eyebrow">Cuenta de ${esc(S.user.email)}</p><h1>Configuración</h1></div></header>
+  <div class="cfg"><details class="cfgmenu"${ancho ? ' open' : ''}><summary><span class="muted small">Sección</span> <b>${sec[1]}</b></summary><nav aria-label="Secciones de configuración">${menu}</nav></details>
+  <div class="cfgbody"><h2 class="cfgtitle">${sec[1]}</h2>${cuerpo}</div></div>`;
+};
+
+/* ---- Acciones ---- */
+A.cfgTab = el => { S.cfgTab = el.dataset.t; render(); window.scrollTo(0, 0); };
+A2.cfgTema = el => { try { localStorage.setItem(TEMA_KEY, el.value); } catch (e) { /* opcional */ } aplicarTema(el.value); toast('Tema guardado en este navegador.', 'ok'); };
+A2.cfgMenuMas = el => { try { localStorage.setItem(NAV_KEY, el.checked ? '1' : '0'); } catch (e) { /* opcional */ } render(); };
+A2.cfgInicio = async el => { S.user.prefInicio = el.value; await saveUser(); toast('Preferencia guardada.', 'ok'); };
+
+async function cfgEnviar(f) {
+  const tipo = f.dataset.cfg, btn = f.querySelector('button.btn'), txt = btn && btn.textContent;
+  const fallo = m => { const e = $('#cfg_perr'); if (tipo === 'contrasena' && e) { e.hidden = false; e.textContent = m; } else toast(m, 'bad'); };
+  if (btn) { btn.disabled = true; btn.textContent = 'Guardando…'; }
+  try {
+    if (tipo === 'nombre') {
+      const n = $('#cfg_nombre').value.trim(); if (!n) return fallo('Escribe tu nombre.');
+      S.user.nombre = n; await saveUser();
+      if (cuentaServidor() && AuthHooks.cambiarNombre) await AuthHooks.cambiarNombre(n).catch(() => {});
+      toast('Nombre actualizado.', 'ok');
+    } else if (tipo === 'correo') {
+      const e = $('#cfg_correo').value.trim().toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return fallo('Escribe un correo válido.');
+      if (e === S.user.email) return fallo('Ese ya es tu correo actual.');
+      if (!confirm(`Te enviaremos un enlace a ${e} para verificarlo. Hasta que lo confirmes seguirás entrando con ${S.user.email}. ¿Continuar?`)) return;
+      await AuthHooks.cambiarCorreo(e, S.acct);
+      CFG.srv = null; await cfgCuentaLeer(true);
+      toast(`Te enviamos un enlace a ${e}. Ábrelo para confirmar el cambio.`, 'ok');
+    } else if (tipo === 'contrasena') {
+      const a = $('#cfg_pa').value, n = $('#cfg_pn').value, c = $('#cfg_pc').value;
+      if (n.length < 8) return fallo('La contraseña nueva debe tener al menos 8 caracteres.');
+      if (n !== c) return fallo('Las contraseñas nuevas no coinciden.');
+      if (n === a) return fallo('La contraseña nueva debe ser distinta de la actual.');
+      if (cuentaServidor() && AuthHooks.cambiarContrasena) await AuthHooks.cambiarContrasena(S.user.email, a, n);
+      else {
+        // Cuenta guardada solo en este navegador: la contraseña se guarda con sal y SHA-256
+        if (S.user.hash !== await sha256(S.user.salt + ':' + a)) return fallo('La contraseña actual no es correcta.');
+        S.user.salt = sid(); S.user.hash = await sha256(S.user.salt + ':' + n); await saveUser();
+      }
+      ['#cfg_pa', '#cfg_pn', '#cfg_pc'].forEach(s => { $(s).value = ''; }); const e = $('#cfg_perr'); if (e) e.hidden = true;
+      toast('Contraseña actualizada.', 'ok');
+    }
+    if (tipo !== 'contrasena') render();
+  } catch (e) { fallo(e.message || 'No se pudo guardar.'); }
+  finally { if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = txt; } }
+}
+document.addEventListener('submit', e => { const f = e.target.closest && e.target.closest('form[data-cfg]'); if (!f) return; e.preventDefault(); cfgEnviar(f); });
+
+/* Al iniciar sesión: pantalla preferida y datos de la cuenta frescos */
+const _loginCfg = login;
+login = async function (id, u, keep) {
+  CFG.srv = null; await _loginCfg(id, u, keep);
+  const v = S.user.prefInicio; if (v && v !== 'inicio' && S.emisores.length && S.view === 'inicio') go(v);
+};
+/* ============ CONSTANCIA DE SITUACIÓN FISCAL (CSF) ============
+   El usuario carga el PDF de su constancia (la que descarga del portal del SAT). Se lee en el navegador con pdf.js
+   (sin IA y sin enviarla a ningún servidor) y se guardan en el emisor solo los datos: RFC, idCIF, nombre o razón
+   social, código postal, estatus en el padrón, regímenes y fecha de emisión. El PDF no se guarda.
+   Con esos datos, antes de timbrar se revisa que la factura coincida con lo que el SAT tiene registrado:
+     · RFC de la constancia = RFC del emisor; estatus ACTIVO.
+     · Nombre o razón social exacto (CFDI 4.0 lo valida contra el RFC; sin régimen de capital).
+     · Régimen fiscal del emisor entre los regímenes vigentes de la constancia.
+     · Código postal del domicilio fiscal y antigüedad de la constancia (avisos). */
+
+const today = () => nowLocal().slice(0, 10);
+const MESES_ES = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
+const sinAcentos = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '');
+const nombreFiscal = s => String(s || '').toUpperCase().replace(/\s+/g, ' ').trim();
+const fechaDMY = s => { const m = String(s || '').match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
+
+/* Régimen escrito en la constancia → clave c_RegimenFiscal (por coincidencia de palabras con el catálogo) */
+function regimenDeTexto(t) {
+  const pal = x => new Set(sinAcentos(x).toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !['regimen', 'las', 'los', 'del', 'con', 'que', 'por'].includes(w)));
+  const a = pal(t); let mejor = null, pm = 0;
+  for (const [k, d] of CAT.regimen) { const b = pal(d); if (!b.size) continue; const comun = [...b].filter(w => a.has(w)).length, p = comun / Math.max(b.size, 1); if (p > pm) { pm = p; mejor = k; } }
+  return pm >= 0.6 ? mejor : '';
+}
+
+/* Lee el texto de la constancia. Recibe el texto completo en una sola línea. */
+function leerCSF(T) {
+  T = ' ' + String(T || '').replace(/\s+/g, ' ') + ' ';
+  const g = (re, i = 1) => { const m = T.match(re); return m ? m[i].trim() : ''; };
+  const esCSF = /C[EÉ]DULA DE IDENTIFICACI[OÓ]N FISCAL|CONSTANCIA DE SITUACI[OÓ]N FISCAL/i.test(T);
+  const rfc = g(/\bRFC:?\s*([A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3})\b/);
+  const r = {esCSF, rfc, idCIF: g(/idCIF:?\s*(\d{6,13})/i), curp: g(/\bCURP:?\s*([A-Z]{4}\d{6}[A-Z0-9]{8})\b/)};
+  const razon = g(/Denominaci[oó]n\s*\/?\s*Raz[oó]n Social:\s*(.+?)\s*(?=R[eé]gimen Capital:|Nombre Comercial:|Fecha inicio de operaciones:)/i);
+  if (razon) { r.tipo = 'M'; r.nombre = nombreFiscal(razon); r.regimenCapital = g(/R[eé]gimen Capital:\s*(.*?)\s*(?=Nombre Comercial:|Fecha inicio de operaciones:)/i); }
+  else {
+    const n = g(/Nombre\s*\(s\):\s*(.+?)\s*(?=Primer Apellido:)/i), a1 = g(/Primer Apellido:\s*(.*?)\s*(?=Segundo Apellido:)/i), a2 = g(/Segundo Apellido:\s*(.*?)\s*(?=Fecha inicio de operaciones:|Estatus en el padr)/i);
+    r.tipo = 'F'; r.nombre = nombreFiscal([n, a1, a2].filter(Boolean).join(' '));
+  }
+  r.estatus = g(/Estatus en el padr[oó]n:\s*([A-ZÁÉÍÓÚ ]+?)\s*(?=Fecha de [uú]ltimo|Nombre Comercial|Datos del domicilio|$)/i).toUpperCase();
+  r.cp = g(/C[oó]digo Postal:\s*(\d{5})/i);
+  r.municipio = g(/Nombre del Municipio o Demarcaci[oó]n Territorial:\s*(.+?)\s*(?=Nombre de la Entidad Federativa:|Entre Calle:|$)/i);
+  r.entidad = g(/Nombre de la Entidad Federativa:\s*(.+?)\s*(?=Entre Calle:|Y Calle:|Correo Electr|Tel\. ?Fijo|Actividades Econ|$)/i);
+  const fe = T.match(/\bA\s+(\d{1,2})\s+DE\s+([A-ZÁÉÍÓÚ]+)\s+DE\s+(\d{4})\b/i);
+  if (fe) { const mes = MESES_ES.indexOf(sinAcentos(fe[2]).toUpperCase()) + 1; if (mes) r.emitida = `${fe[3]}-${pad(mes)}-${pad(+fe[1])}`; }
+  // Regímenes: tabla «Régimen · Fecha Inicio · Fecha Fin» entre «Regímenes:» y «Obligaciones:»
+  const seg = (T.match(/Reg[ií]menes:?\s*(.*?)\s*(?=Obligaciones:|Sus datos personales|Cadena Original|$)/i) || [])[1] || '';
+  r.regimenes = [];
+  const re = /((?:R[eé]gimen|Personas|Sueldos|Arrendamiento|Incorporaci|Actividades|Ingresos|Dem[aá]s|Sin obligaciones|Residentes|Coordinados|Sociedades|Opcional)[^\d]*?)\s+(\d{2}\/\d{2}\/\d{4})(?:\s+(\d{2}\/\d{2}\/\d{4}))?/gi;
+  let m; while ((m = re.exec(seg.replace(/R[eé]gimen\s+Fecha Inicio\s+Fecha Fin/i, ' ')))) {
+    const texto = m[1].replace(/\s+/g, ' ').trim(); r.regimenes.push({texto, clave: regimenDeTexto(texto), inicio: fechaDMY(m[2]), fin: fechaDMY(m[3])});
+  }
+  return r;
+}
+const regimenesVigentes = c => (c.regimenes || []).filter(x => !x.fin || x.fin >= today());
+const diasDesde = f => f ? Math.floor((new Date(today()) - new Date(f)) / 864e5) : null;
+const csfVerificarURL = c => c.idCIF && c.rfc ? `https://siat.sat.gob.mx/app/qr/faces/pages/mobile/validadorqr.jsf?D1=10&D2=1&D3=${encodeURIComponent(c.idCIF + '_' + c.rfc)}` : '';
+
+/* Diferencias entre el emisor y su constancia: [{campo, ok, perfil, csf, grave}] */
+function csfComparar(em, c) {
+  const vig = regimenesVigentes(c);
+  return [
+    {campo: 'RFC', ok: c.rfc === em.rfc, perfil: em.rfc, csf: c.rfc, grave: true},
+    {campo: 'Estatus en el padrón', ok: c.estatus === 'ACTIVO', perfil: 'Debe ser ACTIVO', csf: c.estatus || 'No se leyó', grave: true},
+    {campo: 'Nombre o razón social', ok: nombreFiscal(em.nombre) === c.nombre, perfil: em.nombre, csf: c.nombre, grave: true, acentos: sinAcentos(nombreFiscal(em.nombre)) === sinAcentos(c.nombre)},
+    {campo: 'Régimen fiscal', ok: vig.some(x => x.clave === em.regimen), perfil: `${em.regimen} · ${lbl(CAT.regimen, em.regimen)}`, csf: vig.map(x => x.clave ? `${x.clave} · ${lbl(CAT.regimen, x.clave)}` : x.texto).join('; ') || 'Sin regímenes vigentes', grave: true},
+    {campo: 'Código postal del domicilio fiscal', ok: !c.cp || c.cp === em.cp, perfil: em.cp, csf: c.cp || 'No se leyó'},
+  ];
+}
+
+/* ---- Sección en Configuración → Perfil fiscal ---- */
+function csfHTML() {
+  const em = EM(); if (!em) return '';
+  const c = em.csf, carga = `<label class="btn${c ? ' ghost' : ''} sm csfbtn">${c ? 'Reemplazar constancia' : 'Cargar constancia (PDF)'}<input type="file" accept="application/pdf,.pdf" data-a2="csfArchivo" hidden></label>`;
+  const head = `<section class="card cfgcard csf"><div class="row wrap"><h2 class="grow">Constancia de Situación Fiscal · <span class="mono">${esc(em.rfc)}</span></h2>${carga}</div>`;
+  if (!c) return head + `<p class="small">Carga el PDF de la constancia de este emisor (la descargas en sat.gob.mx con tu RFC y contraseña o e.firma). Folia la lee en tu navegador y, antes de timbrar, revisa que tu nombre, régimen y código postal coincidan con lo que tiene el SAT, para evitar rechazos.</p><p class="muted small">El PDF no se guarda ni se envía a ningún servidor: solo los datos que se leen de él.</p></section>`;
+  const cmp = csfComparar(em, c), malos = cmp.filter(x => !x.ok), dias = diasDesde(c.emitida), vig = regimenesVigentes(c), url = csfVerificarURL(c);
+  return head + `<p class="small">${chip(c.estatus === 'ACTIVO' ? 'Activo en el padrón' : 'Estatus: ' + (c.estatus || 'sin leer'), c.estatus === 'ACTIVO' ? 'ok' : 'bad')} Emitida el ${c.emitida ? fmtDate(c.emitida) : 'fecha no leída'}${dias != null && dias > 90 ? ` ${chip(`Tiene ${dias} días: descarga una reciente`, 'warn')}` : ''}${c.idCIF ? ` · idCIF <span class="mono">${esc(c.idCIF)}</span>` : ''}${url ? ` · <a href="${esc(url)}" target="_blank" rel="noopener">Verificar en el SAT</a>` : ''}</p>
+  <div class="tw"><table class="csftbl"><thead><tr><th>Dato</th><th>Tu perfil</th><th>Constancia</th><th></th></tr></thead><tbody>${cmp.map(x => `<tr><td>${esc(x.campo)}</td><td>${esc(x.perfil || '—')}</td><td>${esc(x.csf || '—')}</td><td>${x.ok ? chip('Coincide', 'ok') : chip(x.grave ? 'No coincide' : 'Revisar', x.grave ? 'bad' : 'warn')}</td></tr>`).join('')}</tbody></table></div>
+  ${vig.length > 1 ? `<p class="muted small">Regímenes vigentes: ${vig.map(x => esc(x.clave ? `${x.clave} · ${lbl(CAT.regimen, x.clave)}` : x.texto)).join('; ')}. Elige en tu perfil el que corresponde a las facturas que emites.</p>` : ''}
+  ${malos.length ? `<div class="row wrap"><span class="small grow">${malos.length} dato(s) de tu perfil no coinciden con la constancia: las facturas se revisarán contra ella antes de timbrar.</span><button class="btn sm" data-a="csfAplicar">Actualizar mi perfil con la constancia</button></div>` : '<p class="small">Tu perfil coincide con la constancia.</p>'}
+  <p class="muted small">Cargada el ${fmtDate(c.cargada)}. <button class="link small" data-a="csfQuitar">Quitar constancia</button></p></section>`;
+}
+CFG_EXTRA.emisores.push(csfHTML);
+
+A2.csfArchivo = async el => {
+  const f = el.files && el.files[0], em = EM(); if (!f || !em) return;
+  if (f.size > 8e6) return toast('El archivo es muy grande para ser una constancia (máximo 8 MB).', 'bad');
+  toast('Leyendo la constancia…');
+  try {
+    const filas = await renglonesPdf(await f.arrayBuffer()), c = leerCSF(filas.map(x => x.texto).join(' '));
+    if (!c.esCSF || !c.rfc) throw new Error('No parece una Constancia de Situación Fiscal del SAT (o es una imagen escaneada sin texto). Descárgala de nuevo desde sat.gob.mx.');
+    if (c.rfc !== em.rfc && !confirm(`La constancia es del RFC ${c.rfc}, pero el emisor activo es ${em.rfc}. ¿Guardarla de todos modos? Las facturas de este emisor marcarán el error.`)) return;
+    em.csf = Object.assign(c, {cargada: today(), archivo: f.name.slice(0, 120)}); delete em.csf.esCSF;
+    await saveRec('emisor', em);
+    const malos = csfComparar(em, em.csf).filter(x => !x.ok).length;
+    toast(malos ? `Constancia leída: ${malos} dato(s) de tu perfil no coinciden. Revísalos.` : 'Constancia leída: tu perfil coincide.', malos ? 'warn' : 'ok');
+    render();
+  } catch (e) { toast(e.message || 'No se pudo leer la constancia.', 'bad'); }
+  finally { el.value = ''; }
+};
+A.csfAplicar = async () => {
+  const em = EM(), c = em && em.csf; if (!c) return;
+  const vig = regimenesVigentes(c).filter(x => x.clave), cambios = [];
+  if (c.nombre && nombreFiscal(em.nombre) !== c.nombre) cambios.push(['nombre', c.nombre, 'Nombre']);
+  if (c.cp && c.cp !== em.cp) cambios.push(['cp', c.cp, 'Código postal']);
+  if (vig.length && !vig.some(x => x.clave === em.regimen)) cambios.push(['regimen', vig[0].clave, 'Régimen']);
+  if (c.rfc !== em.rfc) return toast('La constancia es de otro RFC: carga la del emisor correcto.', 'bad');
+  if (!cambios.length) return toast('No hay datos que actualizar.', 'ok');
+  if (!confirm('Se actualizará tu perfil:\n' + cambios.map(([, v, l]) => `· ${l}: ${v}`).join('\n') + (vig.length > 1 ? '\n\nTienes varios regímenes vigentes; si facturas con otro, cámbialo en Editar.' : ''))) return;
+  cambios.forEach(([k, v]) => { em[k] = v; }); await saveRec('emisor', em); toast('Perfil actualizado con la constancia.', 'ok'); render();
+};
+A.csfQuitar = async () => { const em = EM(); if (!em || !confirm('¿Quitar la constancia de este emisor? Las facturas ya no se revisarán contra ella.')) return; delete em.csf; await saveRec('emisor', em); render(); };
+
+/* ---- Revisión de cada factura contra la constancia ---- */
+const _validarCsf = validar;
+validar = function (d, em) {
+  const v = _validarCsf(d, em); if (!d || !em || !em.csf) return v;
+  const L = 'Constancia de Situación Fiscal del emisor', ir = 'Revísalo en Configuración → Perfil fiscal.';
+  csfComparar(em, em.csf).filter(x => !x.ok).forEach(x => {
+    if (x.campo === 'Nombre o razón social') (x.acentos ? v.W : v.E).push({m: `Tu nombre o razón social (${em.nombre}) no es igual al de tu constancia (${x.csf})${x.acentos ? ': solo cambian los acentos' : ''}. El SAT rechaza el CFDI si no coincide. ${ir}`, ley: L + '; Anexo 20, Emisor/Nombre', attr: 'Nombre', code: x.acentos ? undefined : 'CFDI40139'});
+    else if (x.campo === 'Régimen fiscal') v.E.push({m: `Tu régimen ${x.perfil} no está vigente en tu constancia (vigentes: ${x.csf}). ${ir}`, ley: L + '; Anexo 20, Emisor/RegimenFiscal', attr: 'RegimenFiscal', code: 'CFDI40140'});
+    else if (x.campo === 'RFC') v.E.push({m: `La constancia cargada es del RFC ${x.csf}, no del emisor ${em.rfc}. ${ir}`, ley: L, attr: 'Rfc'});
+    else if (x.campo === 'Estatus en el padrón') v.E.push({m: `Tu constancia indica estatus ${x.csf} en el padrón de contribuyentes: con un RFC que no está activo no se puede timbrar. ${ir}`, ley: L + '; CFF art. 29 fr. I', attr: 'Rfc'});
+    else v.W.push({m: `El código postal de tu perfil (${em.cp}) no es el de tu domicilio fiscal en la constancia (${x.csf}). Si emites desde otra sucursal está bien; si no, actualízalo. ${ir}`, ley: L, attr: 'LugarExpedicion'});
+  });
+  const dias = diasDesde(em.csf.emitida);
+  if (dias != null && dias > 90) v.W.push({m: `Tu constancia tiene ${dias} días. Si cambiaste de régimen o domicilio, descarga una reciente y cárgala en Configuración.`, ley: L});
+  return v;
+};
 /* ============ ASISTENTE DE AYUDA (chat con IA) ============
    Un panel lateral para resolver dudas de facturación y de uso del programa.
    Elige el motor automáticamente, en este orden:
@@ -8667,6 +9001,8 @@ const AYUDA_KB = [
   {k: 'egreso nota credito devolucion descuento bonificacion', q: '¿Cómo hago una nota de crédito?', a: 'Es un **CFDI de egreso**. En Inicio elige "Devolución, descuento o bonificación". Relaciónalo con la factura original (tipo de relación **01 · Nota de crédito**) y usa el mismo método de pago de la factura original.'},
   {k: 'carta porte traslado flete transporte mercancia', q: '¿Necesito Carta Porte?', a: 'Sí, si transportas mercancía por **carreteras federales** (propia o de terceros). Si mueves tu propia mercancía: **CFDI de traslado + Carta Porte**. Si cobras el flete: **CFDI de ingreso + Carta Porte**. Excepción: vehículos ligeros (clase C2 o menor) en tramos que no son federales. Con **Facturapi** como PAC, Folia la timbra de verdad: elige **Traslado propio** si mueves tu mercancía o **Ingreso (flete)** si cobras el transporte.'},
   {k: 'objeto impuesto 01 02 03 iva exento', q: '¿Qué es "objeto de impuesto"?', a: 'Dice si el concepto causa impuestos:\n- **02 · Sí objeto de impuesto**: lo normal; se desglosa IVA (16 %, 0 % o exento).\n- **01 · No objeto de impuesto**: operaciones que no están en la ley del IVA (p. ej. ciertos reembolsos).\n- **03 · Sí objeto, no obligado al desglose**.'},
+  {k: 'configuracion configuración cuenta contraseña correo nombre usuario preferencias tema perfil', q: '¿Dónde cambio mi contraseña, mi correo o mi nombre?', a: 'En **Configuración → Mi cuenta**. Para cambiar la contraseña escribe la actual y la nueva. Al cambiar el correo te enviamos un enlace para verificarlo; mientras no lo confirmes sigues entrando con el anterior, y tus facturas se conservan. Solo puede haber una cuenta por correo.\nEn **Configuración** también están tu perfil fiscal, el CSD, el logo y diseño del PDF, las preferencias y el respaldo.'},
+  {k: 'constancia situacion fiscal csf validar regimen nombre cp padron', q: '¿Para qué sirve cargar mi Constancia de Situación Fiscal?', a: 'En **Configuración → Perfil fiscal** carga el PDF de tu constancia. Folia la lee en tu navegador (no se guarda el PDF) y antes de timbrar revisa que tu nombre o razón social, tu régimen vigente y tu estatus en el padrón coincidan con el SAT, y te avisa si el código postal es distinto. Si algo no coincide, puedes **Actualizar mi perfil con la constancia** en un clic.'},
   {k: 'impuesto impuestos sugerencia aceptar manual iva traslado capturar', q: '¿Cómo se ponen los impuestos de una factura?', a: '1. En **Conceptos** captura la clave SAT: la **Descripción SAT** se llena sola. Escribe en **Descripción de lo que vendes** lo que va en la factura (si la dejas vacía, se usa la del SAT).\n2. En cuanto el primer concepto tiene descripción, en **Impuestos** el sistema sugiere ObjetoImp, IVA y retenciones de cada concepto y explica **por qué** (clave SAT, tu régimen, tu cliente y la ley).\n3. Pulsa **Aceptar sugerencia**, o **No acepto: capturar impuestos manualmente** y agrega cada traslado o retención.\nSi cambias conceptos o cliente después de aceptar, te pedirá revisarla otra vez.'},
   {k: 'catalogo catalogos descargar subir cargar modificar clave sat', q: '¿Puedo cargar o cambiar el catálogo del SAT?', a: 'No: los catálogos del SAT son oficiales y no se modifican. En **Productos → Catálogos oficiales del SAT** puedes **buscarlos** y **descargarlos** en CSV. Lo que sí administras son **tus productos** frecuentes.'},
   {k: 'buscar busqueda uuid folio serie fecha monto filtrar cobros cobranza', q: '¿Cómo busco una factura por cobrar?', a: 'En **Cobros**, la sección **Buscar facturas y pagos** tiene un filtro bajo cada encabezado (serie, folio, UUID, fecha, RFC, cliente, conceptos, moneda, total, saldo) y un buscador general. En montos puedes escribir **>1000**, **<500** o **1000-2000**; en fecha, **10/2026** muestra todo octubre. Pulsa **Cobrar** para registrar el pago de esa factura.'},

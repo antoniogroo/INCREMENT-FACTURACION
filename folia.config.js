@@ -44,6 +44,7 @@ window.FOLIA_CONFIG = {
     s.onerror = () => ko(new Error('No se pudo cargar supabase-js')); document.head.appendChild(s);
   });
   const sb = () => cliente || (cliente = cargar().then(m => m.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)));
+  const acctDeCorreo = async email => { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(email)); return 'acct~' + [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 24); };
   const token = async () => { const {data} = await (await sb()).auth.getSession(); return data.session ? data.session.access_token : null; };
 
   window.FOLIA_CONFIG.supabase = {url: SUPABASE_URL, anonKey: SUPABASE_ANON_KEY, table: 'folia_docs', getToken: token};
@@ -62,7 +63,7 @@ window.FOLIA_CONFIG = {
     async signUp({email, password, nombre}) {
       // El enlace de confirmación regresa a esta misma página (agrega su dirección en Supabase → Authentication → URL Configuration → Redirect URLs)
       const regreso = location.origin + location.pathname;
-      const {data, error} = await (await sb()).auth.signUp({email, password, options: {data: {nombre}, emailRedirectTo: regreso}});
+      const {data, error} = await (await sb()).auth.signUp({email, password, options: {data: {nombre, folia_acct: await acctDeCorreo(email)}, emailRedirectTo: regreso}});
       if (error) throw new Error(/registered/i.test(error.message) ? 'Ya existe una cuenta con ese correo. Inicia sesión.' : error.message);
       // Sin sesión = falta confirmar el correo: la página espera y entra sola al confirmarse (src/confirmacion.js)
       if (!data.session) throw Object.assign(new Error('Te enviamos un correo para confirmar tu cuenta.'), {pendiente: true});
@@ -74,6 +75,30 @@ window.FOLIA_CONFIG = {
       if (error) throw new Error('Correo o contraseña incorrectos.');
     },
     async signOut() { await (await sb()).auth.signOut(); },
+    /* ---- Configuración → Mi cuenta ----
+       Los documentos de la cuenta se identifican con folia_acct (guardado en los datos del usuario de Supabase), no con
+       el correo: así, al cambiar el correo se conservan todas las facturas. Supabase no permite dos cuentas con el mismo
+       correo y manda un enlace para confirmar el nuevo (y, si está activo «Secure email change», también al anterior). */
+    async cuenta() {
+      const {data} = await (await sb()).auth.getUser(); const u = data && data.user; if (!u) return null;
+      const m = u.user_metadata || {};
+      return {email: (u.email || '').toLowerCase(), pendiente: (u.new_email || '').toLowerCase(), nombre: m.nombre || '', acct: m.folia_acct || ''};
+    },
+    async cambiarNombre(nombre) { const {error} = await (await sb()).auth.updateUser({data: {nombre}}); if (error) throw new Error(error.message); },
+    async cambiarCorreo(nuevo, acct) {
+      const c = await sb();
+      // Primero se fija el identificador de la cuenta, para que el correo nuevo abra los mismos datos
+      const r1 = await c.auth.updateUser({data: {folia_acct: acct}}); if (r1.error) throw new Error(r1.error.message);
+      const {error} = await c.auth.updateUser({email: nuevo}, {emailRedirectTo: location.origin + location.pathname});
+      if (error) throw new Error(/registered|exists|already/i.test(error.message) ? 'Ese correo ya tiene una cuenta en Folia. Solo se permite una cuenta por correo.' : /rate|seconds|too many/i.test(error.message) ? 'Espera un momento antes de volver a intentarlo.' : error.message);
+    },
+    async cambiarContrasena(email, actual, nueva) {
+      const c = await sb();
+      const r1 = await c.auth.signInWithPassword({email, password: actual});
+      if (r1.error) throw new Error(/rate|too many/i.test(r1.error.message) ? 'Demasiados intentos seguidos. Espera un momento.' : 'La contraseña actual no es correcta.');
+      const {error} = await c.auth.updateUser({password: nueva});
+      if (error) throw new Error(/different|same/i.test(error.message) ? 'La contraseña nueva debe ser distinta de la actual.' : /weak|short|least/i.test(error.message) ? 'La contraseña nueva es muy débil: usa al menos 8 caracteres con letras y números.' : error.message);
+    },
     async restore() { return !!(await token()); },
     // Reenvía el correo de confirmación
     async resend({email}) {

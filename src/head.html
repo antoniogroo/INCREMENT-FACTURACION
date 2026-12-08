@@ -637,6 +637,27 @@ small.est{display:block;color:var(--warn);font-size:.72rem;line-height:1.3;margi
 /* el resumen del editor ya trae su enlace al asistente; el botón flotante tapaba ese enlace o la barra inferior */
 body:has(.eside) .ayfab{display:none}
 @media (max-width:520px){.aypanel{right:0;bottom:0;width:100vw;height:85vh;border-radius:16px 16px 0 0}.ayfab span{display:none}.ayfab{padding:.8rem}}
+
+/* Configuración: menú de secciones a la izquierda (desplegable en celular) y contenido a la derecha */
+.cfg{display:grid;grid-template-columns:15.5rem minmax(0,1fr);gap:1.6rem;align-items:start}
+.cfgmenu{position:sticky;top:1rem}.cfgmenu>summary{display:none}
+.cfgmenu nav{display:grid;gap:.2rem}
+.cfgitem{display:grid;gap:.1rem;text-align:left;background:none;border:0;border-left:3px solid transparent;border-radius:0 8px 8px 0;padding:.55rem .75rem;color:var(--fg);cursor:pointer;font:inherit}
+.cfgitem small{color:var(--muted);font-size:.78rem;line-height:1.3}
+.cfgitem:hover{background:var(--surface-2)}.cfgitem.on{background:var(--surface-2);border-left-color:var(--ink)}
+.cfgbody{min-width:0;display:grid;gap:1rem;align-content:start}.cfgtitle{font-size:1.25rem;margin:0}
+.cfgbody>.block{margin-top:0}.cfghead{align-items:center}
+.cfgcard h2{font-size:1.02rem;margin:0}.cfgform{align-items:flex-end;gap:.8rem}.cfgform.grid3{display:grid;gap:.8rem;align-items:start}
+.csfbtn{cursor:pointer}.csf h2{align-self:center}.csftbl td{vertical-align:top;overflow-wrap:anywhere}
+.cfgform .ferr,.cfgform>div:last-child{grid-column:1/-1}
+@media (max-width:860px){
+  .cfg{grid-template-columns:minmax(0,1fr);gap:1rem}
+  .cfgmenu{position:static;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+  .cfgmenu>summary{display:flex;gap:.5rem;align-items:baseline;padding:.75rem 1rem;cursor:pointer;list-style:none}
+  .cfgmenu>summary::after{content:"▾";margin-left:auto;color:var(--muted)}.cfgmenu[open]>summary::after{content:"▴"}
+  .cfgmenu nav{padding:0 .4rem .5rem}
+  .cfgform.grid3{grid-template-columns:minmax(0,1fr)}
+}
 </style>
 <div id="app"></div>
 <div id="modal" class="overlay" hidden></div>
