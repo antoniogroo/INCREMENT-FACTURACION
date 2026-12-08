@@ -22,8 +22,11 @@ function resolveNetos(d) { if (!d || !d.netoMode || d.tipo === 'T') return; d.co
 const OBJ_S = [['01', '01 No objeto'], ['02', '02 Sí objeto'], ['03', '03 Sin desglose'], ['04', '04 No causa'], ['05', '05 PODEBI']];
 const RISR_S = [['', '—'], ['0.100000', '10%'], ['0.012500', '1.25%']];
 const RIVA_S = [['', '—'], ['0.106667', '10.6667%'], ['0.040000', '4%'], ['0.060000', '6%'], ['0.160000', '16%']];
-function gin(path, v, i, col, extra = '') { return `<input id="b_${path.replace(/\./g, '_')}" data-b="${path}" data-gi="${i}" data-gc="${col}" value="${esc(v ?? '')}" ${extra}>`; }
-function gsel(path, list, v, i, col, extra = '') { return `<select id="b_${path.replace(/\./g, '_')}" data-b="${path}" data-gi="${i}" data-gc="${col}" ${extra}>${opts(list, v ?? '', false)}</select>`; }
+// Nombre accesible de cada celda: la tabla no lleva <label>, así que el lector de pantalla oye «Cantidad, concepto 2».
+const GCOL = {clave: 'Clave SAT', descSat: 'Descripción SAT', descripcion: 'Descripción de lo que vendes', cantidad: 'Cantidad', unidad: 'Unidad', vu: 'Valor unitario', neto: 'Neto a recibir', descuento: 'Descuento', objeto: 'Objeto de impuesto', iva: 'IVA', retIsr: 'Retención ISR', retIva: 'Retención IVA'};
+const garia = (col, i) => GCOL[col] ? ` aria-label="${GCOL[col]}, concepto ${+i + 1}"` : '';
+function gin(path, v, i, col, extra = '') { return `<input id="b_${path.replace(/\./g, '_')}" data-b="${path}" data-gi="${i}" data-gc="${col}"${garia(col, i)} value="${esc(v ?? '')}" ${extra}>`; }
+function gsel(path, list, v, i, col, extra = '') { return `<select id="b_${path.replace(/\./g, '_')}" data-b="${path}" data-gi="${i}" data-gc="${col}"${garia(col, i)} ${extra}>${opts(list, v ?? '', false)}</select>`; }
 function catalogHits(q, n = 40) {
   q = String(q || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
   const prods = S.productos.map(p => [p.clave, p.descripcion]);
@@ -42,12 +45,12 @@ function conceptGrid(d) {
     let tr = `<tr><td class="gnum">${i + 1}</td><td>${gin(p + '.clave', c.clave, i, 'clave', 'class="mono" list="dlps" maxlength="60" autocomplete="off" placeholder="Clave o palabra"')}</td><td class="gdesc">${gin(p + '.descripcion', c.descripcion, i, 'descripcion')}</td><td>${gin(p + '.cantidad', c.cantidad, i, 'cantidad', 'class="mono r" inputmode="decimal"')}</td><td>${gsel(p + '.unidad', (CAT.unidad.some(u => u[0] === c.unidad) || !c.unidad ? CAT.unidad : [[c.unidad, UNIDAD_MAP.get(c.unidad) || 'Clave no encontrada en c_ClaveUnidad']].concat(CAT.unidad)).map(u => [u[0], u[0] + ' ' + u[1]]), c.unidad, i, 'unidad', 'data-combo="unidadAll"')}</td>`;
     if (!isT) {
       tr += `<td>${gin(p + '.vu', c.vu, i, 'vu', 'class="mono r" inputmode="decimal"')}</td>`;
-      if (neto) tr += `<td class="gneto"><input id="nt_${i}" data-neto="${i}" data-gi="${i}" data-gc="neto" class="mono r" inputmode="decimal" value="${esc(c.neto || '')}" placeholder="0.00"><small id="nts_${i}" class="${c._netoDiff ? 'bad' : 'ok'}">${num(c.neto) > 0 ? (c._netoDiff ? 'Dif. ' + money(c._netoDiff) : 'Cuadra') : ''}</small></td>`;
+      if (neto) tr += `<td class="gneto"><input id="nt_${i}" data-neto="${i}" data-gi="${i}" data-gc="neto"${garia('neto', i)} class="mono r" inputmode="decimal" value="${esc(c.neto || '')}" placeholder="0.00"><small id="nts_${i}" class="${c._netoDiff ? 'bad' : 'ok'}">${num(c.neto) > 0 ? (c._netoDiff ? 'Dif. ' + money(c._netoDiff) : 'Cuadra') : ''}</small></td>`;
       tr += `<td>${gin(p + '.descuento', c.descuento, i, 'descuento', 'class="mono r" inputmode="decimal" placeholder="0"')}</td><td>${gsel(p + '.objeto', OBJ_S, c.objeto, i, 'objeto', 'data-r="1"')}</td>`;
       tr += conImp ? `<td>${gsel(p + '.iva', IVA_O, c.iva, i, 'iva')}</td><td>${gsel(p + '.retIsr', RISR_S, c.retIsr, i, 'retIsr')}</td><td>${gsel(p + '.retIva', RIVA_S, c.retIva, i, 'retIva')}</td>` : '<td class="muted small" colspan="3">Sin impuestos</td>';
       tr += `<td class="n mono" id="lt_${i}"></td>`;
     }
-    tr += `<td><button class="x sm" data-a="moreRow" data-i="${i}" title="IEPS y número de identificación" aria-label="Más campos del concepto ${i + 1}">⋯</button></td><td>${d.conceptos.length > 1 ? `<button class="x" data-a="delConcepto" data-i="${i}" aria-label="Quitar concepto ${i + 1}">×</button>` : ''}</td></tr>`;
+    tr += `<td><button class="x sm" data-a="moreRow" data-i="${i}" title="IEPS y número de identificación" aria-label="Más campos del concepto ${i + 1}">${IC.more}</button></td><td>${d.conceptos.length > 1 ? `<button class="x" data-a="delConcepto" data-i="${i}" aria-label="Quitar concepto ${i + 1}">${IC.x}</button>` : ''}</td></tr>`;
     if (c._more) tr += `<tr class="gmore"><td></td><td colspan="${head.length - 1}"><div class="row wrap">
       ${F('No. identificación (SKU)', inp(p + '.noIdent', c.noIdent, 'placeholder="opcional"'))}
       ${!isT && conImp ? F('IEPS 2026', `<select data-a2="ieps" data-i="${i}" id="b_${p.replace(/\./g, '_')}_ieps">${IEPS26.map(x => `<option value="${x[0]}"${x[0] === c.iepsCat ? ' selected' : ''}>${esc(x[1])}${x[3] ? ` (${x[2] === 'Cuota' ? '$' + x[3] + '/u' : r2(num(x[3]) * 100) + '%'})` : ''}</option>`).join('')}</select>`) + (c.iepsCat ? F(c.iepsFactor === 'Cuota' ? 'Cuota por unidad' : 'Tasa IEPS', inp(p + '.iepsValor', c.iepsValor, 'class="mono" inputmode="decimal"')) : '') : ''}
@@ -57,7 +60,7 @@ function conceptGrid(d) {
   return `<div class="gtools"><div class="row wrap">
     ${!isT ? `<label class="switch"><input type="checkbox" data-a2="netoMode" ${neto ? 'checked' : ''}> Calcular desde neto</label>` : ''}
     <button class="btn ghost sm" data-a="addConcepto">Agregar fila <kbd>Alt</kbd><kbd>N</kbd></button>
-    ${S.productos.length ? `<select id="prodpick" data-a2="addProducto" class="sm">${opts(S.productos.map(p => [p.id, `${p.descripcion} · ${money(num(p.precio))}`]), '', false, 'Agregar desde mis productos…')}</select>` : ''}
+    ${S.productos.length ? `<select id="prodpick" data-a2="addProducto" class="sm" aria-label="Agregar desde mis productos">${opts(S.productos.map(p => [p.id, `${p.descripcion} · ${money(num(p.precio))}`]), '', false, 'Agregar desde mis productos…')}</select>` : ''}
     ${d.cp && d.tipo === 'I' ? '<button class="btn ghost sm" data-a="addFlete">Agregar flete</button>' : ''}</div>
     ${neto ? `<p class="note">Escribe en <b>Neto a recibir</b> lo que efectivamente te depositan. El sistema despeja el valor unitario (6 decimales) con el IVA y las retenciones de cada fila para que el total cuadre al centavo.</p>` : ''}</div>
   <div class="tw gridwrap"><table class="cgrid"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
@@ -165,7 +168,7 @@ function traduccionHTML(t) {
   <p class="muted small">Explicación generada a partir del texto del error. Los códigos y su redacción pueden variar entre proveedores de certificación.</p></div>`;
 }
 function openTraductor(txt) {
-  openModal(`<header class="mh"><div><p class="eyebrow">Traductor de errores del PAC</p><h3>¿Qué significa este rechazo?</h3></div><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+  openModal(`<header class="mh"><div><h3>¿Qué significa este rechazo?</h3><p class="hsub">Traductor de errores del PAC</p></div><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
   <div class="fld"><label for="tradq">Pega el mensaje de error de tu proveedor de certificación</label><textarea id="tradq" rows="3">${esc(txt || '')}</textarea></div>
   <div class="row wrap">${PAC_EJEMPLOS.map((e, i) => `<button class="btn ghost sm" data-a="tradEj" data-i="${i}">Ejemplo ${i + 1}</button>`).join('')}</div>
   <div id="tradres">${txt ? traduccionHTML(traducir(txt)) : ''}</div>`, true);

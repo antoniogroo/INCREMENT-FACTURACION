@@ -40,7 +40,7 @@ function draftDesdePlantilla(base) {
 
 VIEWS.recurrentes = () => {
   const rs = recMias().sort((a, b) => (a.proxima || '').localeCompare(b.proxima || ''));
-  return `<header class="ph"><div><p class="eyebrow">Cobros que se repiten</p><h1>Facturas recurrentes</h1></div></header>
+  return `<header class="ph"><div><h1>Facturas recurrentes</h1><p class="hsub">Cobros que se repiten</p></div></header>
   <p class="muted" style="max-width:62ch;margin-bottom:1rem">Rentas, igualas, mensualidades… Abre una factura en <b>Comprobantes</b> y pulsa <b>Hacer recurrente</b>. El día que toque, aparecerá en Inicio lista para emitir.</p>
   ${rs.length ? `<div class="tw"><table><thead><tr><th>Nombre</th><th>Cliente</th><th>Frecuencia</th><th>Próxima</th><th class="n">Total</th><th></th></tr></thead><tbody>
   ${rs.map(r => `<tr><td><b>${esc(r.nombre)}</b>${r.activa === false ? ' ' + chip('En pausa') : ''}</td><td>${esc(r.cliente)}</td><td>${esc(lbl(FRECUENCIAS, r.frecuencia))}</td><td>${fmtDate(r.proxima)}</td><td class="n">${money(r.total, r.draft.moneda)}</td>
@@ -73,7 +73,7 @@ function textoEnvio(c) {
   return `Hola, ${c.receptor.nombre}. Te comparto la factura ${c.serie}${c.folio} por ${money(c.total, c.moneda)}.\nFolio fiscal (UUID): ${c.uuid}\nAdjunto el PDF y el XML.\n${em.nombre}`;
 }
 function modalMensaje(titulo, texto, email, asunto) {
-  openModal(`<header class="mh"><h3>${esc(titulo)}</h3><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+  openModal(`<header class="mh"><h3>${esc(titulo)}</h3><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
   <div class="fld"><label for="msgtxt">Mensaje (puedes editarlo)</label><textarea id="msgtxt" rows="7">${esc(texto)}</textarea></div>
   <div class="fld"><label for="msgmail">Correo del cliente</label><input id="msgmail" type="email" value="${esc(email || '')}" placeholder="cliente@correo.com"></div>
   <p class="muted small">WhatsApp y el correo se abren con el texto listo. Los archivos no se adjuntan solos: descarga el PDF y el XML desde el comprobante.</p>
@@ -197,7 +197,7 @@ async function cargarSolicitudes(forzar) {
 }
 const portalLink = codigo => new URL('autofactura.html?c=' + encodeURIComponent(codigo), location.href).href;
 VIEWS.autofactura = () => {
-  const head = `<header class="ph"><div><p class="eyebrow">Tus clientes piden su factura</p><h1>Autofacturación</h1></div></header>`;
+  const head = `<header class="ph"><div><h1>Autofacturación</h1><p class="hsub">Tus clientes piden su factura</p></div></header>`;
   if (!apiCfg()) return head + `<div class="note" style="max-width:64ch">Comparte un enlace para que tus clientes de mostrador o de tienda en línea capturen sus datos fiscales y su número de ticket. Tú recibes la solicitud aquí y emites con un clic.<br><br>Necesita el servidor: configura la <b>Opción B</b> (FastAPI) en <code>folia.config.js</code>.</div>`;
   cargarSolicitudes();
   const ls = S.solicitudes || [], P = S.portal;

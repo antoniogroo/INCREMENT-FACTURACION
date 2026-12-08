@@ -38,7 +38,7 @@ function fieldHTML(f, v) {
   return `<div class="fld${f.wide ? ' wide' : ''}">${L}${inp}${f.hint ? `<small>${esc(f.hint)}</small>` : ''}</div>`;
 }
 function openForm(title, fields, vals, onSave, note = '') {
-  openModal(`<form id="gform" novalidate><header class="mh"><h3>${esc(title)}</h3><button type="button" class="x" data-a="close" aria-label="Cerrar">×</button></header>
+  openModal(`<form id="gform" novalidate><header class="mh"><h3>${esc(title)}</h3><button type="button" class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
   ${note ? `<p class="note">${note}</p>` : ''}<div class="grid2">${fields.map(f => fieldHTML(f, vals[f.k])).join('')}</div>
   <p class="ferr" id="gferr" hidden></p><footer class="mf"><button type="button" class="btn ghost" data-a="close">Cancelar</button><button class="btn">Guardar</button></footer></form>`);
   $('#gform').addEventListener('submit', async ev => {
@@ -51,7 +51,7 @@ function openForm(title, fields, vals, onSave, note = '') {
   });
 }
 function openCatalog(onPick) {
-  const m2 = $('#modal2'); m2.hidden = false; m2.innerHTML = `<div class="sheet wide" role="dialog" aria-modal="true"><header class="mh"><h3>Catálogo de productos y servicios SAT</h3><button class="x" data-a="close2" aria-label="Cerrar">×</button></header>
+  const m2 = $('#modal2'); m2.hidden = false; m2.innerHTML = `<div class="sheet wide" role="dialog" aria-modal="true"><header class="mh"><h3>Catálogo de productos y servicios SAT</h3><button class="x" data-a="close2" aria-label="Cerrar">${IC.x}</button></header>
   <div class="fld"><label for="catq">Busca por palabra o clave</label><input id="catq" placeholder="ej. transporte, papel, 8411…" autocomplete="off"></div>
   <p class="muted small">${S.catImport.length ? `Buscando en el catálogo oficial importado (${S.catImport.length.toLocaleString('es-MX')} claves) y en la selección frecuente.` : 'Buscando en la selección frecuente. Importa el catálogo oficial completo en “Productos y catálogo”.'}</p>
   <div id="catres" class="catres"></div></div>`; $('#catq').focus();
@@ -178,7 +178,7 @@ VIEWS.inicio = () => {
   if (!em.csdNo) alerts.push(['warn', 'Agrega el número de tu certificado de sello digital (CSD) en tu perfil fiscal.', 'perfil']);
   if (csdDias !== null && csdDias < 45) alerts.push([csdDias < 0 ? 'bad' : 'warn', csdDias < 0 ? 'Tu CSD está vencido: no podrás timbrar.' : `Tu CSD vence en ${csdDias} días. Renuévalo en el portal del SAT.`, 'perfil']);
   if (pend.length) alerts.push(['info', `Si cobras alguna de tus ${pend.length} facturas PPD este mes, emite su complemento de pago a más tardar el 5 de ${MESES[nextM.getMonth()]}.`, 'pagos']);
-  return `<header class="ph"><div><p class="eyebrow">${esc(em.rfc)} · Régimen ${esc(em.regimen)}</p><h1>${esc(em.nombre)}</h1></div><button class="btn" data-a="go" data-v="factura">Nueva factura</button></header>
+  return `<header class="ph"><div><h1>${esc(em.nombre)}</h1><p class="hsub">${esc(em.rfc)} · Régimen ${esc(em.regimen)}</p></div><button class="btn" data-a="go" data-v="factura">Nueva factura</button></header>
   <section class="kpis">
     <div class="kpi"><span>Facturado en ${MESES[now.getMonth()]}</span><b>${money(fact)}</b><small>${mes.filter(c => c.tipo === 'I').length} CFDI de ingreso vigentes</small></div>
     <div class="kpi"><span>Por cobrar (PPD)</span><b>${money(porCobrar)}</b><small>${pend.length} facturas con saldo</small></div>
@@ -242,7 +242,7 @@ const RISR_O = [['', 'Sin retención ISR'], ['0.100000', 'Ret. ISR 10%'], ['0.01
 const RIVA_O = [['', 'Sin retención IVA'], ['0.106667', 'Ret. IVA 2/3 (10.6667%)'], ['0.040000', 'Ret. IVA 4% fletes'], ['0.060000', 'Ret. IVA 6% personal'], ['0.160000', 'Ret. IVA 16% total']];
 function inp(path, v, extra = '') { return `<input id="b_${path.replace(/\./g, '_')}" data-b="${path}" value="${esc(v ?? '')}" ${extra}>`; }
 function sel(path, list, v, code = true, empty, extra = '') { return `<select id="b_${path.replace(/\./g, '_')}" data-b="${path}" ${extra}>${opts(list, v ?? '', code, empty)}</select>`; }
-function F(label, html, cls = '') { return `<div class="fld ${cls}"><label>${label}</label>${html}</div>`; }
+function F(label, html, cls = '') { const m = /\bid="([^"]+)"/.exec(html); return `<div class="fld ${cls}"><label${m ? ` for="${m[1]}"` : ''}>${label}</label>${html}</div>`; }
 
 VIEWS.factura = VIEWS.cartaporte = () => {
   const d = S.draft, em = EM(); if (!d) { S.draft = newDraft('I'); return VIEWS.factura(); }
@@ -251,7 +251,7 @@ VIEWS.factura = VIEWS.cartaporte = () => {
   const usos = d.especial ? CAT.uso.filter(u => u[0] !== 'CN01') : CAT.uso.filter(u => !d.receptor.regimen || u[2].includes(d.receptor.regimen)).filter(u => !['CP01', 'CN01'].includes(u[0]));
   const sug = sugerir(d);
   const clientesOpt = S.clientes.map(c => [c.id, `${c.rfc} · ${c.nombre}`]);
-  return `<header class="ph"><div><p class="eyebrow">${isCP ? 'Complemento Carta Porte 3.1' : 'CFDI 4.0'}</p><h1>${isCP ? 'Nueva Carta Porte' : 'Nueva factura'}</h1></div>
+  return `<header class="ph"><div><h1>${isCP ? 'Nueva Carta Porte' : 'Nueva factura'}</h1><p class="hsub">${isCP ? 'Complemento Carta Porte 3.1' : 'CFDI 4.0'}</p></div>
     <div class="seg">${(isCP ? [['T', 'Traslado propio'], ['I', 'Ingreso (flete)']] : [['I', 'Ingreso'], ['E', 'Egreso'], ['T', 'Traslado']]).map(([t, n]) => `<button class="${d.tipo === t ? 'on' : ''}" data-a="setTipo" data-t="${t}">${n}</button>`).join('')}</div></header>
   <div class="editor"><div class="ecol">
   ${d.sustituye ? (() => { const o = S.cfdis.find(x => x.id === d.sustituye); return o ? `<div class="alert warn"><span>Corriges <b>${esc(o.serie)}${esc(o.folio)}</b> (${esc(o.uuid.slice(0, 8))}…). Al emitir este CFDI, el original se cancela con <b>motivo 01</b> y queda relacionado con tipo 04.</span><button class="btn sm ghost" data-a="cancelSust">No sustituir</button></div>` : ''; })() : ''}
@@ -302,7 +302,7 @@ VIEWS.factura = VIEWS.cartaporte = () => {
 function conceptoHTML(c, i, d) {
   const isT = d.tipo === 'T', p = `conceptos.${i}`;
   const ie = IEPS26.find(x => x[0] === c.iepsCat);
-  return `<div class="concepto"><div class="chead"><b>${i + 1}</b><span class="lt" id="lt_${i}"></span>${d.conceptos.length > 1 ? `<button class="x" data-a="delConcepto" data-i="${i}" aria-label="Quitar concepto">×</button>` : ''}</div>
+  return `<div class="concepto"><div class="chead"><b>${i + 1}</b><span class="lt" id="lt_${i}"></span>${d.conceptos.length > 1 ? `<button class="x" data-a="delConcepto" data-i="${i}" aria-label="Quitar concepto">${IC.x}</button>` : ''}</div>
   <div class="grid4">
     ${F('Clave SAT', `<div class="inline">${inp(p + '.clave', c.clave, 'class="mono" maxlength="8" inputmode="numeric"')}<button class="btn ghost sm" data-a="pickCat" data-i="${i}">Buscar</button></div>`, 'span2')}
     ${F('Unidad', sel(p + '.unidad', CAT.unidad, c.unidad))}
@@ -324,7 +324,7 @@ function cartaPorteHTML(d) {
   const peso = cp.merc.reduce((a, m) => a + num(m.peso), 0);
   const ubO = S.ubicaciones.map(u => [u.id, `${u.alias} · CP ${u.cp}`]);
   return `<section class="card cpcard"><h2><span class="n">CP</span>Ruta</h2><p class="muted small mono">IdCCP ${esc(cp.idccp)} · Distancia total ${f2(tot)} km</p>
-  ${cp.ubic.map((u, i) => `<div class="ubic"><div class="chead"><b>${u.tipo === 'Origen' ? 'Origen' : 'Destino'}</b>${S.ubicaciones.length ? `<select class="sm" data-a2="pickUbic" data-i="${i}">${opts(ubO, '', false, 'Usar ubicación guardada…')}</select>` : ''}${cp.ubic.length > 2 && i > 0 ? `<button class="x" data-a="delUbic" data-i="${i}" aria-label="Quitar">×</button>` : ''}</div><div class="grid4">
+  ${cp.ubic.map((u, i) => `<div class="ubic"><div class="chead"><b>${u.tipo === 'Origen' ? 'Origen' : 'Destino'}</b>${S.ubicaciones.length ? `<select class="sm" data-a2="pickUbic" data-i="${i}" aria-label="Usar ubicación guardada">${opts(ubO, '', false, 'Usar ubicación guardada…')}</select>` : ''}${cp.ubic.length > 2 && i > 0 ? `<button class="x" data-a="delUbic" data-i="${i}" aria-label="Quitar">${IC.x}</button>` : ''}</div><div class="grid4">
     ${F('RFC ' + (u.tipo === 'Origen' ? 'remitente' : 'destinatario'), inp(`cp.ubic.${i}.rfc`, u.rfc, 'class="mono up" maxlength="13"'))}${F('Nombre', inp(`cp.ubic.${i}.nombre`, u.nombre, 'class="up"'), 'span2')}
     ${F(u.tipo === 'Origen' ? 'Fecha y hora de salida' : 'Llegada estimada', inp(`cp.ubic.${i}.fecha`, u.fecha, 'type="datetime-local"'))}
     ${F('Código postal', inp(`cp.ubic.${i}.cp`, u.cp, 'class="mono" maxlength="5" inputmode="numeric"'))}${F('Estado', sel(`cp.ubic.${i}.estado`, CAT.estados, u.estado, false, 'Selecciona…'))}
@@ -333,7 +333,7 @@ function cartaPorteHTML(d) {
   <button class="btn ghost sm" data-a="addUbic">Agregar otro destino</button>
   </section>
   <section class="card cpcard"><h2><span class="n">CP</span>Mercancías</h2><p class="muted small">${cp.merc.length} mercancías · Peso bruto total ${peso.toLocaleString('es-MX')} kg (UnidadPeso KGM) · <button class="cball" data-a="unidadCat">¿Falta una unidad? Catálogo c_ClaveUnidad (${CATSAT.unidad.length.toLocaleString('es-MX')} claves)</button></p>
-  ${cp.merc.map((m, i) => `<div class="ubic"><div class="chead"><b>${i + 1}</b><button class="x" data-a="delMerc" data-i="${i}" aria-label="Quitar">×</button></div><div class="grid4">
+  ${cp.merc.map((m, i) => `<div class="ubic"><div class="chead"><b>${i + 1}</b><button class="x" data-a="delMerc" data-i="${i}" aria-label="Quitar">${IC.x}</button></div><div class="grid4">
     ${F('Clave bienes transportados', `<div class="inline">${inp(`cp.merc.${i}.bien`, m.bien, 'class="mono" maxlength="8" data-suggest="bienes" placeholder="Clave o palabra: cemento, gasolina…"')}<button class="btn ghost sm" data-a="pickCatMerc" data-i="${i}">Buscar</button></div>`, 'span2')}
     ${F('Descripción', inp(`cp.merc.${i}.desc`, m.desc), 'span2')}${F('Cantidad', inp(`cp.merc.${i}.cant`, m.cant, 'inputmode="decimal" class="mono"'))}${F('Unidad (c_ClaveUnidad)', sel(`cp.merc.${i}.unidad`, unidadMercOpts(m.unidad), m.unidad, true, undefined, 'data-combo="unidadAll"') + (cp.merc.length > 1 && m.unidad ? `<button class="cball" data-a="mercAll" data-f="unidad" data-i="${i}">Aplicar ${esc(m.unidad)} a todas</button>` : ''))}
     ${F('Peso (kg)', inp(`cp.merc.${i}.peso`, m.peso, 'inputmode="decimal" class="mono"'))}${F('Valor (MXN)', inp(`cp.merc.${i}.valor`, m.valor, 'inputmode="decimal" class="mono" placeholder="opcional"'))}
@@ -343,7 +343,7 @@ function cartaPorteHTML(d) {
   <div class="row wrap"><button class="btn ghost sm" data-a="addMerc">Agregar mercancía</button>${d.tipo === 'T' ? '<button class="btn ghost sm" data-a="mercDesdeConceptos">Copiar desde los bienes del traslado</button>' : ''}</div>
   </section>
   <section class="card cpcard"><h2><span class="n">CP</span>Vehículo y operador</h2>
-  <div class="row wrap">${S.vehiculos.length ? `<select class="sm" data-a2="pickVeh">${opts(S.vehiculos.map(v => [v.id, `${v.alias} · ${v.placa} · ${v.config}`]), '', false, 'Usar vehículo de mi flota…')}</select>` : '<span class="muted small">Registra tus vehículos en “Flota y rutas” para llenarlos con un clic.</span>'}</div>
+  <div class="row wrap">${S.vehiculos.length ? `<select class="sm" data-a2="pickVeh" aria-label="Usar vehículo de mi flota">${opts(S.vehiculos.map(v => [v.id, `${v.alias} · ${v.placa} · ${v.config}`]), '', false, 'Usar vehículo de mi flota…')}</select>` : '<span class="muted small">Registra tus vehículos en “Flota y rutas” para llenarlos con un clic.</span>'}</div>
   <div class="grid4">
     ${F('Permiso SCT', sel('cp.veh.perm', CAT.permSCT, cp.veh.perm, true, 'Selecciona…'), 'span2')}${F('Número de permiso', inp('cp.veh.numPerm', cp.veh.numPerm, 'class="mono up"'), 'span2')}
     ${F('Configuración vehicular', sel('cp.veh.config', CAT.configVeh, cp.veh.config, true, 'Selecciona…', 'data-r="1"'), 'span2')}${F('Placa', inp('cp.veh.placa', cp.veh.placa, 'class="mono up" maxlength="7"'))}${F('Año modelo', inp('cp.veh.anio', cp.veh.anio, 'class="mono" maxlength="4" inputmode="numeric"'))}
@@ -353,8 +353,8 @@ function cartaPorteHTML(d) {
     ${F('Aseguradora de la carga (opcional)', inp('cp.veh.asegCarga', cp.veh.asegCarga))}${F('Póliza de la carga', inp('cp.veh.polizaCarga', cp.veh.polizaCarga, 'class="mono up"'))}${F('Prima del seguro', inp('cp.veh.prima', cp.veh.prima, 'class="mono" inputmode="decimal" placeholder="0.00"'))}
   </div>
   <h3 class="sub">Figuras de transporte</h3>
-  ${cp.ops.map((o, i) => `<div class="grid4 opline">${F('Tipo', sel(`cp.ops.${i}.tipo`, CAT.tipoFigura, o.tipo, true, undefined, 'data-r="1"'))}${F('RFC', inp(`cp.ops.${i}.rfc`, o.rfc, 'class="mono up" maxlength="13"'))}${F('Nombre', inp(`cp.ops.${i}.nombre`, o.nombre, 'class="up"'))}${o.tipo === '01' ? F('Licencia federal', inp(`cp.ops.${i}.licencia`, o.licencia, 'class="mono up"')) : ['02', '03'].includes(o.tipo) ? F('Parte del transporte (c_ParteTransporte)', sel(`cp.ops.${i}.parte`, CAT.parteTransporte, o.parte, true, 'Selecciona…')) : '<div></div>'}<button class="x" data-a="delOp" data-i="${i}" aria-label="Quitar figura">×</button></div>`).join('')}
-  <div class="row wrap">${S.operadores.length ? `<select class="sm" data-a2="pickOp">${opts(S.operadores.map(o => [o.id, `${o.nombre} · ${o.licencia}`]), '', false, 'Agregar operador guardado…')}</select>` : ''}<button class="btn ghost sm" data-a="addOp">Agregar figura manualmente</button></div>
+  ${cp.ops.map((o, i) => `<div class="grid4 opline">${F('Tipo', sel(`cp.ops.${i}.tipo`, CAT.tipoFigura, o.tipo, true, undefined, 'data-r="1"'))}${F('RFC', inp(`cp.ops.${i}.rfc`, o.rfc, 'class="mono up" maxlength="13"'))}${F('Nombre', inp(`cp.ops.${i}.nombre`, o.nombre, 'class="up"'))}${o.tipo === '01' ? F('Licencia federal', inp(`cp.ops.${i}.licencia`, o.licencia, 'class="mono up"')) : ['02', '03'].includes(o.tipo) ? F('Parte del transporte (c_ParteTransporte)', sel(`cp.ops.${i}.parte`, CAT.parteTransporte, o.parte, true, 'Selecciona…')) : '<div></div>'}<button class="x" data-a="delOp" data-i="${i}" aria-label="Quitar figura">${IC.x}</button></div>`).join('')}
+  <div class="row wrap">${S.operadores.length ? `<select class="sm" data-a2="pickOp" aria-label="Agregar operador guardado">${opts(S.operadores.map(o => [o.id, `${o.nombre} · ${o.licencia}`]), '', false, 'Agregar operador guardado…')}</select>` : ''}<button class="btn ghost sm" data-a="addOp">Agregar figura manualmente</button></div>
   </section>`;
 }
 function updateSide() {
@@ -369,7 +369,7 @@ function updateSide() {
     ${k.ret.map(t => `<div class="ret"><dt>Ret. ${t.imp === '001' ? 'ISR' : 'IVA'}</dt><dd>−${money(t.importe, d.moneda)}</dd></div>`).join('')}
     <div class="grand"><dt>Total</dt><dd>${money(k.total, d.moneda)}</dd></div></dl>`}
   </div>
-  <details class="valid" id="vdet"${(S._vOpen ?? window.innerWidth >= 1500) ? ' open' : ''}><summary><h3>${v.E.length ? `${v.E.length} ${v.E.length === 1 ? 'dato por corregir' : 'datos por corregir'}` : 'Listo para emitir'}${v.W.length ? ` · ${v.W.length} aviso${v.W.length > 1 ? 's' : ''}` : ''}</h3></summary>
+  <details class="valid" id="vdet"${(S._vOpen ?? window.innerWidth >= 1700) ? ' open' : ''}><summary><h3>${v.E.length ? `${v.E.length} ${v.E.length === 1 ? 'dato por corregir' : 'datos por corregir'}` : 'Listo para emitir'}${v.W.length ? ` · ${v.W.length} aviso${v.W.length > 1 ? 's' : ''}` : ''}</h3></summary>
   <ul>${v.E.concat(v.W).map((e, j) => `<li class="${j < v.E.length ? 'e' : 'w'}"><span>${esc(e.m)}</span><small>${e.code ? `<b class="mono">${esc(e.code)}</b> · ` : ''}${e.attr ? `<span class="mono">${esc(e.attr)}</span> · ` : ''}${esc(e.ley)}</small>${e.fix && FIXES[e.fix] ? `<button class="btn sm ghost fixb" data-a="fix" data-f="${e.fix}">${esc(FIXES[e.fix].l)}</button>` : ''}</li>`).join('')}</ul>
   ${!v.E.length && !v.W.length ? '<p class="muted small">Todas las reglas del Anexo 20 que revisamos se cumplen.</p>' : ''}</details>
   <div class="sidebtns"><button class="btn block" data-a="review" ${v.E.length ? 'disabled' : ''}>Revisar y emitir <kbd>Ctrl</kbd><kbd>Enter</kbd></button>
@@ -382,7 +382,7 @@ function updateSide() {
 function review() {
   const d = S.draft, em = EM(), v = validar(d, em); if (v.E.length) return updateSide();
   const k = v.k;
-  openModal(`<header class="mh"><h3>Antes de emitir, confirma</h3><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+  openModal(`<header class="mh"><h3>Antes de emitir, confirma</h3><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
   <div class="revgrid"><div><p class="eyebrow">Emisor</p><p><b>${esc(em.nombre)}</b><br><span class="mono">${esc(em.rfc)}</span> · Régimen ${esc(em.regimen)}</p></div>
   <div><p class="eyebrow">Receptor</p><p><b>${esc(d.receptor.nombre.toUpperCase())}</b><br><span class="mono">${esc(d.receptor.rfc.toUpperCase())}</span> · Régimen ${esc(d.receptor.regimen)} · CP ${esc(d.receptor.cp)} · Uso ${esc(d.receptor.uso)}</p></div>
   <div><p class="eyebrow">Comprobante</p><p>${esc(lbl(CAT.tipo, d.tipo))}${d.cp ? ' con Carta Porte 3.1' : ''} · ${esc(d.serie)}${esc(d.folio)}${d.tipo !== 'T' ? `<br>${esc(d.metodoPago)} · Forma ${esc(d.formaPago)} · ${esc(d.moneda)}` : ''}</p></div>

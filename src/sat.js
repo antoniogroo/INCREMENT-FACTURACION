@@ -121,7 +121,7 @@ function comprobantesFiltrados() {
 }
 VIEWS.comprobantes = () => {
   const f = S.f, rows = comprobantesFiltrados();
-  return `<header class="ph"><div><p class="eyebrow">Base de datos de CFDI</p><h1>Comprobantes</h1></div><div class="row wrap"><button class="btn" data-a="satSync" ${rows.length ? '' : 'disabled'}>Sincronizar estatus SAT del lote (${rows.length})</button><button class="btn ghost" data-a="exportCSV">Exportar a CSV</button></div></header>
+  return `<header class="ph"><div><h1>Comprobantes</h1><p class="hsub">Base de datos de CFDI</p></div><div class="row wrap"><button class="btn" data-a="satSync" ${rows.length ? '' : 'disabled'}>Sincronizar estatus SAT del lote (${rows.length})</button><button class="btn ghost" data-a="exportCSV">Exportar a CSV</button></div></header>
   <div id="satprog">${S.satProg ? progHTML(S.satProg) : ''}</div>
   <div class="filters"><div class="fld grow"><label for="fq">Buscar</label><input id="fq" data-f="q" value="${esc(f.q)}" placeholder="Folio, UUID, RFC, cliente o monto"></div>
   <div class="fld"><label for="ft">Tipo</label><select id="ft" data-f="tipo">${opts([['I', 'Ingreso'], ['E', 'Egreso'], ['T', 'Traslado'], ['P', 'Pago'], ['R', 'Retenciones'], ['CP', 'Con Carta Porte']], f.tipo, false, 'Todos')}</select></div>
@@ -142,7 +142,7 @@ function acuseHTML(c) {
   if (n === 'nf') efectos.push('No uses este UUID para pagos ni deducciones hasta confirmar su timbrado con el PAC.');
   if (r.ValidacionEFOS === '100') efectos.push('Alerta EFOS: el emisor aparece en el listado definitivo del art. 69-B; los CFDI pueden no tener efectos fiscales para quien los recibe.');
   const ef = v => v === '100' ? '100 · Alerta crítica: emisor en lista 69-B' : v === '200' ? '200 · Sin incidencias' : '—';
-  return `<header class="mh"><div><p class="eyebrow">Acuse de validación SAT · ConsultaCFDIService</p><h3>${esc(tipoNombre(c))} ${esc(c.serie || '')}${esc(c.folio || '')}</h3></div><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+  return `<header class="mh"><div><h3>${esc(tipoNombre(c))} ${esc(c.serie || '')}${esc(c.folio || '')}</h3><p class="hsub">Acuse de validación SAT · ConsultaCFDIService</p></div><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
   <div class="row wrap">${satBadge(c)}<span class="muted small">Consulta: ${esc(fmtTs(r.ts))} · ${esc(r.fuente)}</span></div>
   <div class="tw"><table class="acuse"><thead><tr><th>Nodo</th><th>Respuesta</th><th>Qué significa</th></tr></thead><tbody>
     <tr><td class="mono">CodigoEstatus</td><td><b>${esc(r.CodigoEstatus)}</b></td><td class="small">S: el SAT encontró el comprobante. N - 601: expresión impresa inválida. N - 602: no encontrado.</td></tr>

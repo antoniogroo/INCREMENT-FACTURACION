@@ -48,3 +48,6 @@ Folia emite y administra comprobantes fiscales CFDI 4.0 válidos ante el SAT: fa
 3. Todo lo necesario en un solo lugar, sin obligar a salir a otro portal.
 4. Los datos sensibles (CSD, e.firma) van directo al PAC y se dice así al usuario.
 5. Debe funcionar igual de bien en celular que en escritorio.
+
+## Accessibility & Inclusion
+- Pendiente de decidir: no hay un estándar de accesibilidad adoptado (por ejemplo, WCAG 2.2 AA). Mientras no se decida, no se afirma conformidad con ninguno.

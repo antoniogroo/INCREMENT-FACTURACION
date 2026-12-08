@@ -38,7 +38,7 @@ function abrirBaja(id) {
   const em = S.emisores.find(e => e.id === id); if (!em) return;
   const a = analizarBaja(em), cuenta = (n, s, p) => `${n} ${n === 1 ? s : p}`;
   BAJA = {id, respaldo: false};
-  const cab = `<header class="mh"><div><p class="eyebrow mono">${esc(em.rfc)}</p><h3>Eliminar emisor · ${esc(em.nombre)}</h3></div><button class="x" data-a="bajaCerrar" aria-label="Cerrar">×</button></header>`;
+  const cab = `<header class="mh"><div><p class="eyebrow mono">${esc(em.rfc)}</p><h3>Eliminar emisor · ${esc(em.nombre)}</h3></div><button class="x" data-a="bajaCerrar" aria-label="Cerrar">${IC.x}</button></header>`;
   if (a.reales.length) {
     openModal(`${cab}<div class="alert bad"><span><b>No se puede eliminar.</b> Este emisor tiene ${cuenta(a.reales.length, 'comprobante timbrado', 'comprobantes timbrados')} con validez ante el SAT. La ley obliga a conservarlos al menos 5 años (Código Fiscal de la Federación, art. 30) y Folia es donde están guardados.</span></div>
       <p class="small">Si ya no lo atiendes, simplemente deja de usarlo: cambia a otro emisor desde el menú. Si de todos modos quieres sacar sus datos, descarga el respaldo.</p>

@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-DtX7BVmH50CqPOoS+Rqr+qULtfCGwNpmT4gX/bJrRoQ='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob: https://www.facturapi.io; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-hoyuMCmaS6+gldJXs12NkvexIXfTy7mJXia62OXy0W4='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob: https://www.facturapi.io; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Facturación CFDI 4.0: ingresos, egresos, traslados, Carta Porte 3.1, complemento de pagos 2.0 y retenciones.">
@@ -13,6 +13,8 @@
 <style>
 /* Layout: barra lateral de libro contable + área de trabajo; el editor usa columna de captura y resumen fijo a la derecha. */
 :root{
+  /* iconos de trazo como máscara (mismo dibujo que IC en core.js): se pintan con background:currentColor */
+  --i-chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); --i-check:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E"); --i-plus:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E"); --i-minus:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E");
   --bg:#f8fafc; --surface:#ffffff; --surface-2:#f1f5f9; --fg:#0f172a; --muted:#475569; --line:#e2e8f0;
   --accent:#0f172a; --accent-fg:#ffffff; --accent-weak:#e2e8f0; --ink:#1d4ed8;
   --ok:#15703a; --ok-bg:#dff3e6; --warn:#8a5300; --warn-bg:#fcefd6; --bad:#b42318; --bad-bg:#fde4e1; --info-bg:#e1ebfa; --efos:#6a2bb0; --efos-bg:#efe5fb;
@@ -26,7 +28,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{min-height:100%}
-body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--f-body);-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--f-body);-webkit-font-smoothing:antialiased}
 h1,h2,h3,h4{font-family:var(--f-display);font-stretch:85%;margin:0;text-wrap:balance;line-height:1.15}
 h1{font-size:clamp(1.5rem,1.1rem + 1.4vw,2.1rem);font-weight:750}
 h2{font-size:1.15rem;font-weight:700}
@@ -49,9 +51,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn.ghost:hover{border-color:var(--accent);color:var(--accent)}
 .btn.danger{background:var(--bad);border-color:var(--bad);color:#fff}
 .btn.sm{padding:.32rem .7rem;font-size:.85rem}
-.btn.block{width:100%}
+.btn.block{width:100%;margin-top:0} /* .block también es la clase de sección (margin-top:2rem): no aplica a botones */
 .link{background:none;border:0;padding:0;color:var(--accent);font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
-.x{background:none;border:0;font-size:1.4rem;line-height:1;cursor:pointer;color:var(--muted);padding:.1rem .4rem;border-radius:6px}
+.x{background:none;border:0;cursor:pointer;color:var(--muted);padding:0;width:2rem;height:2rem;display:inline-grid;place-items:center;flex:none;border-radius:6px}
+.x .ico{width:1.15rem;height:1.15rem}
 .x:hover{background:var(--surface-2);color:var(--fg)}
 .seg{display:inline-flex;background:var(--surface-2);border-radius:var(--r);padding:3px;gap:2px;flex-wrap:wrap}
 .seg button{border:0;background:transparent;padding:.42rem .85rem;border-radius:6px;cursor:pointer;font-weight:600;color:var(--muted)}
@@ -111,7 +114,9 @@ input.num{text-align:right;width:8.5rem}
 .main{padding-block:1.6rem 4rem;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));min-width:0;max-width:86rem;width:100%}
 @media (min-width:900px){.main{padding-left:2.2rem;padding-right:2.2rem}}
 .ph{display:flex;justify-content:space-between;align-items:flex-end;gap:1rem;flex-wrap:wrap;margin-bottom:1.4rem}
-.ph .eyebrow{margin-bottom:.3rem}
+/* subtítulo bajo el encabezado (antes era una etiqueta en mayúsculas encima): dato de contexto, no título */
+.hsub{margin:.3rem 0 0;font-size:.88rem;color:var(--muted);line-height:1.4;overflow-wrap:anywhere}
+.mh .hsub{margin-top:.2rem;font-size:.82rem}
 .block{margin-top:2rem}
 .block>h2,.bh{margin-bottom:.8rem}
 .bh{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
@@ -124,8 +129,8 @@ input.num{text-align:right;width:8.5rem}
 .kpi b{font-family:var(--f-display);font-size:1.55rem;font-weight:750;font-variant-numeric:tabular-nums;font-stretch:90%}
 .kpi small{color:var(--muted);font-size:.78rem}
 .alerts{display:grid;gap:.5rem;margin-top:1rem}
-.alert{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.7rem .9rem;border-radius:var(--r);background:var(--info-bg);border-left:4px solid var(--ink);font-size:.9rem;flex-wrap:wrap}
-.alert.warn{background:var(--warn-bg);border-color:var(--warn)}.alert.bad{background:var(--bad-bg);border-color:var(--bad)}.alert.info{background:var(--info-bg);border-color:var(--ink)}
+.alert{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.7rem .9rem;border-radius:var(--r);background:var(--info-bg);border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);font-size:.9rem;flex-wrap:wrap}
+.alert.warn{background:var(--warn-bg);border-color:color-mix(in srgb,var(--warn) 30%,transparent)}.alert.bad{background:var(--bad-bg);border-color:color-mix(in srgb,var(--bad) 30%,transparent)}.alert.info{background:var(--info-bg);border-color:color-mix(in srgb,var(--ink) 30%,transparent)}
 .alert span{flex:1;min-width:12rem}
 .quick{display:grid;grid-template-columns:repeat(auto-fill,minmax(13.5rem,1fr));gap:.6rem}
 .qcard{text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:.85rem .95rem;cursor:pointer;display:grid;gap:.2rem;align-content:start}
@@ -181,8 +186,9 @@ table.legal td:first-child{white-space:nowrap}
 .valid{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:.9rem 1rem;max-height:46vh;overflow-y:auto}
 .valid h3{font-size:.95rem;margin-bottom:.5rem}
 .valid ul{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}
-.valid li{display:grid;gap:.1rem;padding-left:.75rem;border-left:3px solid var(--bad);font-size:.86rem}
-.valid li.w{border-color:var(--warn)}
+.valid li{display:grid;gap:.1rem;padding-left:1rem;position:relative;font-size:.86rem}
+.valid li::before{content:"";position:absolute;left:0;top:.5em;width:.45rem;height:.45rem;border-radius:50%;background:var(--bad)}
+.valid li.w::before{background:var(--warn)}
 .valid li small{color:var(--muted);font-size:.74rem}
 
 /* modales */
@@ -220,19 +226,20 @@ kbd{font-family:var(--f-mono);font-size:.72em;border:1px solid var(--line);borde
 .switch{display:inline-flex;align-items:center;gap:.45rem;font-weight:600;font-size:.88rem;cursor:pointer;background:var(--accent-weak);color:var(--accent);padding:.32rem .7rem;border-radius:999px}
 .switch input{width:auto;accent-color:var(--accent)}
 .gridwrap{border-radius:8px}
-.cgrid{font-size:.85rem;min-width:62rem}
+.cgrid{font-size:.85rem}
 .cgrid th{padding:.45rem .4rem}
+.cgrid th.thw{white-space:normal;line-height:1.25;vertical-align:bottom} /* encabezados largos de descripción: dos líneas antes que desbordar */
 .cgrid td{padding:.25rem .3rem;vertical-align:middle;border-bottom:1px solid var(--line)}
 .cgrid input,.cgrid select{padding:.38rem .4rem;border-radius:4px;font-size:.85rem}
 .cgrid input.r{text-align:right}
 .cgrid td.gnum{font-family:var(--f-mono);color:var(--muted);text-align:center;width:2rem}
-.cgrid td.gdesc{min-width:14rem}.cgrid td.gsat input{color:var(--muted,#596273)}
-.cgrid td:nth-child(2){min-width:8.5rem}
-.cgrid td.gneto{min-width:8rem}
+.cgrid td.gdesc{min-width:7.5rem;width:100%}.cgrid td.gdesc.gsat{width:auto}.cgrid td.gsat input{color:var(--muted,#596273)} /* la descripción es la columna que cede o crece */
+.cgrid td:nth-child(2){min-width:7rem} /* 8 dígitos de la clave completos */
+.cgrid td.gneto{min-width:6.5rem}
 .cgrid td.gneto small{display:block;font-size:.7rem;text-align:right;font-weight:600}
 .cgrid small.ok{color:var(--ok)} .cgrid small.bad{color:var(--bad)}
 .cgrid tr.gmore td{background:var(--surface-2)}
-.x.sm{font-size:1rem}
+.x.sm{width:1.75rem;height:1.75rem}.x.sm .ico{width:1rem;height:1rem}
 .fixb{justify-self:start;margin-top:.25rem}
 .valid li{gap:.15rem}
 .palette{width:min(38rem,100%);align-self:start;margin-top:10vh}
@@ -309,11 +316,12 @@ input[type=range]{padding:0;accent-color:var(--accent)}
 .sidebtns{display:grid;gap:.5rem}
 .valid summary{cursor:pointer;list-style:none}.valid summary::-webkit-details-marker{display:none}
 .valid summary h3{display:inline}
-.valid summary::after{content:" ▾";color:var(--muted);font-size:.8rem}
+.valid summary::after{content:"";display:inline-block;width:.95rem;height:.95rem;margin-left:.3rem;vertical-align:-.15em;background:var(--muted);-webkit-mask:var(--i-chev) center/contain no-repeat;mask:var(--i-chev) center/contain no-repeat;transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+.valid[open] summary::after{transform:rotate(180deg)}
 .valid[open] summary{margin-bottom:.5rem}
 .card,.ecol,.masbody,.tpl{grid-template-columns:minmax(0,1fr)}
 .pdfprev{position:sticky;top:1rem}
-@media (max-width:1499px){
+@media (max-width:1699px){
   .editor{grid-template-columns:minmax(0,1fr);padding-bottom:9rem}
   .eside{position:fixed;bottom:0;left:15.5rem;right:0;z-index:15;background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -8px 24px rgb(0 0 0 / .1);padding-block:.6rem calc(.6rem + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
   .eside .sticky{position:static;display:grid;grid-template-columns:minmax(12rem,auto) minmax(0,1fr) minmax(12rem,auto);gap:.8rem;align-items:start;max-width:84rem;margin:0 auto}
@@ -325,7 +333,20 @@ input[type=range]{padding:0;accent-color:var(--accent)}
   .eside .sidebtns .btn.ghost{display:none}
 }
 @media (max-width:860px){.eside{left:0}.eside .sticky{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.eside .valid{grid-column:1/-1;order:3;max-height:30vh}.eside .sidebtns .link,.eside .sidebtns kbd{display:none}.eside .tot .grand dd{font-size:1.15rem}.eside .sumcard .eyebrow{display:none}}
-.cgrid [data-gc="unidad"]{min-width:6rem}.cgrid [data-gc="iva"]{min-width:6.8rem}.cgrid [data-gc="retIsr"]{min-width:5.2rem}.cgrid [data-gc="retIva"]{min-width:6.8rem}.cgrid [data-gc="objeto"]{min-width:5.6rem}.cgrid [data-gc="cantidad"]{min-width:4rem}.cgrid [data-gc="vu"]{min-width:6.5rem}.cgrid [data-gc="descuento"]{min-width:4.5rem}
+.cgrid [data-gc="unidad"]{min-width:6rem}.cgrid [data-gc="iva"]{min-width:6.8rem}.cgrid [data-gc="retIsr"]{min-width:5.2rem}.cgrid [data-gc="retIva"]{min-width:6.8rem}.cgrid [data-gc="objeto"]{min-width:5.6rem}.cgrid [data-gc="cantidad"]{min-width:3.5rem}.cgrid [data-gc="vu"]{min-width:6rem}.cgrid [data-gc="descuento"]{min-width:3.5rem}
+/* columna Impuestos (impuestos.js): el resumen se parte en renglones en vez de ensanchar la tabla; el selector de unidad muestra la clave y lo que quepa del nombre */
+.cgrid td.small{min-width:5.5rem}
+.cgrid td.small .link{text-align:left}
+.cgrid .tx{white-space:nowrap} /* cada impuesto completo; el renglón se parte solo entre impuestos */
+/* si la tabla tiene espacio, los impuestos van en un solo renglón (umbral más alto con la columna Neto a recibir) */
+.gridwrap{container-type:inline-size}
+@container (min-width:1240px){.cgrid:not(:has(td.gneto)) td.small{white-space:nowrap}}
+@container (min-width:1360px){.cgrid td.small{white-space:nowrap}}
+/* con Neto a recibir y poco espacio: un impuesto por renglón (nombre sobre tasa si hace falta) y selector de unidad más angosto */
+.cgrid .cbw.cbtd{min-width:6rem}
+/* Modo compacto: con dos descripciones la cuadrícula no cabe en contenedores angostos; se apilan los impuestos y se ajustan mínimos */
+@container (max-width:1129px){.cgrid.cgrid:has(td.gneto) .tx{display:block;white-space:normal;padding-left:.7em;text-indent:-.7em}.cgrid.cgrid:has(td.gneto) .tx>span{white-space:nowrap}.cgrid.cgrid:has(td.gneto) .sep{display:none}.cgrid.cgrid:has(td.gneto) .cbw.cbtd{min-width:4.5rem}.cgrid.cgrid:has(td.gneto) td.small{min-width:4.5rem}.cgrid.cgrid:has(td.gneto) td{padding-inline:.2rem}.cgrid.cgrid:has(td.gneto) td.gdesc{min-width:5.5rem}.cgrid.cgrid:has(td.gneto) td.gdesc.gsat{min-width:5rem}.cgrid.cgrid:has(td.gneto) [data-gc="unidad"]{min-width:4.5rem}.cgrid.cgrid:has(td.gneto) th{white-space:normal;line-height:1.25;vertical-align:bottom}.cgrid.cgrid:has(td.gneto) [data-gc="vu"]{min-width:5rem}.cgrid.cgrid:has(td.gneto) td.gneto{min-width:5.5rem}.cgrid.cgrid:has(td.gneto) [data-gc="cantidad"],.cgrid.cgrid:has(td.gneto) [data-gc="descuento"]{min-width:3rem}}
+@container (max-width:1029px){.cgrid.cgrid .tx{display:block;white-space:normal;padding-left:.7em;text-indent:-.7em}.cgrid.cgrid .tx>span{white-space:nowrap}.cgrid.cgrid .sep{display:none}.cgrid.cgrid .cbw.cbtd{min-width:4.5rem}.cgrid.cgrid td.small{min-width:4.5rem}.cgrid.cgrid td{padding-inline:.2rem}.cgrid.cgrid td.gdesc{min-width:5.5rem}.cgrid.cgrid td.gdesc.gsat{min-width:5rem}.cgrid.cgrid [data-gc="unidad"]{min-width:4.5rem}.cgrid.cgrid th{white-space:normal;line-height:1.25;vertical-align:bottom}.cgrid.cgrid [data-gc="vu"]{min-width:5rem}.cgrid.cgrid td.gneto{min-width:5.5rem}.cgrid.cgrid [data-gc="cantidad"],.cgrid.cgrid [data-gc="descuento"]{min-width:3rem}}
 
 
 /* progreso y bitácora */
@@ -350,8 +371,8 @@ input[type=range]{padding:0;accent-color:var(--accent)}
 .bita{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:.9rem 1.1rem;margin-top:1rem}
 .bita summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;list-style:none}
 .bita summary::-webkit-details-marker{display:none}
-.bita summary::after{content:"▾";color:var(--muted);margin-left:auto}
-.bita[open] summary::after{content:"▴"}
+.bita summary::after{content:"";width:1rem;height:1rem;flex:none;margin-left:auto;background:var(--muted);-webkit-mask:var(--i-chev) center/contain no-repeat;mask:var(--i-chev) center/contain no-repeat;transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+.bita[open] summary::after{transform:rotate(180deg)}
 .bitabody{display:grid;gap:.8rem;margin-top:.8rem}
 .bitawrap{max-height:60vh;overflow:auto}
 .bitat{font-size:.82rem}.bitat th{position:sticky;top:0;z-index:1}
@@ -444,7 +465,7 @@ input.cbin{padding-right:1.7rem;text-overflow:ellipsis;cursor:text;background-im
 .cbpop .cbo b{flex:0 0 auto;min-width:3.4rem;font-weight:600}
 .cbpop .cbo span{flex:1;min-width:0}
 .cbpop .cbo.on{background:var(--accent-weak)}
-.cbpop .cbo.cur b::after{content:' ✓';color:var(--ok)}
+.cbpop .cbo.cur b::after{content:"";display:inline-block;width:.9em;height:.9em;margin-left:.3em;vertical-align:-.1em;background:var(--ok);-webkit-mask:var(--i-check) center/contain no-repeat;mask:var(--i-check) center/contain no-repeat}
 .cbpop mark{background:none;color:var(--accent);font-weight:700}
 .cbpop .cbf{color:var(--muted);font-size:.75rem;padding:.4rem .7rem;border-top:1px solid var(--line);margin-top:.2rem}
 .cball{margin-top:.3rem;background:none;border:0;padding:0;color:var(--accent);font-size:.78rem;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
@@ -467,8 +488,8 @@ h2{font-weight:600;font-size:1.05rem}
 .navmas{margin-top:.6rem}
 .navmas summary{cursor:pointer;list-style:none;padding:.45rem .7rem;color:var(--muted);font-size:.85rem;font-weight:500;border-radius:8px}
 .navmas summary::-webkit-details-marker{display:none}
-.navmas summary::after{content:" +";opacity:.7}
-.navmas[open] summary::after{content:" −"}
+.navmas summary::after{content:"";display:inline-block;width:.85em;height:.85em;margin-left:.35em;vertical-align:-.1em;background:currentColor;opacity:.7;-webkit-mask:var(--i-plus) center/contain no-repeat;mask:var(--i-plus) center/contain no-repeat}
+.navmas[open] summary::after{-webkit-mask-image:var(--i-minus);mask-image:var(--i-minus)}
 .navmas summary:hover{color:var(--fg)}
 .who{border-top:0}
 .btn{border-radius:8px;font-weight:500;box-shadow:none}
@@ -490,7 +511,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--fg);box-shadow:0 0 0 
 .qcard:hover,.qcard.on{border-color:var(--fg);box-shadow:none}
 .qcard em{color:var(--muted)}
 .qcard b{font-weight:600}
-.alert{border-left-width:3px}
 .tw{border-color:var(--line)}
 th{background:transparent;letter-spacing:.04em;font-weight:500}
 .chip{font-weight:500}
@@ -510,7 +530,7 @@ th{background:transparent;letter-spacing:.04em;font-weight:500}
 /* ===== Formato contable: alto contraste, densidad compacta y estados sobrios ===== */
 body{font-size:14.5px;color:var(--fg)}
 .side{border-right:1px solid var(--line)}
-.nav button.on{background:var(--surface-2);box-shadow:inset 2px 0 0 var(--fg);border-radius:4px}
+.nav button.on{background:var(--surface-2);color:var(--fg);box-shadow:none;border-radius:4px}
 .card,.kpi,.tw,.emcard,.tpl,.prog,.bita,.valid,.qcard{border:1px solid var(--line);box-shadow:none;border-radius:6px}
 .kpi{box-shadow:none}
 .btn{border-radius:6px}
@@ -530,7 +550,7 @@ tr.click:hover td{background:#f8fafc}
 .comptbl td.n{font-size:.8rem}
 @media (max-width:1599px){.comptbl .uuidc{display:none}}
 .shell{grid-template-columns:14rem minmax(0,1fr)}
-@media (max-width:1499px){.eside{left:14rem}}
+@media (max-width:1699px){.eside{left:14rem}}
 @media (max-width:860px){.shell{grid-template-columns:minmax(0,1fr)}.eside{left:0}}
 .comptbl .sat small{display:none}
 .comptbl .sat{pointer-events:none}
@@ -546,7 +566,7 @@ th.n{font-family:var(--f-body);font-size:.7rem}
 .sat small{font-size:.7rem}
 .tag{font-size:.68rem;color:var(--muted);border:1px solid var(--line);border-radius:3px;padding:0 .25rem;font-family:var(--f-body)}
 .estado.ok{color:var(--ok);font-weight:600;display:inline-flex;align-items:center;gap:.35rem}
-.estado.ok::before{content:"✓"}
+.estado.ok::before{content:"";width:1em;height:1em;flex:none;background:currentColor;-webkit-mask:var(--i-check) center/contain no-repeat;mask:var(--i-check) center/contain no-repeat}
 .alert{border-radius:4px}
 /* resumen del editor: tarjeta clara en lugar de bloque oscuro */
 .sumcard{background:var(--surface);color:var(--fg);border:1px solid var(--line)}
@@ -568,9 +588,29 @@ th.n{font-family:var(--f-body);font-size:.7rem}
 .mapabox>p,.mercload>p{flex-basis:100%;margin:0}
 .mapabox>p:empty,.mercload>p:empty{display:none}
 .mercload{margin:0 0 .6rem}
-@media (max-width:1499px) and (min-width:861px){.eside .sticky{grid-template-columns:minmax(12rem,20rem) minmax(0,1fr) minmax(12rem,auto)}.eside .sumcard p.small{display:none}}
+@media (max-width:1699px) and (min-width:861px){.eside .sticky{grid-template-columns:minmax(10rem,20rem) minmax(11rem,1fr) auto}.eside .sumcard p.small{display:none}}
 .prevtbl td{vertical-align:middle;padding:.3rem .4rem}.prevtbl input{padding:.3rem .4rem;font-size:.82rem}.prevtbl td:nth-child(3) input{min-width:17rem}.prevtbl td:nth-child(4) input{width:6rem}.prevtbl tr.rev td{background:var(--warn-bg)}
 .eside .sidebtns .btn.ghost.prevbtn{display:inline-flex}
+/* barra inferior del editor: acciones en una fila para que la barra no tape un tercio de la pantalla */
+@media (max-width:1699px){
+  .eside .sidebtns{grid-template-columns:auto auto;align-items:center}
+  .eside .sidebtns>*{grid-column:1/-1}
+  .eside .sidebtns .prevbtn{grid-column:1;order:1}
+  .eside .sidebtns [data-a="review"]{grid-column:2;order:2}
+  .eside .sidebtns .link{order:3}
+}
+@media (max-width:860px){
+  .eside .sticky{grid-template-columns:minmax(0,1fr) auto}
+  .eside .sidebtns{display:contents}
+  .eside .modotimbre{grid-column:1/-1;order:-1;margin:0}
+  .eside .sumcard{order:1}
+  .eside .sidebtns [data-a="review"]{grid-column:2;order:1}
+  .eside .valid{grid-column:1;order:3}
+  .eside .sidebtns .prevbtn{grid-column:2;order:3}
+  .eside .valid[open]{grid-column:1/-1}
+}
+/* en celular la cabecera (marca, emisor, menú) mide ~270px: fija arriba dejaba media pantalla para capturar */
+@media (max-width:860px){.side{position:static}}
 .borrbar{margin:-.8rem 0 1rem;display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}
 .espera{display:grid;gap:.8rem;text-align:left}
 .espera .sobre{width:3.4rem;height:3.4rem;border-radius:50%;display:grid;place-items:center;background:var(--surface-2);color:var(--fg)}
@@ -601,7 +641,8 @@ small.est{display:block;color:var(--warn);font-size:.72rem;line-height:1.3;margi
 .aysug .chip:hover{border-color:var(--fg)}
 .ayform{display:flex;gap:.5rem;align-items:flex-end;padding:.7rem;border-top:1px solid var(--line)}
 .ayform textarea{resize:none;min-height:2.5rem;max-height:140px}
-@media (max-width:1499px){body:has(.eside) .ayfab{display:none}}
+/* el resumen del editor ya trae su enlace al asistente; el botón flotante tapaba ese enlace o la barra inferior */
+body:has(.eside) .ayfab{display:none}
 @media (max-width:520px){.aypanel{right:0;bottom:0;width:100vw;height:85vh;border-radius:16px 16px 0 0}.ayfab span{display:none}.ayfab{padding:.8rem}}
 </style>
 </head>
@@ -1095,6 +1136,9 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const xa = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+/* Iconos de trazo (rejilla 24, trazo 2, puntas redondas: el mismo dibujo que el candado del acceso y el botón de Ayuda). Toman el color del botón. */
+const ico = d => `<svg class="ico" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const IC = {x: ico('<path d="M18 6 6 18M6 6l12 12"/>'), more: ico('<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>')};
 const r2 = n => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 const f2 = n => r2(n).toFixed(2);
 const f6 = n => (Math.round(Number(n) * 1e6) / 1e6).toFixed(6);
@@ -1752,7 +1796,7 @@ async function pdfBytes(rec) { return (await renderRec(rec, new PdfPainter())).b
 const pdfName = rec => `${(S.emisores.find(e => e.id === rec.emisorId) || EM()).rfc}_${rec.serie || ''}${rec.folio || ''}_${rec.uuid.slice(0, 8)}`;
 async function verPDF(id) {
   const c = S.cfdis.find(x => x.id === id); if (!c) return;
-  openModal(`<header class="mh"><div><p class="eyebrow">Representación impresa</p><h3>${esc(tipoNombre(c))} ${esc(c.serie)}${esc(c.folio)}</h3></div><button class="x" data-a="close" aria-label="Cerrar">×</button></header><div class="pdfpages" id="pdfpages"><p class="muted">Generando vista previa…</p></div>
+  openModal(`<header class="mh"><div><h3>${esc(tipoNombre(c))} ${esc(c.serie)}${esc(c.folio)}</h3><p class="hsub">Representación impresa</p></div><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header><div class="pdfpages" id="pdfpages"><p class="muted">Generando vista previa…</p></div>
   <footer class="mf"><button class="btn ghost" data-a="ver" data-id="${c.id}">Volver al detalle</button><button class="btn" data-a="dlPDF" data-id="${c.id}">Descargar PDF</button></footer>`, true);
   const tok = S._pdfTok = Symbol('pdf');
   try { const P = await renderRec(c, new CanvasPainter(1.6)); const box = $('#pdfpages'); if (!box || S._pdfTok !== tok) return; box.innerHTML = ''; P.pages.forEach(cv => { cv.className = 'pdfpage'; box.appendChild(cv); }); }
@@ -1895,7 +1939,7 @@ function fieldHTML(f, v) {
   return `<div class="fld${f.wide ? ' wide' : ''}">${L}${inp}${f.hint ? `<small>${esc(f.hint)}</small>` : ''}</div>`;
 }
 function openForm(title, fields, vals, onSave, note = '') {
-  openModal(`<form id="gform" novalidate><header class="mh"><h3>${esc(title)}</h3><button type="button" class="x" data-a="close" aria-label="Cerrar">×</button></header>
+  openModal(`<form id="gform" novalidate><header class="mh"><h3>${esc(title)}</h3><button type="button" class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
   ${note ? `<p class="note">${note}</p>` : ''}<div class="grid2">${fields.map(f => fieldHTML(f, vals[f.k])).join('')}</div>
   <p class="ferr" id="gferr" hidden></p><footer class="mf"><button type="button" class="btn ghost" data-a="close">Cancelar</button><button class="btn">Guardar</button></footer></form>`);
   $('#gform').addEventListener('submit', async ev => {
@@ -1908,7 +1952,7 @@ function openForm(title, fields, vals, onSave, note = '') {
   });
 }
 function openCatalog(onPick) {
-  const m2 = $('#modal2'); m2.hidden = false; m2.innerHTML = `<div class="sheet wide" role="dialog" aria-modal="true"><header class="mh"><h3>Catálogo de productos y servicios SAT</h3><button class="x" data-a="close2" aria-label="Cerrar">×</button></header>
+  const m2 = $('#modal2'); m2.hidden = false; m2.innerHTML = `<div class="sheet wide" role="dialog" aria-modal="true"><header class="mh"><h3>Catálogo de productos y servicios SAT</h3><button class="x" data-a="close2" aria-label="Cerrar">${IC.x}</button></header>
   <div class="fld"><label for="catq">Busca por palabra o clave</label><input id="catq" placeholder="ej. transporte, papel, 8411…" autocomplete="off"></div>
   <p class="muted small">${S.catImport.length ? `Buscando en el catálogo oficial importado (${S.catImport.length.toLocaleString('es-MX')} claves) y en la selección frecuente.` : 'Buscando en la selección frecuente. Importa el catálogo oficial completo en “Productos y catálogo”.'}</p>
   <div id="catres" class="catres"></div></div>`; $('#catq').focus();
@@ -2035,7 +2079,7 @@ VIEWS.inicio = () => {
   if (!em.csdNo) alerts.push(['warn', 'Agrega el número de tu certificado de sello digital (CSD) en tu perfil fiscal.', 'perfil']);
   if (csdDias !== null && csdDias < 45) alerts.push([csdDias < 0 ? 'bad' : 'warn', csdDias < 0 ? 'Tu CSD está vencido: no podrás timbrar.' : `Tu CSD vence en ${csdDias} días. Renuévalo en el portal del SAT.`, 'perfil']);
   if (pend.length) alerts.push(['info', `Si cobras alguna de tus ${pend.length} facturas PPD este mes, emite su complemento de pago a más tardar el 5 de ${MESES[nextM.getMonth()]}.`, 'pagos']);
-  return `<header class="ph"><div><p class="eyebrow">${esc(em.rfc)} · Régimen ${esc(em.regimen)}</p><h1>${esc(em.nombre)}</h1></div><button class="btn" data-a="go" data-v="factura">Nueva factura</button></header>
+  return `<header class="ph"><div><h1>${esc(em.nombre)}</h1><p class="hsub">${esc(em.rfc)} · Régimen ${esc(em.regimen)}</p></div><button class="btn" data-a="go" data-v="factura">Nueva factura</button></header>
   <section class="kpis">
     <div class="kpi"><span>Facturado en ${MESES[now.getMonth()]}</span><b>${money(fact)}</b><small>${mes.filter(c => c.tipo === 'I').length} CFDI de ingreso vigentes</small></div>
     <div class="kpi"><span>Por cobrar (PPD)</span><b>${money(porCobrar)}</b><small>${pend.length} facturas con saldo</small></div>
@@ -2099,7 +2143,7 @@ const RISR_O = [['', 'Sin retención ISR'], ['0.100000', 'Ret. ISR 10%'], ['0.01
 const RIVA_O = [['', 'Sin retención IVA'], ['0.106667', 'Ret. IVA 2/3 (10.6667%)'], ['0.040000', 'Ret. IVA 4% fletes'], ['0.060000', 'Ret. IVA 6% personal'], ['0.160000', 'Ret. IVA 16% total']];
 function inp(path, v, extra = '') { return `<input id="b_${path.replace(/\./g, '_')}" data-b="${path}" value="${esc(v ?? '')}" ${extra}>`; }
 function sel(path, list, v, code = true, empty, extra = '') { return `<select id="b_${path.replace(/\./g, '_')}" data-b="${path}" ${extra}>${opts(list, v ?? '', code, empty)}</select>`; }
-function F(label, html, cls = '') { return `<div class="fld ${cls}"><label>${label}</label>${html}</div>`; }
+function F(label, html, cls = '') { const m = /\bid="([^"]+)"/.exec(html); return `<div class="fld ${cls}"><label${m ? ` for="${m[1]}"` : ''}>${label}</label>${html}</div>`; }
 
 VIEWS.factura = VIEWS.cartaporte = () => {
   const d = S.draft, em = EM(); if (!d) { S.draft = newDraft('I'); return VIEWS.factura(); }
@@ -2108,7 +2152,7 @@ VIEWS.factura = VIEWS.cartaporte = () => {
   const usos = d.especial ? CAT.uso.filter(u => u[0] !== 'CN01') : CAT.uso.filter(u => !d.receptor.regimen || u[2].includes(d.receptor.regimen)).filter(u => !['CP01', 'CN01'].includes(u[0]));
   const sug = sugerir(d);
   const clientesOpt = S.clientes.map(c => [c.id, `${c.rfc} · ${c.nombre}`]);
-  return `<header class="ph"><div><p class="eyebrow">${isCP ? 'Complemento Carta Porte 3.1' : 'CFDI 4.0'}</p><h1>${isCP ? 'Nueva Carta Porte' : 'Nueva factura'}</h1></div>
+  return `<header class="ph"><div><h1>${isCP ? 'Nueva Carta Porte' : 'Nueva factura'}</h1><p class="hsub">${isCP ? 'Complemento Carta Porte 3.1' : 'CFDI 4.0'}</p></div>
     <div class="seg">${(isCP ? [['T', 'Traslado propio'], ['I', 'Ingreso (flete)']] : [['I', 'Ingreso'], ['E', 'Egreso'], ['T', 'Traslado']]).map(([t, n]) => `<button class="${d.tipo === t ? 'on' : ''}" data-a="setTipo" data-t="${t}">${n}</button>`).join('')}</div></header>
   <div class="editor"><div class="ecol">
   ${d.sustituye ? (() => { const o = S.cfdis.find(x => x.id === d.sustituye); return o ? `<div class="alert warn"><span>Corriges <b>${esc(o.serie)}${esc(o.folio)}</b> (${esc(o.uuid.slice(0, 8))}…). Al emitir este CFDI, el original se cancela con <b>motivo 01</b> y queda relacionado con tipo 04.</span><button class="btn sm ghost" data-a="cancelSust">No sustituir</button></div>` : ''; })() : ''}
@@ -2159,7 +2203,7 @@ VIEWS.factura = VIEWS.cartaporte = () => {
 function conceptoHTML(c, i, d) {
   const isT = d.tipo === 'T', p = `conceptos.${i}`;
   const ie = IEPS26.find(x => x[0] === c.iepsCat);
-  return `<div class="concepto"><div class="chead"><b>${i + 1}</b><span class="lt" id="lt_${i}"></span>${d.conceptos.length > 1 ? `<button class="x" data-a="delConcepto" data-i="${i}" aria-label="Quitar concepto">×</button>` : ''}</div>
+  return `<div class="concepto"><div class="chead"><b>${i + 1}</b><span class="lt" id="lt_${i}"></span>${d.conceptos.length > 1 ? `<button class="x" data-a="delConcepto" data-i="${i}" aria-label="Quitar concepto">${IC.x}</button>` : ''}</div>
   <div class="grid4">
     ${F('Clave SAT', `<div class="inline">${inp(p + '.clave', c.clave, 'class="mono" maxlength="8" inputmode="numeric"')}<button class="btn ghost sm" data-a="pickCat" data-i="${i}">Buscar</button></div>`, 'span2')}
     ${F('Unidad', sel(p + '.unidad', CAT.unidad, c.unidad))}
@@ -2181,7 +2225,7 @@ function cartaPorteHTML(d) {
   const peso = cp.merc.reduce((a, m) => a + num(m.peso), 0);
   const ubO = S.ubicaciones.map(u => [u.id, `${u.alias} · CP ${u.cp}`]);
   return `<section class="card cpcard"><h2><span class="n">CP</span>Ruta</h2><p class="muted small mono">IdCCP ${esc(cp.idccp)} · Distancia total ${f2(tot)} km</p>
-  ${cp.ubic.map((u, i) => `<div class="ubic"><div class="chead"><b>${u.tipo === 'Origen' ? 'Origen' : 'Destino'}</b>${S.ubicaciones.length ? `<select class="sm" data-a2="pickUbic" data-i="${i}">${opts(ubO, '', false, 'Usar ubicación guardada…')}</select>` : ''}${cp.ubic.length > 2 && i > 0 ? `<button class="x" data-a="delUbic" data-i="${i}" aria-label="Quitar">×</button>` : ''}</div><div class="grid4">
+  ${cp.ubic.map((u, i) => `<div class="ubic"><div class="chead"><b>${u.tipo === 'Origen' ? 'Origen' : 'Destino'}</b>${S.ubicaciones.length ? `<select class="sm" data-a2="pickUbic" data-i="${i}" aria-label="Usar ubicación guardada">${opts(ubO, '', false, 'Usar ubicación guardada…')}</select>` : ''}${cp.ubic.length > 2 && i > 0 ? `<button class="x" data-a="delUbic" data-i="${i}" aria-label="Quitar">${IC.x}</button>` : ''}</div><div class="grid4">
     ${F('RFC ' + (u.tipo === 'Origen' ? 'remitente' : 'destinatario'), inp(`cp.ubic.${i}.rfc`, u.rfc, 'class="mono up" maxlength="13"'))}${F('Nombre', inp(`cp.ubic.${i}.nombre`, u.nombre, 'class="up"'), 'span2')}
     ${F(u.tipo === 'Origen' ? 'Fecha y hora de salida' : 'Llegada estimada', inp(`cp.ubic.${i}.fecha`, u.fecha, 'type="datetime-local"'))}
     ${F('Código postal', inp(`cp.ubic.${i}.cp`, u.cp, 'class="mono" maxlength="5" inputmode="numeric"'))}${F('Estado', sel(`cp.ubic.${i}.estado`, CAT.estados, u.estado, false, 'Selecciona…'))}
@@ -2190,7 +2234,7 @@ function cartaPorteHTML(d) {
   <button class="btn ghost sm" data-a="addUbic">Agregar otro destino</button>
   </section>
   <section class="card cpcard"><h2><span class="n">CP</span>Mercancías</h2><p class="muted small">${cp.merc.length} mercancías · Peso bruto total ${peso.toLocaleString('es-MX')} kg (UnidadPeso KGM) · <button class="cball" data-a="unidadCat">¿Falta una unidad? Catálogo c_ClaveUnidad (${CATSAT.unidad.length.toLocaleString('es-MX')} claves)</button></p>
-  ${cp.merc.map((m, i) => `<div class="ubic"><div class="chead"><b>${i + 1}</b><button class="x" data-a="delMerc" data-i="${i}" aria-label="Quitar">×</button></div><div class="grid4">
+  ${cp.merc.map((m, i) => `<div class="ubic"><div class="chead"><b>${i + 1}</b><button class="x" data-a="delMerc" data-i="${i}" aria-label="Quitar">${IC.x}</button></div><div class="grid4">
     ${F('Clave bienes transportados', `<div class="inline">${inp(`cp.merc.${i}.bien`, m.bien, 'class="mono" maxlength="8" data-suggest="bienes" placeholder="Clave o palabra: cemento, gasolina…"')}<button class="btn ghost sm" data-a="pickCatMerc" data-i="${i}">Buscar</button></div>`, 'span2')}
     ${F('Descripción', inp(`cp.merc.${i}.desc`, m.desc), 'span2')}${F('Cantidad', inp(`cp.merc.${i}.cant`, m.cant, 'inputmode="decimal" class="mono"'))}${F('Unidad (c_ClaveUnidad)', sel(`cp.merc.${i}.unidad`, unidadMercOpts(m.unidad), m.unidad, true, undefined, 'data-combo="unidadAll"') + (cp.merc.length > 1 && m.unidad ? `<button class="cball" data-a="mercAll" data-f="unidad" data-i="${i}">Aplicar ${esc(m.unidad)} a todas</button>` : ''))}
     ${F('Peso (kg)', inp(`cp.merc.${i}.peso`, m.peso, 'inputmode="decimal" class="mono"'))}${F('Valor (MXN)', inp(`cp.merc.${i}.valor`, m.valor, 'inputmode="decimal" class="mono" placeholder="opcional"'))}
@@ -2200,7 +2244,7 @@ function cartaPorteHTML(d) {
   <div class="row wrap"><button class="btn ghost sm" data-a="addMerc">Agregar mercancía</button>${d.tipo === 'T' ? '<button class="btn ghost sm" data-a="mercDesdeConceptos">Copiar desde los bienes del traslado</button>' : ''}</div>
   </section>
   <section class="card cpcard"><h2><span class="n">CP</span>Vehículo y operador</h2>
-  <div class="row wrap">${S.vehiculos.length ? `<select class="sm" data-a2="pickVeh">${opts(S.vehiculos.map(v => [v.id, `${v.alias} · ${v.placa} · ${v.config}`]), '', false, 'Usar vehículo de mi flota…')}</select>` : '<span class="muted small">Registra tus vehículos en “Flota y rutas” para llenarlos con un clic.</span>'}</div>
+  <div class="row wrap">${S.vehiculos.length ? `<select class="sm" data-a2="pickVeh" aria-label="Usar vehículo de mi flota">${opts(S.vehiculos.map(v => [v.id, `${v.alias} · ${v.placa} · ${v.config}`]), '', false, 'Usar vehículo de mi flota…')}</select>` : '<span class="muted small">Registra tus vehículos en “Flota y rutas” para llenarlos con un clic.</span>'}</div>
   <div class="grid4">
     ${F('Permiso SCT', sel('cp.veh.perm', CAT.permSCT, cp.veh.perm, true, 'Selecciona…'), 'span2')}${F('Número de permiso', inp('cp.veh.numPerm', cp.veh.numPerm, 'class="mono up"'), 'span2')}
     ${F('Configuración vehicular', sel('cp.veh.config', CAT.configVeh, cp.veh.config, true, 'Selecciona…', 'data-r="1"'), 'span2')}${F('Placa', inp('cp.veh.placa', cp.veh.placa, 'class="mono up" maxlength="7"'))}${F('Año modelo', inp('cp.veh.anio', cp.veh.anio, 'class="mono" maxlength="4" inputmode="numeric"'))}
@@ -2210,8 +2254,8 @@ function cartaPorteHTML(d) {
     ${F('Aseguradora de la carga (opcional)', inp('cp.veh.asegCarga', cp.veh.asegCarga))}${F('Póliza de la carga', inp('cp.veh.polizaCarga', cp.veh.polizaCarga, 'class="mono up"'))}${F('Prima del seguro', inp('cp.veh.prima', cp.veh.prima, 'class="mono" inputmode="decimal" placeholder="0.00"'))}
   </div>
   <h3 class="sub">Figuras de transporte</h3>
-  ${cp.ops.map((o, i) => `<div class="grid4 opline">${F('Tipo', sel(`cp.ops.${i}.tipo`, CAT.tipoFigura, o.tipo, true, undefined, 'data-r="1"'))}${F('RFC', inp(`cp.ops.${i}.rfc`, o.rfc, 'class="mono up" maxlength="13"'))}${F('Nombre', inp(`cp.ops.${i}.nombre`, o.nombre, 'class="up"'))}${o.tipo === '01' ? F('Licencia federal', inp(`cp.ops.${i}.licencia`, o.licencia, 'class="mono up"')) : ['02', '03'].includes(o.tipo) ? F('Parte del transporte (c_ParteTransporte)', sel(`cp.ops.${i}.parte`, CAT.parteTransporte, o.parte, true, 'Selecciona…')) : '<div></div>'}<button class="x" data-a="delOp" data-i="${i}" aria-label="Quitar figura">×</button></div>`).join('')}
-  <div class="row wrap">${S.operadores.length ? `<select class="sm" data-a2="pickOp">${opts(S.operadores.map(o => [o.id, `${o.nombre} · ${o.licencia}`]), '', false, 'Agregar operador guardado…')}</select>` : ''}<button class="btn ghost sm" data-a="addOp">Agregar figura manualmente</button></div>
+  ${cp.ops.map((o, i) => `<div class="grid4 opline">${F('Tipo', sel(`cp.ops.${i}.tipo`, CAT.tipoFigura, o.tipo, true, undefined, 'data-r="1"'))}${F('RFC', inp(`cp.ops.${i}.rfc`, o.rfc, 'class="mono up" maxlength="13"'))}${F('Nombre', inp(`cp.ops.${i}.nombre`, o.nombre, 'class="up"'))}${o.tipo === '01' ? F('Licencia federal', inp(`cp.ops.${i}.licencia`, o.licencia, 'class="mono up"')) : ['02', '03'].includes(o.tipo) ? F('Parte del transporte (c_ParteTransporte)', sel(`cp.ops.${i}.parte`, CAT.parteTransporte, o.parte, true, 'Selecciona…')) : '<div></div>'}<button class="x" data-a="delOp" data-i="${i}" aria-label="Quitar figura">${IC.x}</button></div>`).join('')}
+  <div class="row wrap">${S.operadores.length ? `<select class="sm" data-a2="pickOp" aria-label="Agregar operador guardado">${opts(S.operadores.map(o => [o.id, `${o.nombre} · ${o.licencia}`]), '', false, 'Agregar operador guardado…')}</select>` : ''}<button class="btn ghost sm" data-a="addOp">Agregar figura manualmente</button></div>
   </section>`;
 }
 function updateSide() {
@@ -2226,7 +2270,7 @@ function updateSide() {
     ${k.ret.map(t => `<div class="ret"><dt>Ret. ${t.imp === '001' ? 'ISR' : 'IVA'}</dt><dd>−${money(t.importe, d.moneda)}</dd></div>`).join('')}
     <div class="grand"><dt>Total</dt><dd>${money(k.total, d.moneda)}</dd></div></dl>`}
   </div>
-  <details class="valid" id="vdet"${(S._vOpen ?? window.innerWidth >= 1500) ? ' open' : ''}><summary><h3>${v.E.length ? `${v.E.length} ${v.E.length === 1 ? 'dato por corregir' : 'datos por corregir'}` : 'Listo para emitir'}${v.W.length ? ` · ${v.W.length} aviso${v.W.length > 1 ? 's' : ''}` : ''}</h3></summary>
+  <details class="valid" id="vdet"${(S._vOpen ?? window.innerWidth >= 1700) ? ' open' : ''}><summary><h3>${v.E.length ? `${v.E.length} ${v.E.length === 1 ? 'dato por corregir' : 'datos por corregir'}` : 'Listo para emitir'}${v.W.length ? ` · ${v.W.length} aviso${v.W.length > 1 ? 's' : ''}` : ''}</h3></summary>
   <ul>${v.E.concat(v.W).map((e, j) => `<li class="${j < v.E.length ? 'e' : 'w'}"><span>${esc(e.m)}</span><small>${e.code ? `<b class="mono">${esc(e.code)}</b> · ` : ''}${e.attr ? `<span class="mono">${esc(e.attr)}</span> · ` : ''}${esc(e.ley)}</small>${e.fix && FIXES[e.fix] ? `<button class="btn sm ghost fixb" data-a="fix" data-f="${e.fix}">${esc(FIXES[e.fix].l)}</button>` : ''}</li>`).join('')}</ul>
   ${!v.E.length && !v.W.length ? '<p class="muted small">Todas las reglas del Anexo 20 que revisamos se cumplen.</p>' : ''}</details>
   <div class="sidebtns"><button class="btn block" data-a="review" ${v.E.length ? 'disabled' : ''}>Revisar y emitir <kbd>Ctrl</kbd><kbd>Enter</kbd></button>
@@ -2239,7 +2283,7 @@ function updateSide() {
 function review() {
   const d = S.draft, em = EM(), v = validar(d, em); if (v.E.length) return updateSide();
   const k = v.k;
-  openModal(`<header class="mh"><h3>Antes de emitir, confirma</h3><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+  openModal(`<header class="mh"><h3>Antes de emitir, confirma</h3><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
   <div class="revgrid"><div><p class="eyebrow">Emisor</p><p><b>${esc(em.nombre)}</b><br><span class="mono">${esc(em.rfc)}</span> · Régimen ${esc(em.regimen)}</p></div>
   <div><p class="eyebrow">Receptor</p><p><b>${esc(d.receptor.nombre.toUpperCase())}</b><br><span class="mono">${esc(d.receptor.rfc.toUpperCase())}</span> · Régimen ${esc(d.receptor.regimen)} · CP ${esc(d.receptor.cp)} · Uso ${esc(d.receptor.uso)}</p></div>
   <div><p class="eyebrow">Comprobante</p><p>${esc(lbl(CAT.tipo, d.tipo))}${d.cp ? ' con Carta Porte 3.1' : ''} · ${esc(d.serie)}${esc(d.folio)}${d.tipo !== 'T' ? `<br>${esc(d.metodoPago)} · Forma ${esc(d.formaPago)} · ${esc(d.moneda)}` : ''}</p></div>
@@ -2298,8 +2342,11 @@ function resolveNetos(d) { if (!d || !d.netoMode || d.tipo === 'T') return; d.co
 const OBJ_S = [['01', '01 No objeto'], ['02', '02 Sí objeto'], ['03', '03 Sin desglose'], ['04', '04 No causa'], ['05', '05 PODEBI']];
 const RISR_S = [['', '—'], ['0.100000', '10%'], ['0.012500', '1.25%']];
 const RIVA_S = [['', '—'], ['0.106667', '10.6667%'], ['0.040000', '4%'], ['0.060000', '6%'], ['0.160000', '16%']];
-function gin(path, v, i, col, extra = '') { return `<input id="b_${path.replace(/\./g, '_')}" data-b="${path}" data-gi="${i}" data-gc="${col}" value="${esc(v ?? '')}" ${extra}>`; }
-function gsel(path, list, v, i, col, extra = '') { return `<select id="b_${path.replace(/\./g, '_')}" data-b="${path}" data-gi="${i}" data-gc="${col}" ${extra}>${opts(list, v ?? '', false)}</select>`; }
+// Nombre accesible de cada celda: la tabla no lleva <label>, así que el lector de pantalla oye «Cantidad, concepto 2».
+const GCOL = {clave: 'Clave SAT', descSat: 'Descripción SAT', descripcion: 'Descripción de lo que vendes', cantidad: 'Cantidad', unidad: 'Unidad', vu: 'Valor unitario', neto: 'Neto a recibir', descuento: 'Descuento', objeto: 'Objeto de impuesto', iva: 'IVA', retIsr: 'Retención ISR', retIva: 'Retención IVA'};
+const garia = (col, i) => GCOL[col] ? ` aria-label="${GCOL[col]}, concepto ${+i + 1}"` : '';
+function gin(path, v, i, col, extra = '') { return `<input id="b_${path.replace(/\./g, '_')}" data-b="${path}" data-gi="${i}" data-gc="${col}"${garia(col, i)} value="${esc(v ?? '')}" ${extra}>`; }
+function gsel(path, list, v, i, col, extra = '') { return `<select id="b_${path.replace(/\./g, '_')}" data-b="${path}" data-gi="${i}" data-gc="${col}"${garia(col, i)} ${extra}>${opts(list, v ?? '', false)}</select>`; }
 function catalogHits(q, n = 40) {
   q = String(q || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
   const prods = S.productos.map(p => [p.clave, p.descripcion]);
@@ -2318,12 +2365,12 @@ function conceptGrid(d) {
     let tr = `<tr><td class="gnum">${i + 1}</td><td>${gin(p + '.clave', c.clave, i, 'clave', 'class="mono" list="dlps" maxlength="60" autocomplete="off" placeholder="Clave o palabra"')}</td><td class="gdesc">${gin(p + '.descripcion', c.descripcion, i, 'descripcion')}</td><td>${gin(p + '.cantidad', c.cantidad, i, 'cantidad', 'class="mono r" inputmode="decimal"')}</td><td>${gsel(p + '.unidad', (CAT.unidad.some(u => u[0] === c.unidad) || !c.unidad ? CAT.unidad : [[c.unidad, UNIDAD_MAP.get(c.unidad) || 'Clave no encontrada en c_ClaveUnidad']].concat(CAT.unidad)).map(u => [u[0], u[0] + ' ' + u[1]]), c.unidad, i, 'unidad', 'data-combo="unidadAll"')}</td>`;
     if (!isT) {
       tr += `<td>${gin(p + '.vu', c.vu, i, 'vu', 'class="mono r" inputmode="decimal"')}</td>`;
-      if (neto) tr += `<td class="gneto"><input id="nt_${i}" data-neto="${i}" data-gi="${i}" data-gc="neto" class="mono r" inputmode="decimal" value="${esc(c.neto || '')}" placeholder="0.00"><small id="nts_${i}" class="${c._netoDiff ? 'bad' : 'ok'}">${num(c.neto) > 0 ? (c._netoDiff ? 'Dif. ' + money(c._netoDiff) : 'Cuadra') : ''}</small></td>`;
+      if (neto) tr += `<td class="gneto"><input id="nt_${i}" data-neto="${i}" data-gi="${i}" data-gc="neto"${garia('neto', i)} class="mono r" inputmode="decimal" value="${esc(c.neto || '')}" placeholder="0.00"><small id="nts_${i}" class="${c._netoDiff ? 'bad' : 'ok'}">${num(c.neto) > 0 ? (c._netoDiff ? 'Dif. ' + money(c._netoDiff) : 'Cuadra') : ''}</small></td>`;
       tr += `<td>${gin(p + '.descuento', c.descuento, i, 'descuento', 'class="mono r" inputmode="decimal" placeholder="0"')}</td><td>${gsel(p + '.objeto', OBJ_S, c.objeto, i, 'objeto', 'data-r="1"')}</td>`;
       tr += conImp ? `<td>${gsel(p + '.iva', IVA_O, c.iva, i, 'iva')}</td><td>${gsel(p + '.retIsr', RISR_S, c.retIsr, i, 'retIsr')}</td><td>${gsel(p + '.retIva', RIVA_S, c.retIva, i, 'retIva')}</td>` : '<td class="muted small" colspan="3">Sin impuestos</td>';
       tr += `<td class="n mono" id="lt_${i}"></td>`;
     }
-    tr += `<td><button class="x sm" data-a="moreRow" data-i="${i}" title="IEPS y número de identificación" aria-label="Más campos del concepto ${i + 1}">⋯</button></td><td>${d.conceptos.length > 1 ? `<button class="x" data-a="delConcepto" data-i="${i}" aria-label="Quitar concepto ${i + 1}">×</button>` : ''}</td></tr>`;
+    tr += `<td><button class="x sm" data-a="moreRow" data-i="${i}" title="IEPS y número de identificación" aria-label="Más campos del concepto ${i + 1}">${IC.more}</button></td><td>${d.conceptos.length > 1 ? `<button class="x" data-a="delConcepto" data-i="${i}" aria-label="Quitar concepto ${i + 1}">${IC.x}</button>` : ''}</td></tr>`;
     if (c._more) tr += `<tr class="gmore"><td></td><td colspan="${head.length - 1}"><div class="row wrap">
       ${F('No. identificación (SKU)', inp(p + '.noIdent', c.noIdent, 'placeholder="opcional"'))}
       ${!isT && conImp ? F('IEPS 2026', `<select data-a2="ieps" data-i="${i}" id="b_${p.replace(/\./g, '_')}_ieps">${IEPS26.map(x => `<option value="${x[0]}"${x[0] === c.iepsCat ? ' selected' : ''}>${esc(x[1])}${x[3] ? ` (${x[2] === 'Cuota' ? '$' + x[3] + '/u' : r2(num(x[3]) * 100) + '%'})` : ''}</option>`).join('')}</select>`) + (c.iepsCat ? F(c.iepsFactor === 'Cuota' ? 'Cuota por unidad' : 'Tasa IEPS', inp(p + '.iepsValor', c.iepsValor, 'class="mono" inputmode="decimal"')) : '') : ''}
@@ -2333,7 +2380,7 @@ function conceptGrid(d) {
   return `<div class="gtools"><div class="row wrap">
     ${!isT ? `<label class="switch"><input type="checkbox" data-a2="netoMode" ${neto ? 'checked' : ''}> Calcular desde neto</label>` : ''}
     <button class="btn ghost sm" data-a="addConcepto">Agregar fila <kbd>Alt</kbd><kbd>N</kbd></button>
-    ${S.productos.length ? `<select id="prodpick" data-a2="addProducto" class="sm">${opts(S.productos.map(p => [p.id, `${p.descripcion} · ${money(num(p.precio))}`]), '', false, 'Agregar desde mis productos…')}</select>` : ''}
+    ${S.productos.length ? `<select id="prodpick" data-a2="addProducto" class="sm" aria-label="Agregar desde mis productos">${opts(S.productos.map(p => [p.id, `${p.descripcion} · ${money(num(p.precio))}`]), '', false, 'Agregar desde mis productos…')}</select>` : ''}
     ${d.cp && d.tipo === 'I' ? '<button class="btn ghost sm" data-a="addFlete">Agregar flete</button>' : ''}</div>
     ${neto ? `<p class="note">Escribe en <b>Neto a recibir</b> lo que efectivamente te depositan. El sistema despeja el valor unitario (6 decimales) con el IVA y las retenciones de cada fila para que el total cuadre al centavo.</p>` : ''}</div>
   <div class="tw gridwrap"><table class="cgrid"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
@@ -2441,7 +2488,7 @@ function traduccionHTML(t) {
   <p class="muted small">Explicación generada a partir del texto del error. Los códigos y su redacción pueden variar entre proveedores de certificación.</p></div>`;
 }
 function openTraductor(txt) {
-  openModal(`<header class="mh"><div><p class="eyebrow">Traductor de errores del PAC</p><h3>¿Qué significa este rechazo?</h3></div><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+  openModal(`<header class="mh"><div><h3>¿Qué significa este rechazo?</h3><p class="hsub">Traductor de errores del PAC</p></div><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
   <div class="fld"><label for="tradq">Pega el mensaje de error de tu proveedor de certificación</label><textarea id="tradq" rows="3">${esc(txt || '')}</textarea></div>
   <div class="row wrap">${PAC_EJEMPLOS.map((e, i) => `<button class="btn ghost sm" data-a="tradEj" data-i="${i}">Ejemplo ${i + 1}</button>`).join('')}</div>
   <div id="tradres">${txt ? traduccionHTML(traducir(txt)) : ''}</div>`, true);
@@ -2468,7 +2515,7 @@ VIEWS.comprobantes = () => {
     .filter(c => !f.estado || (f.estado === 'PPD' ? c.metodo === 'PPD' && c.saldo > 0.009 && c.estado !== 'Cancelado' : c.estado === f.estado))
     .filter(c => !q || [c.serie + c.folio, c.uuid, c.receptor.rfc, c.receptor.nombre, f2(c.total)].join(' ').toLowerCase().includes(q))
     .sort((a, b) => b.fecha.localeCompare(a.fecha));
-  return `<header class="ph"><div><p class="eyebrow">Base de datos de CFDI</p><h1>Comprobantes</h1></div><button class="btn ghost" data-a="exportCSV">Exportar a CSV</button></header>
+  return `<header class="ph"><div><h1>Comprobantes</h1><p class="hsub">Base de datos de CFDI</p></div><button class="btn ghost" data-a="exportCSV">Exportar a CSV</button></header>
   <div class="filters"><div class="fld grow"><label for="fq">Buscar</label><input id="fq" data-f="q" value="${esc(f.q)}" placeholder="Folio, UUID, RFC, cliente o monto"></div>
   <div class="fld"><label for="ft">Tipo</label><select id="ft" data-f="tipo">${opts([['I', 'Ingreso'], ['E', 'Egreso'], ['T', 'Traslado'], ['P', 'Pago'], ['R', 'Retenciones'], ['CP', 'Con Carta Porte']], f.tipo, false, 'Todos')}</select></div>
   <div class="fld"><label for="fe">Estado</label><select id="fe" data-f="estado">${opts([['Vigente', 'Vigentes'], ['Cancelado', 'Cancelados'], ['PPD', 'Por cobrar (PPD)']], f.estado, false, 'Todos')}</select></div></div>
@@ -2479,7 +2526,7 @@ VIEWS.comprobantes = () => {
 function verCFDI(id, tab = 'res') {
   const c = S.cfdis.find(x => x.id === id); if (!c) return;
   const rel = S.cfdis.filter(x => (x.pagosDe || []).some(p => p.id === c.id));
-  openModal(`<header class="mh"><div><p class="eyebrow">${esc(tipoNombre(c))} · ${esc(c.serie)}${esc(c.folio)}</p><h3 class="mono uuid">${esc(c.uuid)}</h3></div><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+  openModal(`<header class="mh"><div><h3 class="mono uuid">${esc(c.uuid)}</h3><p class="hsub">${esc(tipoNombre(c))} · ${esc(c.serie)}${esc(c.folio)}</p></div><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
   <div class="seg"><button class="${tab === 'res' ? 'on' : ''}" data-a="ver" data-id="${c.id}" data-tab="res">Resumen</button><button class="${tab === 'xml' ? 'on' : ''}" data-a="ver" data-id="${c.id}" data-tab="xml">XML</button></div>
   ${tab === 'xml' ? `<pre class="xml" id="xmlpre">${esc(c.xml)}</pre>` : `<div class="revgrid">
     <div><p class="eyebrow">Receptor</p><p><b>${esc(c.receptor.nombre)}</b><br><span class="mono">${esc(c.receptor.rfc)}</span>${c.receptor.uso ? ' · Uso ' + esc(c.receptor.uso) : ''}</p></div>
@@ -2505,7 +2552,7 @@ function cancelar(id) {
   const pagosVig = (c.pagos || []).some(p => { const pc = S.cfdis.find(x => x.uuid === p.uuid); return pc && pc.estado !== 'Cancelado'; });
   const sinAcept = c.total <= 1000 || ['E', 'T', 'P'].includes(c.tipo) || rfcTipo(c.receptor.rfc) === 'PG' || rfcTipo(c.receptor.rfc) === 'EXT';
   const blocked = vencido ? `El plazo para cancelar este CFDI venció el ${fmtDate(lim)} (fecha límite de tu declaración anual del ejercicio en que se emitió).` : pagosVig ? 'Esta factura tiene complementos de pago vigentes. Cancela primero esos complementos.' : '';
-  openModal(`<header class="mh"><h3>Cancelar ${esc(c.serie)}${esc(c.folio)}</h3><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+  openModal(`<header class="mh"><h3>Cancelar ${esc(c.serie)}${esc(c.folio)}</h3><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
   ${blocked ? `<div class="alert bad"><span>${esc(blocked)}</span></div><p class="muted small">Fundamento: CFF art. 29-A, reforma 2026.</p><footer class="mf"><button class="btn ghost" data-a="close">Entendido</button></footer>` : `
   <div class="fld"><label for="cmot">Motivo de cancelación</label><select id="cmot" data-a2="cmot">${opts(CAT.motivoCancel, '02')}</select></div>
   <div class="fld" id="csustw" hidden><label for="csust">Folio fiscal del CFDI que lo sustituye</label><select id="csust">${opts(S.cfdis.filter(x => x.id !== c.id && x.tipo === c.tipo && x.estado !== 'Cancelado' && x.receptor.rfc === c.receptor.rfc).map(x => [x.uuid, `${x.serie}${x.folio} · ${x.uuid.slice(0, 8)}… · ${money(x.total)}`]), '', false, 'Selecciona el CFDI sustituto…')}</select><small>Con motivo 01 primero emite el CFDI correcto relacionado con tipo 04 (sustitución).</small></div>
@@ -2522,7 +2569,7 @@ VIEWS.pagos = () => {
   const all = pendientes(), clientes = [...new Map(all.map(c => [c.receptor.rfc, c.receptor.nombre])).entries()];
   const list = P.rfc ? pendientes(P.rfc) : [];
   const moneda = list[0] ? list[0].moneda : 'MXN';
-  return `<header class="ph"><div><p class="eyebrow">Complemento para recepción de pagos 2.0</p><h1>Registrar un pago recibido</h1></div></header>
+  return `<header class="ph"><div><h1>Registrar un pago recibido</h1><p class="hsub">Complemento para recepción de pagos 2.0</p></div></header>
   <div class="editor"><div class="ecol">
   <section class="card"><h2><span class="n">1</span>¿Quién te pagó?</h2>
   ${clientes.length ? `<div class="fld"><label for="pcli">Cliente con facturas PPD pendientes</label><select id="pcli" data-a2="pagoCli">${opts(clientes.map(([r, n]) => [r, `${r} · ${n} · ${all.filter(c => c.receptor.rfc === r).length} facturas`]), P.rfc, false, 'Selecciona el cliente…')}</select></div>`
@@ -2629,7 +2676,7 @@ function recalcRet(R) { if (!R.auto) return; const p = RET_PRESETS[R.cve]; const
 VIEWS.retenciones = () => {
   const R = S.ret || (S.ret = newRet());
   const p = RET_PRESETS[R.cve];
-  return `<header class="ph"><div><p class="eyebrow">CFDI de retenciones e información de pagos 2.0</p><h1>Constancia de retenciones</h1></div></header>
+  return `<header class="ph"><div><h1>Constancia de retenciones</h1><p class="hsub">CFDI de retenciones e información de pagos 2.0</p></div></header>
   <div class="editor"><div class="ecol">
   <section class="card"><h2><span class="n">1</span>¿Qué retuviste?</h2>
   <div class="quick small">${Object.entries(RET_PRESETS).map(([k, v]) => `<button class="qcard ${R.cve === k ? 'on' : ''}" data-a="retPreset" data-k="${k}"><b>${esc(v.t)}</b><em>${v.imps.map(i => (i[0] === '001' ? 'ISR ' : 'IVA ') + r2(i[1] * 100) + '%').join(' + ')}</em></button>`).join('')}</div>
@@ -2651,7 +2698,7 @@ VIEWS.retenciones = () => {
   <div class="row wrap"><button class="btn ghost sm" data-a="retAdd">Agregar impuesto</button>${R.auto ? '<button class="btn ghost sm" data-a="retManual">Editar a mano</button>' : '<button class="btn ghost sm" data-a="retAuto">Volver al cálculo automático</button>'}</div>
   </section></div><aside class="eside"><div class="sticky" id="rside">${retSide()}</div></aside></div>`;
 };
-function retImpsHTML(R) { return R.imps.map((m, i) => `<tr><td><select data-ri="${i}.imp" ${R.auto ? 'disabled' : ''} aria-label="Impuesto">${opts(CAT.impuesto, m.imp, false)}</select></td><td class="n"><input class="mono num" data-ri="${i}.base" value="${esc(m.base)}" ${R.auto ? 'disabled' : ''} aria-label="Base"></td><td class="n"><input class="mono num" data-ri="${i}.monto" value="${esc(m.monto)}" ${R.auto ? 'disabled' : ''} aria-label="Monto"></td><td><select data-ri="${i}.tipo" aria-label="Tipo de pago">${opts(CAT.tipoPagoRet, m.tipo, true)}</select></td><td>${R.auto ? '' : `<button class="x" data-a="retDel" data-i="${i}" aria-label="Quitar">×</button>`}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Captura el monto de la operación para calcular.</td></tr>'; }
+function retImpsHTML(R) { return R.imps.map((m, i) => `<tr><td><select data-ri="${i}.imp" ${R.auto ? 'disabled' : ''} aria-label="Impuesto">${opts(CAT.impuesto, m.imp, false)}</select></td><td class="n"><input class="mono num" data-ri="${i}.base" value="${esc(m.base)}" ${R.auto ? 'disabled' : ''} aria-label="Base"></td><td class="n"><input class="mono num" data-ri="${i}.monto" value="${esc(m.monto)}" ${R.auto ? 'disabled' : ''} aria-label="Monto"></td><td><select data-ri="${i}.tipo" aria-label="Tipo de pago">${opts(CAT.tipoPagoRet, m.tipo, true)}</select></td><td>${R.auto ? '' : `<button class="x" data-a="retDel" data-i="${i}" aria-label="Quitar">${IC.x}</button>`}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Captura el monto de la operación para calcular.</td></tr>'; }
 function validarRet(R) {
   const E = []; const em = EM();
   if (!rfcTipo(R.rfc) || rfcTipo(R.rfc) === 'PG') E.push('RFC del receptor inválido.');
@@ -2729,22 +2776,22 @@ function tablaRec(coll, cols, empty) {
   const rows = S[COLL[coll]];
   return rows.length ? `<div class="tw"><table><thead><tr>${cols.map(c => `<th>${c[1]}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map(r => `<tr>${cols.map(c => `<td class="${c[2] || ''}">${esc(typeof c[0] === 'function' ? c[0](r) : r[c[0]])}</td>`).join('')}<td class="acts"><button class="btn sm ghost" data-a="edit" data-c="${coll}" data-id="${r.id}">Editar</button><button class="btn sm ghost" data-a="del" data-c="${coll}" data-id="${r.id}">Borrar</button></td></tr>`).join('')}</tbody></table></div>` : `<p class="empty">${empty}</p>`;
 }
-VIEWS.clientes = () => `<header class="ph"><div><p class="eyebrow">Base de datos de receptores</p><h1>Clientes</h1></div><button class="btn" data-a="edit" data-c="cliente">Agregar cliente</button></header>
+VIEWS.clientes = () => `<header class="ph"><div><h1>Clientes</h1><p class="hsub">Base de datos de receptores</p></div><button class="btn" data-a="edit" data-c="cliente">Agregar cliente</button></header>
   <p class="muted">Guarda los datos tal como aparecen en la Constancia de Situación Fiscal de cada cliente. Al facturar, se llenan solos y se aplica su situación fiscal habitual.</p>
   ${tablaRec('cliente', [['rfc', 'RFC', 'mono'], ['nombre', 'Nombre'], [r => r.regimen + ' · ' + lbl(CAT.regimen, r.regimen), 'Régimen'], ['cp', 'CP', 'mono'], [r => r.preset ? PRESETS[r.preset].t : '', 'Situación habitual']], 'Aún no tienes clientes. Agrega uno o guárdalo al emitir tu primera factura.')}`;
-VIEWS.productos = () => `<header class="ph"><div><p class="eyebrow">Catálogo propio y catálogo SAT</p><h1>Productos y catálogo</h1></div><button class="btn" data-a="edit" data-c="producto">Agregar producto</button></header>
+VIEWS.productos = () => `<header class="ph"><div><h1>Productos y catálogo</h1><p class="hsub">Catálogo propio y catálogo SAT</p></div><button class="btn" data-a="edit" data-c="producto">Agregar producto</button></header>
   ${tablaRec('producto', [['clave', 'Clave SAT', 'mono'], ['descripcion', 'Descripción'], ['unidad', 'Unidad', 'mono'], [r => money(num(r.precio)), 'Precio', 'n']], 'Registra los productos o servicios que facturas seguido y agrégalos a una factura con un clic.')}
   <section class="block"><div class="bh"><h2>Catálogo c_ClaveProdServ</h2><button class="btn ghost sm" data-a="openCat">Buscar en el catálogo</button></div>
   <p class="muted">Incluimos ${PRODSERV.length} claves frecuentes. Para tener las más de 50 mil claves vigentes en 2026, descarga el catálogo de CFDI 4.0 desde el portal del SAT, guarda la hoja c_ClaveProdServ como CSV e impórtala aquí. Se guarda en tu base de datos.</p>
   <div class="row wrap"><label class="btn ghost" for="catfile">Importar catálogo oficial (CSV)</label><input type="file" id="catfile" accept=".csv,.txt" hidden data-a2="importCat">
   ${S.catImport.length ? `${chip(S.catImport.length.toLocaleString('es-MX') + ' claves importadas', 'ok')}<button class="btn sm ghost" data-a="clearCat">Quitar catálogo importado</button>` : ''}</div></section>`;
-VIEWS.flota = () => `<header class="ph"><div><p class="eyebrow">Base de datos para Carta Porte</p><h1>Flota y rutas</h1></div><button class="btn" data-a="go" data-v="cartaporte">Nueva Carta Porte</button></header>
+VIEWS.flota = () => `<header class="ph"><div><h1>Flota y rutas</h1><p class="hsub">Base de datos para Carta Porte</p></div><button class="btn" data-a="go" data-v="cartaporte">Nueva Carta Porte</button></header>
   <section class="block"><div class="bh"><h2>Vehículos</h2><button class="btn ghost sm" data-a="edit" data-c="vehiculo">Agregar vehículo</button></div>${tablaRec('vehiculo', [['alias', 'Vehículo'], ['config', 'Config.', 'mono'], ['placa', 'Placa', 'mono'], ['perm', 'Permiso', 'mono'], ['poliza', 'Póliza', 'mono']], 'Registra tractos y camiones con su permiso SCT y seguro para no capturarlos en cada viaje.')}</section>
   <section class="block"><div class="bh"><h2>Operadores</h2><button class="btn ghost sm" data-a="edit" data-c="operador">Agregar operador</button></div>${tablaRec('operador', [['nombre', 'Nombre'], ['rfc', 'RFC', 'mono'], ['licencia', 'Licencia', 'mono']], 'Agrega a tus operadores con su licencia federal.')}</section>
   <section class="block"><div class="bh"><h2>Ubicaciones frecuentes</h2><button class="btn ghost sm" data-a="edit" data-c="ubicacion">Agregar ubicación</button></div>${tablaRec('ubicacion', [['alias', 'Lugar'], ['rfc', 'RFC', 'mono'], ['cp', 'CP', 'mono'], [r => lbl(CAT.estados, r.estado), 'Estado']], 'Guarda bodegas, plantas y clientes a los que entregas.')}</section>`;
 
 /* ============ GUÍA ============ */
-VIEWS.guia = () => `<header class="ph"><div><p class="eyebrow">Marco legal vigente en 2026</p><h1>Guía y fundamentos</h1></div><button class="btn ghost" data-a="traductor">Traducir un error del PAC</button></header>
+VIEWS.guia = () => `<header class="ph"><div><h1>Guía y fundamentos</h1><p class="hsub">Marco legal vigente en 2026</p></div><button class="btn ghost" data-a="traductor">Traducir un error del PAC</button></header>
   <section class="block"><h2>¿Qué comprobante necesito?</h2><div class="quick">${QUICK.map((q, i) => `<button class="qcard" data-a="quick" data-i="${i}"><b>${q[0]}</b><span>${q[1]}</span></button>`).join('')}</div></section>
   <section class="block"><h2>Reglas que el sistema revisa por ti</h2><div class="tw"><table class="legal"><thead><tr><th>Tema</th><th>Regla</th><th>Fundamento</th></tr></thead><tbody>
   ${[
@@ -2775,7 +2822,7 @@ const EM_FIELDS = () => [
   {k: 'serieI', l: 'Serie para facturas', ph: 'A'}, {k: 'serieP', l: 'Serie para pagos', ph: 'P'},
   {k: 'frontera', l: 'Estoy inscrito en el padrón de beneficiarios de la región fronteriza (IVA 8%)', t: 'check', wide: 1}
 ];
-VIEWS.perfil = () => `<header class="ph"><div><p class="eyebrow">Cuenta de ${esc(S.user.email)}</p><h1>Perfil fiscal</h1></div><button class="btn" data-a="addEm">Agregar emisor</button></header>
+VIEWS.perfil = () => `<header class="ph"><div><h1>Perfil fiscal</h1><p class="hsub">Cuenta de ${esc(S.user.email)}</p></div><button class="btn" data-a="addEm">Agregar emisor</button></header>
   ${!S.emisores.length ? '<div class="alert info"><span>Para empezar, agrega los datos fiscales de quien emite las facturas. Si eres contador, agrega un emisor por cada cliente que atiendes y cambia entre ellos desde el menú.</span></div>' : ''}
   <div class="emgrid">${S.emisores.map(e => `<article class="emcard${EM() && e.id === EM().id ? ' on' : ''}"><p class="eyebrow mono">${esc(e.rfc)}</p><h3>${esc(e.nombre)}</h3><p class="small">Régimen ${esc(e.regimen)} · ${esc(lbl(CAT.regimen, e.regimen))}<br>CP ${esc(e.cp)}${e.frontera ? ' · IVA 8% frontera' : ''}</p>
   <p class="small">${e.csdNo ? `CSD <span class="mono">${esc(e.csdNo)}</span>${e.csdVence ? ' · vence ' + fmtDate(e.csdVence) : ''}` : chip('Sin CSD registrado', 'warn')}</p>
@@ -2934,7 +2981,7 @@ function layoutSheets(key, withEj = true) {
   return sheets;
 }
 function viewPlantillas() {
-  return `<div class="tplgrid">${Object.entries(LAYOUTS).map(([k, L]) => `<article class="tpl"><header><p class="eyebrow">${L.sections.map(s => s.sheet).join(' · ')}</p><h3>${esc(L.t)}</h3></header><p class="small">${esc(L.d)}</p>
+  return `<div class="tplgrid">${Object.entries(LAYOUTS).map(([k, L]) => `<article class="tpl"><header><h3>${esc(L.t)}</h3><p class="hsub">${L.sections.map(s => s.sheet).join(' · ')}</p></header><p class="small">${esc(L.d)}</p>
   <details><summary>Ver columnas (${L.sections.reduce((a, s) => a + s.fields.length, 0)})</summary>${L.sections.map(s => `<p class="eyebrow">${esc(s.sheet)}</p><ul class="cols">${s.fields.map(f => `<li><span class="mono">${f.k}</span>${f.req ? '<b class="req">*</b>' : ''}${f.d ? `<small>${esc(f.d)}</small>` : ''}</li>`).join('')}</ul>`).join('')}</details>
   <div class="row wrap"><button class="btn sm" data-a="tplXlsx" data-k="${k}">Descargar Excel</button>${L.sections.length === 1 ? `<button class="btn ghost sm" data-a="tplCsv" data-k="${k}">Descargar CSV</button>` : ''}<button class="btn ghost sm" data-a="masEjemplo" data-k="${k}">Probar con datos de ejemplo</button></div></article>`).join('')}</div>`;
 }
@@ -3282,7 +3329,7 @@ async function xmlImportar() {
 
 VIEWS.masiva = () => {
   const t = S.mas.tab;
-  return `<header class="ph"><div><p class="eyebrow">Para despachos y áreas de facturación</p><h1>Facturación masiva y plantillas Excel</h1></div></header>
+  return `<header class="ph"><div><h1>Facturación masiva y plantillas Excel</h1><p class="hsub">Para despachos y áreas de facturación</p></div></header>
   <div class="seg tabs">${[['plantillas', 'Plantillas Excel'], ['carga', 'Carga masiva'], ['xml', 'Importar XML PPD']].map(([k, n]) => `<button class="${t === k ? 'on' : ''}" data-a="masTab" data-k="${k}">${n}</button>`).join('')}</div>
   <div id="prog">${S.mas.prog && t !== 'plantillas' && (S.mas.prog.kind === 'xml') === (t === 'xml') ? progHTML() : ''}</div>
   <div class="masbody">${t === 'plantillas' ? viewPlantillas() : t === 'carga' ? viewCarga() : viewXml()}</div>
@@ -3512,7 +3559,7 @@ function openCellFix(e) {
   const a = e.action, row = (S.mas.rows[a.sec] || []).find(r => r._i === a.i);
   if (!row) return toast('Esa fila ya no está en el lote (quizá ya se timbró o cambiaste de archivo).', 'warn');
   const op = opcionesValidas(a.sec, row, a.f), cur = String(row[a.f] ?? '');
-  openModal(`<header class="mh"><div><p class="eyebrow">${esc(e.origen)}</p><h3>Corregir ${esc(a.f)}</h3></div><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+  openModal(`<header class="mh"><div><h3>Corregir ${esc(a.f)}</h3><p class="hsub">${esc(e.origen)}</p></div><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
   <div class="alert ${e.sev === 'crit' ? 'bad' : 'warn'}"><span><b class="mono">${esc(e.code)}</b> · ${esc(e.diag)}</span></div>
   <p class="small">Valor actual: <span class="mono">${esc(cur || '(vacío)')}</span></p>
   <div class="fld"><label for="cellval">${op ? 'Elige una opción válida para esta fila' : 'Nuevo valor'}</label>${op ? `<select id="cellval">${op.map(([v, l]) => `<option value="${esc(v)}"${v === parseClave(cur) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>` : `<input id="cellval" value="${esc(cur)}">`}</div>
@@ -3701,7 +3748,7 @@ const A = {
   close2,
   pickRel: () => {
     const d = S.draft, em = EM(); const list = S.cfdis.filter(c => c.emisorId === em.id && ['I', 'E', 'T'].includes(c.tipo) && c.estado !== 'Cancelado' && (!d.receptor.rfc || c.receptor.rfc === d.receptor.rfc.toUpperCase()));
-    openModal(`<header class="mh"><h3>Relacionar CFDI</h3><button class="x" data-a="close" aria-label="Cerrar">×</button></header>${list.length ? `<div class="tw"><table><tbody>${list.map(c => `<tr><td><input type="checkbox" class="relck" value="${c.uuid}" aria-label="Relacionar ${esc(c.serie + c.folio)}"></td><td class="mono">${esc(c.serie)}${esc(c.folio)}</td><td>${esc(c.receptor.nombre)}</td><td>${fmtDate(c.fecha)}</td><td class="n">${money(c.total, c.moneda)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No hay CFDI vigentes para este receptor.</p>'}<footer class="mf"><button class="btn ghost" data-a="close">Cancelar</button><button class="btn" data-a="relOk">Relacionar</button></footer>`, true);
+    openModal(`<header class="mh"><h3>Relacionar CFDI</h3><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>${list.length ? `<div class="tw"><table><tbody>${list.map(c => `<tr><td><input type="checkbox" class="relck" value="${c.uuid}" aria-label="Relacionar ${esc(c.serie + c.folio)}"></td><td class="mono">${esc(c.serie)}${esc(c.folio)}</td><td>${esc(c.receptor.nombre)}</td><td>${fmtDate(c.fecha)}</td><td class="n">${money(c.total, c.moneda)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No hay CFDI vigentes para este receptor.</p>'}<footer class="mf"><button class="btn ghost" data-a="close">Cancelar</button><button class="btn" data-a="relOk">Relacionar</button></footer>`, true);
   },
   relOk: () => { const us = $$('.relck:checked').map(i => i.value); const d = S.draft; const cur = d.relacion.uuids.split(/[\s,]+/).filter(Boolean); d.relacion.uuids = [...new Set(cur.concat(us))].join('\n'); if (!d.relacion.tipo) d.relacion.tipo = d.tipo === 'E' ? '01' : '04'; closeModal(); render(); },
   addUbic: () => { S.draft.cp.ubic.push({tipo: 'Destino', rfc: '', nombre: '', fecha: '', cp: '', estado: '', municipio: '', calle: '', dist: ''}); render(); },
@@ -3750,7 +3797,7 @@ const A = {
   repartir: () => { const P = S.pago; let rem = r2(num(P.monto)); if (!(rem > 0)) return toast('Primero captura el monto recibido.', 'warn'); P.sel = {}; for (const c of pendientes(P.rfc)) { if (rem <= 0) break; const a = r2(Math.min(c.saldo, rem)); P.sel[c.id] = f2(a); rem = r2(rem - a); } if (rem > 0) toast(`Sobran ${money(rem)}: el pago supera el saldo pendiente.`, 'warn'); render(); },
   reviewPago: () => {
     const P = S.pago; if (validarPago(P).length) return; const {sel, moneda} = buildPago(P);
-    openModal(`<header class="mh"><h3>Confirma el complemento de pago</h3><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+    openModal(`<header class="mh"><h3>Confirma el complemento de pago</h3><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
     <p>Pago de <b>${money(num(P.monto), moneda)}</b> recibido el ${esc(P.fecha.replace('T', ' '))} por ${esc(lbl(CAT.formaPago, P.forma).toLowerCase())}.</p>
     <div class="tw"><table><thead><tr><th>Factura</th><th>Parcialidad</th><th class="n">Saldo anterior</th><th class="n">Pagado</th><th class="n">Saldo insoluto</th></tr></thead><tbody>${sel.map(({c, monto}) => `<tr><td class="mono">${esc(c.serie)}${esc(c.folio)}</td><td>${(c.pagos || []).length + 1}</td><td class="n">${money(c.saldo, moneda)}</td><td class="n">${money(monto, moneda)}</td><td class="n">${money(r2(c.saldo - monto), moneda)}</td></tr>`).join('')}</tbody></table></div>
     <label class="check"><input type="checkbox" id="pk1"> El dinero ya está en mi cuenta o caja; el complemento solo se emite por pagos efectivamente recibidos.</label>
@@ -3764,7 +3811,7 @@ const A = {
   retAuto: () => { S.ret.auto = true; recalcRet(S.ret); render(); },
   reviewRet: () => {
     const R = S.ret; if (validarRet(R).length) return; const tot = r2(R.imps.reduce((a, m) => a + num(m.monto), 0));
-    openModal(`<header class="mh"><h3>Confirma la constancia de retenciones</h3><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+    openModal(`<header class="mh"><h3>Confirma la constancia de retenciones</h3><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
     <div class="revgrid"><div><p class="eyebrow">Retenido a</p><p><b>${esc(R.nombre.toUpperCase())}</b><br><span class="mono">${esc(R.rfc.toUpperCase())}</span></p></div><div><p class="eyebrow">Periodo</p><p>${esc(lbl(CAT.meses, R.mesIni))} a ${esc(lbl(CAT.meses, R.mesFin))} de ${esc(R.ejercicio)}</p></div>
     <div><p class="eyebrow">Clave</p><p>${esc(R.cve)} · ${esc(lbl(CAT.cveRetenc, R.cve))}</p></div><div><p class="eyebrow">Total retenido</p><p class="big">${money(tot)}</p></div></div>
     <label class="check"><input type="checkbox" id="rk1"> Las retenciones ya se descontaron del pago y se enterarán en la declaración del mes.</label>
@@ -3772,7 +3819,7 @@ const A = {
   },
   doRet: async () => { if (!$('#rk1').checked) return toast('Marca la confirmación para emitir.', 'warn'); const bt = $('[data-a="doRet"]'); if (bt) bt.disabled = true; let rec; try { rec = await emitirRet(S.ret); } catch (e) { if (bt) bt.disabled = false; return toast(e.message, 'bad'); } S.ret = null; closeModal(); render(); toast('Constancia de retenciones emitida.', 'ok'); verCFDI(rec.id); },
   edit: el => editRec(el.dataset.c, el.dataset.id, ({cliente: 'Cliente', producto: 'Producto o servicio', vehiculo: 'Vehículo', operador: 'Operador', ubicacion: 'Ubicación'})[el.dataset.c]),
-  del: el => { const c = el.dataset.c, id = el.dataset.id; openModal(`<header class="mh"><h3>¿Borrar este registro?</h3><button class="x" data-a="close" aria-label="Cerrar">×</button></header><p>Los comprobantes ya emitidos no cambian.</p><footer class="mf"><button class="btn ghost" data-a="close">Conservar</button><button class="btn danger" data-a="delOk" data-c="${c}" data-id="${id}">Borrar</button></footer>`); },
+  del: el => { const c = el.dataset.c, id = el.dataset.id; openModal(`<header class="mh"><h3>¿Borrar este registro?</h3><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header><p>Los comprobantes ya emitidos no cambian.</p><footer class="mf"><button class="btn ghost" data-a="close">Conservar</button><button class="btn danger" data-a="delOk" data-c="${c}" data-id="${id}">Borrar</button></footer>`); },
   delOk: async el => { await delRec(el.dataset.c, el.dataset.id); closeModal(); render(); toast('Registro borrado.'); },
   openCat: () => openCatalog((k, d) => editRecWith('producto', {clave: k, descripcion: d, unidad: 'H87'})),
   clearCat: async () => { for (let i = 0; i < (S.user.catChunks || 0); i++) await Store.del(docId('catalogo', 'c' + i)); S.catImport = []; S.user.catChunks = 0; await saveUser(); render(); toast('Catálogo importado eliminado.'); },
@@ -3893,7 +3940,7 @@ Object.assign(A, {
   moreRow: el => { const c = S.draft.conceptos[+el.dataset.i]; c._more = !c._more; render(); },
   sustituir: el => {
     const c = S.cfdis.find(x => x.id === el.dataset.id); if (!c) return; const b = bloqueoCancelacion(c);
-    if (b) return openModal(`<header class="mh"><h3>No se puede sustituir ${esc(c.serie)}${esc(c.folio)}</h3><button class="x" data-a="close" aria-label="Cerrar">×</button></header><div class="alert bad"><span>${esc(b)}</span></div><footer class="mf"><button class="btn ghost" data-a="close">Entendido</button></footer>`);
+    if (b) return openModal(`<header class="mh"><h3>No se puede sustituir ${esc(c.serie)}${esc(c.folio)}</h3><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header><div class="alert bad"><span>${esc(b)}</span></div><footer class="mf"><button class="btn ghost" data-a="close">Entendido</button></footer>`);
     const d = draftFromRec(c); if (!d) return toast('Este CFDI no tiene datos editables.', 'warn');
     d.relacion = {tipo: '04', uuids: c.uuid}; d.sustituye = c.id; d.saveCliente = false; S.draft = d; closeModal(); S.view = d.cp ? 'cartaporte' : 'factura'; render(); window.scrollTo(0, 0);
     toast(`Corrige lo necesario y timbra: ${c.serie}${c.folio} se cancelará con motivo 01.`);
@@ -3919,7 +3966,7 @@ Object.assign(A, {
   loteSec: el => { S.mas.sec = el.dataset.k; render(); },
   loteReview: () => {
     const R = S.mas.dry; if (!R || !R.docs.some(d => d.ok)) return;
-    openModal(`<header class="mh"><h3>Confirma el timbrado del lote</h3><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+    openModal(`<header class="mh"><h3>Confirma el timbrado del lote</h3><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
     <div class="poliza">${R.poliza.map(p => `<div class="pz${p[2] ? ' strong' : ''}"><span>${esc(p[0])}</span><b>${esc(p[1])}</b></div>`).join('')}</div>
     ${R.docs.some(d => !d.ok) ? `<div class="alert warn"><span>${R.docs.filter(d => !d.ok).length} documentos con errores no se timbrarán y quedarán en la tabla para corregirlos.</span></div>` : ''}
     <label class="check"><input type="checkbox" id="lk1"> Cuadré la póliza contra mis papeles de trabajo y los datos de los receptores son correctos.</label>
@@ -3930,7 +3977,7 @@ Object.assign(A, {
     if (!$('#lk1').checked) return toast('Marca la confirmación para timbrar el lote.', 'warn');
     el.disabled = true; const res = await emitirLote((i, n, k) => { const p = $('#loteprog'); if (p) p.textContent = `Timbrando ${i + 1} de ${n}: ${k}`; });
     S.mas.result = res; render();
-    openModal(`<header class="mh"><h3>Lote timbrado</h3><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+    openModal(`<header class="mh"><h3>Lote timbrado</h3><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
     <p><b>${res.out.length}</b> comprobantes emitidos${res.fails.length ? ` · <b>${res.fails.length}</b> con error` : ''}.</p>
     <div class="tw"><table><tbody>${res.out.map(o => `<tr><td class="mono small">${esc(o.key)}</td><td>${esc(tipoNombre(o.rec))} ${esc(o.rec.serie)}${esc(o.rec.folio)}</td><td class="mono small">${esc(o.rec.uuid.slice(0, 8))}…</td><td><button class="btn sm ghost" data-a="verPDF" data-id="${o.rec.id}">PDF</button></td></tr>`).join('')}${res.fails.map(f => `<tr><td>${esc(f.key)}</td><td colspan="3" class="ferr">${esc(f.m)}</td></tr>`).join('')}</tbody></table></div>
     <footer class="mf"><button class="btn ghost" data-a="loteZip" data-k="xml">XML del lote (.zip)</button><button class="btn" data-a="loteZip" data-k="pdf">PDF del lote (.zip)</button></footer>`, true);
@@ -4302,7 +4349,7 @@ VIEWS.series = () => {
   const em = EM(); if (!em) return '<p class="empty">Configura primero tu perfil fiscal.</p>';
   const list = [...seriesInfo(em).values()].sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
   const tot = list.reduce((a, s) => a + s.count, 0), hue = list.reduce((a, s) => a + nHuecos(s.huecos), 0), xml = list.reduce((a, s) => a + s.xml, 0);
-  return `<header class="ph"><div><p class="eyebrow">Control interno · ${esc(em.rfc)}</p><h1>Series y folios</h1></div><div class="row wrap"><button class="btn ghost" data-a="masTab" data-k="xml">Cargar XML históricos</button><button class="btn" data-a="serieNueva">Agregar serie</button></div></header>
+  return `<header class="ph"><div><h1>Series y folios</h1><p class="hsub">Control interno · ${esc(em.rfc)}</p></div><div class="row wrap"><button class="btn ghost" data-a="masTab" data-k="xml">Cargar XML históricos</button><button class="btn" data-a="serieNueva">Agregar serie</button></div></header>
   <p class="muted">Las series se crean solas al cargar XML de la empresa: tomamos <span class="mono">Serie</span>, <span class="mono">Folio</span> y <span class="mono">TipoDeComprobante</span> de cada comprobante y el consecutivo sigue del folio más alto. Un folio usado no se vuelve a asignar, aunque su CFDI esté cancelado. Los XML sin serie se agrupan en “${SIN_SERIE}”.</p>
   <div class="kpis"><div class="kpi"><span class="eyebrow">Series activas</span><b>${list.length}</b></div><div class="kpi"><span class="eyebrow">CFDI registrados</span><b>${tot.toLocaleString('es-MX')}</b><small class="muted">${xml.toLocaleString('es-MX')} desde XML</small></div><div class="kpi"><span class="eyebrow">Folios faltantes</span><b class="${hue ? 'tw-warn' : ''}">${hue.toLocaleString('es-MX')}</b><small class="muted">huecos de numeración</small></div></div>
   <div class="tw"><table class="sertbl"><thead><tr><th>Serie</th><th>Tipo de CFDI</th><th class="n">CFDI registrados</th><th>Último folio emitido</th><th>Próximo folio a asignar</th><th>Saltos de secuencia</th><th></th></tr></thead><tbody>
@@ -4318,7 +4365,7 @@ VIEWS.series = () => {
   <p class="muted small">¿Cambias de ejercicio? Crea una serie nueva (por ejemplo A26) o ajusta el próximo folio. Si eliges un número ya usado, el sistema salta al siguiente libre.</p>`;
 };
 function serieNuevaModal() {
-  openModal(`<header class="mh"><h3>Agregar serie</h3><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+  openModal(`<header class="mh"><h3>Agregar serie</h3><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
   <div class="grid3"><div class="fld"><label for="sn_s">Serie</label><input id="sn_s" class="mono up" maxlength="25" placeholder="FA"></div>
   <div class="fld"><label for="sn_t">Tipo de CFDI</label><select id="sn_t">${opts(Object.entries(TIPO_TXT).filter(([k]) => k !== 'N'), 'I', false)}</select></div>
   <div class="fld"><label for="sn_f">Folio inicial</label><input id="sn_f" class="mono" inputmode="numeric" value="1"></div></div>
@@ -4448,7 +4495,7 @@ function comprobantesFiltrados() {
 }
 VIEWS.comprobantes = () => {
   const f = S.f, rows = comprobantesFiltrados();
-  return `<header class="ph"><div><p class="eyebrow">Base de datos de CFDI</p><h1>Comprobantes</h1></div><div class="row wrap"><button class="btn" data-a="satSync" ${rows.length ? '' : 'disabled'}>Sincronizar estatus SAT del lote (${rows.length})</button><button class="btn ghost" data-a="exportCSV">Exportar a CSV</button></div></header>
+  return `<header class="ph"><div><h1>Comprobantes</h1><p class="hsub">Base de datos de CFDI</p></div><div class="row wrap"><button class="btn" data-a="satSync" ${rows.length ? '' : 'disabled'}>Sincronizar estatus SAT del lote (${rows.length})</button><button class="btn ghost" data-a="exportCSV">Exportar a CSV</button></div></header>
   <div id="satprog">${S.satProg ? progHTML(S.satProg) : ''}</div>
   <div class="filters"><div class="fld grow"><label for="fq">Buscar</label><input id="fq" data-f="q" value="${esc(f.q)}" placeholder="Folio, UUID, RFC, cliente o monto"></div>
   <div class="fld"><label for="ft">Tipo</label><select id="ft" data-f="tipo">${opts([['I', 'Ingreso'], ['E', 'Egreso'], ['T', 'Traslado'], ['P', 'Pago'], ['R', 'Retenciones'], ['CP', 'Con Carta Porte']], f.tipo, false, 'Todos')}</select></div>
@@ -4469,7 +4516,7 @@ function acuseHTML(c) {
   if (n === 'nf') efectos.push('No uses este UUID para pagos ni deducciones hasta confirmar su timbrado con el PAC.');
   if (r.ValidacionEFOS === '100') efectos.push('Alerta EFOS: el emisor aparece en el listado definitivo del art. 69-B; los CFDI pueden no tener efectos fiscales para quien los recibe.');
   const ef = v => v === '100' ? '100 · Alerta crítica: emisor en lista 69-B' : v === '200' ? '200 · Sin incidencias' : '—';
-  return `<header class="mh"><div><p class="eyebrow">Acuse de validación SAT · ConsultaCFDIService</p><h3>${esc(tipoNombre(c))} ${esc(c.serie || '')}${esc(c.folio || '')}</h3></div><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+  return `<header class="mh"><div><h3>${esc(tipoNombre(c))} ${esc(c.serie || '')}${esc(c.folio || '')}</h3><p class="hsub">Acuse de validación SAT · ConsultaCFDIService</p></div><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
   <div class="row wrap">${satBadge(c)}<span class="muted small">Consulta: ${esc(fmtTs(r.ts))} · ${esc(r.fuente)}</span></div>
   <div class="tw"><table class="acuse"><thead><tr><th>Nodo</th><th>Respuesta</th><th>Qué significa</th></tr></thead><tbody>
     <tr><td class="mono">CodigoEstatus</td><td><b>${esc(r.CodigoEstatus)}</b></td><td class="small">S: el SAT encontró el comprobante. N - 601: expresión impresa inválida. N - 602: no encontrado.</td></tr>
@@ -4548,7 +4595,7 @@ cancelar = function (id) {
   const c = S.cfdis.find(x => x.id === id); if (!c) return;
   if ((c.cancel || {}).est === 'En proceso') return abrirAcuse(id);
   const h = hijosVigentes(c).filter(x => !(c.pagos || []).some(p => p.uuid === x.uuid));
-  if (h.length) { bitaLog({fuente: 'cancelacion', origen: `${c.serie}${c.folio}`, ref: c.uuid, code: 'NO_CANCELABLE', diag: bloqueoCancelacion(c), action: {kind: 'acuse', id: c.id}}); return openModal(`<header class="mh"><h3>No se puede cancelar ${esc(c.serie)}${esc(c.folio)}</h3><button class="x" data-a="close" aria-label="Cerrar">×</button></header><div class="alert bad"><span>${LOCK} ${esc(bloqueoCancelacion(c))}</span></div><p class="muted small">El SAT responde EsCancelable = “No cancelable” mientras existan CFDI relacionados vigentes.</p><footer class="mf"><button class="btn ghost" data-a="close">Entendido</button></footer>`); }
+  if (h.length) { bitaLog({fuente: 'cancelacion', origen: `${c.serie}${c.folio}`, ref: c.uuid, code: 'NO_CANCELABLE', diag: bloqueoCancelacion(c), action: {kind: 'acuse', id: c.id}}); return openModal(`<header class="mh"><h3>No se puede cancelar ${esc(c.serie)}${esc(c.folio)}</h3><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header><div class="alert bad"><span>${LOCK} ${esc(bloqueoCancelacion(c))}</span></div><p class="muted small">El SAT responde EsCancelable = “No cancelable” mientras existan CFDI relacionados vigentes.</p><footer class="mf"><button class="btn ghost" data-a="close">Entendido</button></footer>`); }
   _cancelarF(id);
   const note = $('#modal .note'); if (note) { const sa = motivoSinAceptacion(c); note.innerHTML = sa ? `<b>Cancelable sin aceptación</b> (RMF 2026, regla 2.7.1.35): ${esc(sa)}. Se cancela al momento.` : '<b>Cancelable con aceptación</b>: la solicitud queda <b>en proceso</b> y el receptor tiene 3 días hábiles para aceptarla o rechazarla en su Buzón Tributario; si no responde, procede por plazo vencido.'; }
 };
@@ -4822,7 +4869,7 @@ function ubicGeoHTML(u, i) {
 function rutaHTML(d) {
   const cp = d.cp, tot = r2(cp.ubic.filter(u => u.tipo === 'Destino').reduce((a, u) => a + num(u.dist), 0)), ubO = S.ubicaciones.map(u => [u.id, `${u.alias} · CP ${u.cp}`]);
   return `<section class="card cpcard"><h2><span class="n">CP</span>Ruta</h2><p class="muted small mono">IdCCP ${esc(cp.idccp)} · Distancia total ${f2(tot)} km</p>
-  ${cp.ubic.map((u, i) => `<div class="ubic"><div class="chead"><b>${u.tipo === 'Origen' ? 'Origen' : 'Destino'}</b>${S.ubicaciones.length ? `<select class="sm" data-a2="pickUbic" data-i="${i}">${opts(ubO, '', false, 'Usar ubicación guardada…')}</select>` : ''}${cp.ubic.length > 2 && i > 0 ? `<button class="x" data-a="delUbic" data-i="${i}" aria-label="Quitar">×</button>` : ''}</div><div class="grid4">
+  ${cp.ubic.map((u, i) => `<div class="ubic"><div class="chead"><b>${u.tipo === 'Origen' ? 'Origen' : 'Destino'}</b>${S.ubicaciones.length ? `<select class="sm" data-a2="pickUbic" data-i="${i}">${opts(ubO, '', false, 'Usar ubicación guardada…')}</select>` : ''}${cp.ubic.length > 2 && i > 0 ? `<button class="x" data-a="delUbic" data-i="${i}" aria-label="Quitar">${IC.x}</button>` : ''}</div><div class="grid4">
     ${F('RFC ' + (u.tipo === 'Origen' ? 'remitente' : 'destinatario'), inp(`cp.ubic.${i}.rfc`, u.rfc, 'class="mono up" maxlength="13"'))}${F('Nombre', inp(`cp.ubic.${i}.nombre`, u.nombre, 'class="up"'), 'span2')}
     ${F(u.tipo === 'Origen' ? 'Fecha y hora de salida' : 'Llegada estimada', inp(`cp.ubic.${i}.fecha`, u.fecha, 'type="datetime-local"'))}
     ${u.tipo === 'Destino' ? F('Distancia desde el punto anterior (km)', inp(`cp.ubic.${i}.dist`, u.dist, 'inputmode="decimal" class="mono"')) : ''}
@@ -5049,7 +5096,7 @@ function taxRowHTML(i, g, j, t, calc) {
   <td>${t.factor === 'Exento' ? '<span class="muted small">—</span>' : `<div class="unit"><input class="mono r" data-tm="${id}|valor" value="${esc(t.valor)}" inputmode="decimal" aria-label="${t.factor === 'Cuota' ? 'Cuota por unidad' : 'Tasa en porcentaje'}"><span>${t.factor === 'Cuota' ? '$/u' : '%'}</span></div>`}</td>
   <td><input class="mono r" data-tm="${id}|base" value="${esc(t.base)}" placeholder="${calc ? f2(calc.bCalc) : ''}" inputmode="decimal" aria-label="Base (vacío = calculada)"></td>
   <td>${t.factor === 'Exento' ? '<span class="muted small">—</span>' : `<input class="mono r" data-tm="${id}|importe" value="${esc(t.importe)}" placeholder="${calc ? f2(calc.iCalc) : ''}" inputmode="decimal" aria-label="Importe (vacío = calculado)">`}</td>
-  <td><button class="x" data-a="taxDel" data-id="${id}" aria-label="Quitar">×</button></td></tr>`;
+  <td><button class="x" data-a="taxDel" data-id="${id}" aria-label="Quitar">${IC.x}</button></td></tr>`;
 }
 function taxCardHTML(d) {
   const k = calcDoc(d), sug = sugerir(d), man = d.taxMode === 'manual';
@@ -5074,7 +5121,7 @@ function taxCardHTML(d) {
   return head + `<div class="alert warn"><span><b>Modo manual.</b> Tú defines ObjetoImp, factor, tasas y retenciones. Deja Base o Importe vacíos para que se calculen; escribe un monto solo si te piden un cuadre al centavo. Las diferencias contra la sugerencia aparecerán en el monitoreo de excepciones antes de emitir.</span><button class="btn sm ghost" data-a="taxMode" data-v="auto">Volver a la sugerencia</button></div>
   ${blocks}
   <div class="taxcon"><div class="chead"><b>L</b><span class="small">Impuestos locales (estatales o municipales) · complemento implocal 1.0</span></div>
-  ${L.length ? `<div class="tw"><table class="taxman"><thead><tr><th>Tipo</th><th>Nombre del impuesto</th><th>Tasa %</th><th>Base (override)</th><th>Importe (override)</th><th></th></tr></thead><tbody>${L.map((l, j) => { const c = k.loc ? k.loc.tras.concat(k.loc.ret).find(x => x.nombre === (l.nombre || 'Impuesto local') && x.pct === num(l.pct)) : null; return `<tr><td><select data-tls="${j}|tipo" aria-label="Tipo">${['Trasladado', 'Retenido'].map(v => `<option${l.tipo === v ? ' selected' : ''}>${v}</option>`).join('')}</select></td><td><input data-tl="${j}|nombre" value="${esc(l.nombre)}" aria-label="Nombre"></td><td><input class="mono r" data-tl="${j}|pct" value="${esc(l.pct)}" inputmode="decimal" aria-label="Tasa"></td><td><input class="mono r" data-tl="${j}|base" value="${esc(l.base)}" placeholder="${f2(k.sub - k.des)}" inputmode="decimal" aria-label="Base"></td><td><input class="mono r" data-tl="${j}|importe" value="${esc(l.importe)}" placeholder="${c ? f2(c.iCalc) : ''}" inputmode="decimal" aria-label="Importe"></td><td><button class="x" data-a="locDel" data-j="${j}" aria-label="Quitar">×</button></td></tr>`; }).join('')}</tbody></table></div>` : '<p class="muted small">Sin impuestos locales.</p>'}
+  ${L.length ? `<div class="tw"><table class="taxman"><thead><tr><th>Tipo</th><th>Nombre del impuesto</th><th>Tasa %</th><th>Base (override)</th><th>Importe (override)</th><th></th></tr></thead><tbody>${L.map((l, j) => { const c = k.loc ? k.loc.tras.concat(k.loc.ret).find(x => x.nombre === (l.nombre || 'Impuesto local') && x.pct === num(l.pct)) : null; return `<tr><td><select data-tls="${j}|tipo" aria-label="Tipo">${['Trasladado', 'Retenido'].map(v => `<option${l.tipo === v ? ' selected' : ''}>${v}</option>`).join('')}</select></td><td><input data-tl="${j}|nombre" value="${esc(l.nombre)}" aria-label="Nombre"></td><td><input class="mono r" data-tl="${j}|pct" value="${esc(l.pct)}" inputmode="decimal" aria-label="Tasa"></td><td><input class="mono r" data-tl="${j}|base" value="${esc(l.base)}" placeholder="${f2(k.sub - k.des)}" inputmode="decimal" aria-label="Base"></td><td><input class="mono r" data-tl="${j}|importe" value="${esc(l.importe)}" placeholder="${c ? f2(c.iCalc) : ''}" inputmode="decimal" aria-label="Importe"></td><td><button class="x" data-a="locDel" data-j="${j}" aria-label="Quitar">${IC.x}</button></td></tr>`; }).join('')}</tbody></table></div>` : '<p class="muted small">Sin impuestos locales.</p>'}
   <div class="row wrap">${LOCAL_PRESETS.map((p, j) => `<button class="btn ghost sm" data-a="locAdd" data-j="${j}">+ ${esc(p.nombre.split(' (')[0])} ${p.pct}%</button>`).join('')}<button class="btn ghost sm" data-a="locAdd" data-j="-1">+ Otro impuesto local</button></div></div>
   <p class="eyebrow">Desglose resultante</p><div id="taxsum">${resumenImpHTML(k, d)}</div></section>`;
 }
@@ -5173,7 +5220,7 @@ function psBuscar(q, n = 60) {
 catalogHits = function (q, n = 40) { return psBuscar(q, n); };
 openCatalog = function (onPick) {
   psLoad();
-  const m2 = $('#modal2'); m2.hidden = false; m2.innerHTML = `<div class="sheet wide" role="dialog" aria-modal="true"><header class="mh"><h3>Catálogo c_ClaveProdServ del SAT</h3><button class="x" data-a="close2" aria-label="Cerrar">×</button></header>
+  const m2 = $('#modal2'); m2.hidden = false; m2.innerHTML = `<div class="sheet wide" role="dialog" aria-modal="true"><header class="mh"><h3>Catálogo c_ClaveProdServ del SAT</h3><button class="x" data-a="close2" aria-label="Cerrar">${IC.x}</button></header>
   <div class="fld"><label for="catq">Busca por palabra, sinónimo o clave</label><input id="catq" placeholder="ej. flete, papel bond, 8411…" autocomplete="off"></div>
   <p class="muted small" id="catinfo"></p><div id="catres" class="catres"></div></div>`; $('#catq').focus();
   const run = () => {
@@ -5303,7 +5350,7 @@ function psCpBuscar(q, n = 60) {
 }
 function openCatalogCP(onPick) {
   pscpLoad();
-  const m2 = $('#modal2'); m2.hidden = false; m2.innerHTML = `<div class="sheet wide" role="dialog" aria-modal="true"><header class="mh"><h3>Catálogo c_ClaveProdServCP (bienes transportados)</h3><button class="x" data-a="close2" aria-label="Cerrar">×</button></header>
+  const m2 = $('#modal2'); m2.hidden = false; m2.innerHTML = `<div class="sheet wide" role="dialog" aria-modal="true"><header class="mh"><h3>Catálogo c_ClaveProdServCP (bienes transportados)</h3><button class="x" data-a="close2" aria-label="Cerrar">${IC.x}</button></header>
   <div class="fld"><label for="catq">Busca por palabra, sinónimo o clave</label><input id="catq" placeholder="ej. cemento, gasolina, 1211…" autocomplete="off"></div><p class="muted small" id="catinfo"></p><div id="catres" class="catres"></div></div>`; $('#catq').focus();
   const flagChip = f => f === '1' ? chip('Material peligroso', 'bad') : f === '0,1' ? chip('Puede ser peligroso', 'warn') : '';
   const run = () => {
@@ -5983,7 +6030,7 @@ function draftDesdePlantilla(base) {
 
 VIEWS.recurrentes = () => {
   const rs = recMias().sort((a, b) => (a.proxima || '').localeCompare(b.proxima || ''));
-  return `<header class="ph"><div><p class="eyebrow">Cobros que se repiten</p><h1>Facturas recurrentes</h1></div></header>
+  return `<header class="ph"><div><h1>Facturas recurrentes</h1><p class="hsub">Cobros que se repiten</p></div></header>
   <p class="muted" style="max-width:62ch;margin-bottom:1rem">Rentas, igualas, mensualidades… Abre una factura en <b>Comprobantes</b> y pulsa <b>Hacer recurrente</b>. El día que toque, aparecerá en Inicio lista para emitir.</p>
   ${rs.length ? `<div class="tw"><table><thead><tr><th>Nombre</th><th>Cliente</th><th>Frecuencia</th><th>Próxima</th><th class="n">Total</th><th></th></tr></thead><tbody>
   ${rs.map(r => `<tr><td><b>${esc(r.nombre)}</b>${r.activa === false ? ' ' + chip('En pausa') : ''}</td><td>${esc(r.cliente)}</td><td>${esc(lbl(FRECUENCIAS, r.frecuencia))}</td><td>${fmtDate(r.proxima)}</td><td class="n">${money(r.total, r.draft.moneda)}</td>
@@ -6016,7 +6063,7 @@ function textoEnvio(c) {
   return `Hola, ${c.receptor.nombre}. Te comparto la factura ${c.serie}${c.folio} por ${money(c.total, c.moneda)}.\nFolio fiscal (UUID): ${c.uuid}\nAdjunto el PDF y el XML.\n${em.nombre}`;
 }
 function modalMensaje(titulo, texto, email, asunto) {
-  openModal(`<header class="mh"><h3>${esc(titulo)}</h3><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+  openModal(`<header class="mh"><h3>${esc(titulo)}</h3><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
   <div class="fld"><label for="msgtxt">Mensaje (puedes editarlo)</label><textarea id="msgtxt" rows="7">${esc(texto)}</textarea></div>
   <div class="fld"><label for="msgmail">Correo del cliente</label><input id="msgmail" type="email" value="${esc(email || '')}" placeholder="cliente@correo.com"></div>
   <p class="muted small">WhatsApp y el correo se abren con el texto listo. Los archivos no se adjuntan solos: descarga el PDF y el XML desde el comprobante.</p>
@@ -6140,7 +6187,7 @@ async function cargarSolicitudes(forzar) {
 }
 const portalLink = codigo => new URL('autofactura.html?c=' + encodeURIComponent(codigo), location.href).href;
 VIEWS.autofactura = () => {
-  const head = `<header class="ph"><div><p class="eyebrow">Tus clientes piden su factura</p><h1>Autofacturación</h1></div></header>`;
+  const head = `<header class="ph"><div><h1>Autofacturación</h1><p class="hsub">Tus clientes piden su factura</p></div></header>`;
   if (!apiCfg()) return head + `<div class="note" style="max-width:64ch">Comparte un enlace para que tus clientes de mostrador o de tienda en línea capturen sus datos fiscales y su número de ticket. Tú recibes la solicitud aquí y emites con un clic.<br><br>Necesita el servidor: configura la <b>Opción B</b> (FastAPI) en <code>folia.config.js</code>.</div>`;
   cargarSolicitudes();
   const ls = S.solicitudes || [], P = S.portal;
@@ -6354,7 +6401,7 @@ conceptGrid = function (d) {
     const c = d.conceptos[+i]; if (!ok) return `<td class="small muted">${conceptoListo(c) ? 'Por confirmar' : '—'}</td>`;
     const k = calcConcepto(Object.assign({}, c, {_tm: d.taxMode === 'manual'}), d.tipo);
     const t = k.tras.map(x => `${IMP_TXT[x.imp]} ${x.factor === 'Exento' ? 'exento' : x.factor === 'Cuota' ? '$' + num(x.tasa) : PCT(x.tasa)}`).concat(k.ret.map(x => `Ret. ${IMP_TXT[x.imp]} ${PCT(x.tasa)}`));
-    return `<td class="small"><button class="link" data-a="taxGo">${esc(t.join(' · ') || 'Sin impuestos')}</button></td>`;
+    return `<td class="small"><button class="link" data-a="taxGo">${t.length ? t.map(x => { const k = x.lastIndexOf(' '); return `<span class="tx"><span>${esc(x.slice(0, k))}</span> <span>${esc(x.slice(k + 1))}</span></span>`; }).join('<span class="sep"> · </span>') : 'Sin impuestos'}</button></td>`;
   });
 };
 
@@ -6434,10 +6481,10 @@ const _gridDesc = conceptGrid;
 conceptGrid = function (d) {
   d.conceptos.forEach(c => { if (c.clave && !c.descSat) { const n = satNombre(c.clave); if (n) c.descSat = n; } });
   let h = _gridDesc(d);
-  h = h.replace('<th>Descripción</th>', '<th>Descripción SAT</th><th>Descripción de lo que vendes</th>');
+  h = h.replace('<th>Descripción</th>', '<th class="thw">Descripción SAT</th><th class="thw">Descripción de lo que vendes</th>');
   return h.replace(/<td class="gdesc">(<input id="b_conceptos_(\d+)_descripcion")/g, (m, inpt, i) => {
     const c = d.conceptos[+i] || {};
-    return `<td class="gdesc gsat">${gin(`conceptos.${i}.descSat`, c.descSat, i, 'descSat', 'placeholder="Se llena con la clave SAT" aria-label="Descripción SAT del concepto ' + (+i + 1) + '"')}</td><td class="gdesc">${inpt.replace('<input ', `<input placeholder="Ej. Mantenimiento preventivo a montacargas" aria-label="Descripción de lo que vendes, concepto ${+i + 1}" `)}`;
+    return `<td class="gdesc gsat">${gin(`conceptos.${i}.descSat`, c.descSat, i, 'descSat', 'placeholder="Se llena con la clave SAT"')}</td><td class="gdesc">${inpt.replace('<input ', `<input placeholder="Ej. Mantenimiento preventivo a montacargas" `)}`;
   });
 };
 
@@ -6458,6 +6505,9 @@ let _impT = null;
 const CONC_CAMPO = /^conceptos\.\d+\.(clave|descripcion|descSat|cantidad|vu)$/;
 document.addEventListener('input', e => { if (CONC_CAMPO.test(e.target.dataset.b || '')) { clearTimeout(_impT); _impT = setTimeout(refrescarImpuestos, 450); } });
 document.addEventListener('change', e => { if (CONC_CAMPO.test(e.target.dataset.b || '')) { clearTimeout(_impT); setTimeout(refrescarImpuestos, 0); } });
+
+/* La descripción SAT se recorta en pantallas angostas: el texto completo se muestra al pasar el cursor */
+document.addEventListener('mouseover', e => { const t = e.target; if (t.matches && t.matches('.gsat input')) t.title = t.value; });
 
 /* Al agregar un producto guardado, la descripción SAT sale de su clave */
 const _newConceptoDesc = newConcepto;
@@ -6496,7 +6546,7 @@ Object.assign(A, {
 VIEWS.productos = () => {
   psLoad();
   if (!PSCP.list && !PSCP.loading && !PSCP.err) { const pr = pscpLoad(); if (pr) pr.then(() => { if (S.view === 'productos' && PSCP.list) render(); }); }
-  return `<header class="ph"><div><p class="eyebrow">Tus productos y servicios frecuentes</p><h1>Productos</h1></div><button class="btn" data-a="edit" data-c="producto">Agregar producto</button></header>
+  return `<header class="ph"><div><h1>Productos</h1><p class="hsub">Tus productos y servicios frecuentes</p></div><button class="btn" data-a="edit" data-c="producto">Agregar producto</button></header>
   ${tablaRec('producto', [['clave', 'Clave SAT', 'mono'], ['descripcion', 'Descripción'], ['unidad', 'Unidad', 'mono'], [r => money(num(r.precio)), 'Precio', 'n']], 'Registra los productos o servicios que facturas seguido y agrégalos a una factura con un clic.')}
   <section class="block"><div class="bh"><h2>Catálogos oficiales del SAT</h2><span class="muted small">Solo consulta · no se pueden modificar</span></div>
   <div class="tw"><table><thead><tr><th>Catálogo</th><th>Contenido</th><th class="n">Claves</th><th></th></tr></thead><tbody>
@@ -6522,7 +6572,7 @@ VIEWS.comprobantes = () => {
   const f = S.f, rows = comprobantesFiltrados();
   const tot = rows.filter(c => ['I', 'E'].includes(c.tipo) && c.estado !== 'Cancelado').reduce((a, c) => { const s = c.tipo === 'E' ? -1 : 1, tc = c.tc || 1; a.sub += s * num(c.subtotal) * tc; a.iva += s * ivaDe(c) * tc; a.tot += s * num(c.total) * tc; return a; }, {sub: 0, iva: 0, tot: 0});
   const monto = c => c.tipo === 'P' ? money(c.montoPago, c.moneda) : c.tipo === 'R' ? money(c.totalRet) : money(c.total, c.moneda);
-  return `<header class="ph"><div><p class="eyebrow">Base de datos de CFDI</p><h1>Comprobantes</h1></div><div class="row wrap"><button class="btn" data-a="satSync" ${rows.length ? '' : 'disabled'}>Sincronizar estatus SAT (${rows.length})</button><button class="btn ghost" data-a="exportCSV">Exportar a CSV</button></div></header>
+  return `<header class="ph"><div><h1>Comprobantes</h1><p class="hsub">Base de datos de CFDI</p></div><div class="row wrap"><button class="btn" data-a="satSync" ${rows.length ? '' : 'disabled'}>Sincronizar estatus SAT (${rows.length})</button><button class="btn ghost" data-a="exportCSV">Exportar a CSV</button></div></header>
   <div id="satprog">${S.satProg ? progHTML(S.satProg) : ''}</div>
   <div class="filters"><div class="fld grow"><label for="fq">Buscar</label><input id="fq" data-f="q" value="${esc(f.q)}" placeholder="Folio, UUID, RFC, cliente o monto"></div>
   <div class="fld"><label for="ft">Tipo</label><select id="ft" data-f="tipo">${opts([['I', 'Ingreso'], ['E', 'Egreso'], ['T', 'Traslado'], ['P', 'Pago'], ['R', 'Retenciones'], ['CP', 'Con Carta Porte']], f.tipo, false, 'Todos')}</select></div>
@@ -7013,7 +7063,7 @@ let PDF_PREV = null;
 function vistaPrevia(res, nombre) {
   PDF_PREV = {res, nombre};
   const c = res.conceptos;
-  openModal(`<header class="mh"><div><p class="eyebrow">Lectura del PDF sin IA · ${esc(nombre)}</p><h3>${c.length} concepto(s) encontrados</h3></div><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+  openModal(`<header class="mh"><div><h3>${c.length} concepto(s) encontrados</h3><p class="hsub">Lectura del PDF sin IA · ${esc(nombre)}</p></div><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
   <p class="muted small">${res.uuid ? `UUID ${esc(res.uuid)} · ` : ''}Moneda ${esc(res.moneda)}${res.moneda !== 'MXN' ? ` · tipo de cambio ${res.tc}` : ''}${res.pesoTotal ? ` · el PDF indica un peso de <b>${res.pesoTotal.toLocaleString('es-MX')} kg</b>` : ''}. Revisa los datos: puedes corregirlos aquí o después en cada mercancía.</p>
   <div class="tw"><table class="prevtbl"><thead><tr><th></th><th>Clave</th><th>Descripción</th><th class="n">Cantidad</th><th>Unidad</th><th class="n">Valor MXN</th><th class="n">Peso kg</th><th>Origen del peso</th></tr></thead><tbody>
   ${c.map((k, i) => `<tr${k.revisar ? ' class="rev"' : ''}><td><input type="checkbox" data-pv="${i}|on" checked aria-label="Incluir"></td><td class="mono">${esc(k.clave)}</td>
@@ -7134,7 +7184,7 @@ function marcaAgua(P) {
 async function vistaPreviaFactura() {
   const d = S.draft; if (!d) return;
   const v = validar(d, EM());
-  openModal(`<header class="mh"><div><p class="eyebrow">Vista previa · aún no se emite</p><h3>${esc(lbl(CAT.tipo, d.tipo))}${d.cp ? ' + Carta Porte' : ''} ${esc(d.serie)}${esc(d.folio)}</h3></div><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+  openModal(`<header class="mh"><div><h3>${esc(lbl(CAT.tipo, d.tipo))}${d.cp ? ' + Carta Porte' : ''} ${esc(d.serie)}${esc(d.folio)}</h3><p class="hsub">Vista previa · aún no se emite</p></div><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
   ${v.E.length ? `<div class="alert warn"><span>Faltan ${v.E.length} ${v.E.length === 1 ? 'dato' : 'datos'} por corregir antes de emitir. La vista previa muestra lo capturado hasta ahora.</span></div>` : ''}
   <div class="pdfpages" id="pdfpages"><p class="muted">Generando vista previa…</p></div>
   <footer class="mf"><button class="btn ghost" data-a="close">Seguir editando</button><button class="btn ghost" data-a="prevDescargar">Descargar vista previa</button>${v.E.length ? '' : '<button class="btn" data-a="review">Revisar y emitir</button>'}</footer>`, true);
@@ -7456,7 +7506,7 @@ let CSD_TMP = null;   // solo durante el formulario; se borra al cerrar
 function abrirCSD() {
   const em = EM(); if (!em) return;
   CSD_TMP = {cer: null, key: null, info: null};
-  openModal(`<header class="mh"><div><p class="eyebrow">${esc(em.rfc)} · ${esc(em.nombre)}</p><h3>Certificado de sello digital (CSD)</h3></div><button class="x" data-a="csdCerrar" aria-label="Cerrar">×</button></header>
+  openModal(`<header class="mh"><div><h3>Certificado de sello digital (CSD)</h3><p class="hsub">${esc(em.rfc)} · ${esc(em.nombre)}</p></div><button class="x" data-a="csdCerrar" aria-label="Cerrar">${IC.x}</button></header>
   <div class="note small">Usa el <b>CSD</b> (sello digital), no tu e.firma. Tus archivos y la contraseña se envían cifrados <b>directo a la bóveda del PAC</b> (${esc(pacNombre())}) para sellar tus facturas. Folia no los guarda en tu navegador ni en su base de datos, y nadie más puede timbrar con ellos.</div>
   <div class="grid2">
     <div class="fld"><label for="csd_cer">Certificado (.cer)</label><input type="file" id="csd_cer" accept=".cer" data-a2="csdCer"></div>
@@ -7937,7 +7987,7 @@ const MANIFIESTO_PUBLICO = 'https://www.facturapi.io/manifiesto';
 
 A.manifiestoAbrir = el => {
   const rfc = String(el.dataset.rfc || '').toUpperCase(), em = S.emisores.find(e => e.rfc.toUpperCase() === rfc) || {};
-  openModal(`<header class="mh"><div><p class="eyebrow mono">${esc(rfc)}</p><h3>Firmar la Carta Manifiesto</h3></div><button class="x" data-a="manifiestoCerrar" data-rfc="${esc(rfc)}" aria-label="Cerrar">×</button></header>
+  openModal(`<header class="mh"><div><p class="eyebrow mono">${esc(rfc)}</p><h3>Firmar la Carta Manifiesto</h3></div><button class="x" data-a="manifiestoCerrar" data-rfc="${esc(rfc)}" aria-label="Cerrar">${IC.x}</button></header>
   <div class="alert info"><span>Firma con la <b>e.firma (FIEL)</b> de <b>${esc(em.nombre || rfc)}</b>: archivo <span class="mono">.cer</span>, archivo <span class="mono">.key</span> y su contraseña. <b>No es el CSD</b> que usas para facturar.
   Los archivos se capturan en el módulo de Facturapi y van directo a Facturapi; Folia no los recibe ni los guarda. Se firma una sola vez por RFC.</span></div>
   <iframe class="manifiesto" src="${MANIFIESTO_URL}" title="Firma de la Carta Manifiesto (Facturapi)" referrerpolicy="no-referrer"
@@ -8001,7 +8051,7 @@ function abrirBaja(id) {
   const em = S.emisores.find(e => e.id === id); if (!em) return;
   const a = analizarBaja(em), cuenta = (n, s, p) => `${n} ${n === 1 ? s : p}`;
   BAJA = {id, respaldo: false};
-  const cab = `<header class="mh"><div><p class="eyebrow mono">${esc(em.rfc)}</p><h3>Eliminar emisor · ${esc(em.nombre)}</h3></div><button class="x" data-a="bajaCerrar" aria-label="Cerrar">×</button></header>`;
+  const cab = `<header class="mh"><div><p class="eyebrow mono">${esc(em.rfc)}</p><h3>Eliminar emisor · ${esc(em.nombre)}</h3></div><button class="x" data-a="bajaCerrar" aria-label="Cerrar">${IC.x}</button></header>`;
   if (a.reales.length) {
     openModal(`${cab}<div class="alert bad"><span><b>No se puede eliminar.</b> Este emisor tiene ${cuenta(a.reales.length, 'comprobante timbrado', 'comprobantes timbrados')} con validez ante el SAT. La ley obliga a conservarlos al menos 5 años (Código Fiscal de la Federación, art. 30) y Folia es donde están guardados.</span></div>
       <p class="small">Si ya no lo atiendes, simplemente deja de usarlo: cambia a otro emisor desde el menú. Si de todos modos quieres sacar sus datos, descarga el respaldo.</p>
@@ -8329,7 +8379,7 @@ async function bovZip(docs, op, prog) {
 let FIEL_TMP = null;
 function abrirFiel() {
   const em = EM(); FIEL_TMP = {cer: null, key: null, info: null};
-  openModal(`<header class="mh"><div><p class="eyebrow">${esc(em.rfc)} · ${esc(em.nombre)}</p><h3>e.firma para la descarga masiva del SAT</h3></div><button class="x" data-a="fielCerrar" aria-label="Cerrar">×</button></header>
+  openModal(`<header class="mh"><div><h3>e.firma para la descarga masiva del SAT</h3><p class="hsub">${esc(em.rfc)} · ${esc(em.nombre)}</p></div><button class="x" data-a="fielCerrar" aria-label="Cerrar">${IC.x}</button></header>
   <div class="alert warn"><span>La <b>e.firma</b> es tu firma legal ante el SAT: con ella se pueden hacer trámites a tu nombre. Folia no la guarda: se envía una sola vez a <b>Facturapi</b>, que la usa solo para descargar tus CFDI del SAT. Puedes revocarla en el SAT cuando quieras.</span></div>
   <div class="grid2">
     <div class="fld"><label for="fiel_cer">Certificado de la e.firma (.cer)</label><input type="file" id="fiel_cer" accept=".cer" data-a2="fielCer"></div>
@@ -8380,7 +8430,7 @@ VIEWS.boveda = () => {
   const sel = (id, campo, lista) => `<select id="${id}" data-bf="${campo}">${lista.map(([v, t]) => `<option value="${esc(v)}"${f[campo] === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
   const pag = B.pag || 0, vis = docs.slice(pag * 200, pag * 200 + 200), cols = B.cols || COLS_DEF;
   const plant = (S.user.bovPlantillas || []);
-  return `<header class="ph"><div><p class="eyebrow">${esc(em.rfc)} · emitidos y recibidos</p><h1>Bóveda de XML</h1></div>${B.docs.length ? '<button class="btn ghost" data-a="bovVaciar">Vaciar bóveda</button>' : ''}</header>
+  return `<header class="ph"><div><h1>Bóveda de XML</h1><p class="hsub">${esc(em.rfc)} · emitidos y recibidos</p></div>${B.docs.length ? '<button class="btn ghost" data-a="bovVaciar">Vaciar bóveda</button>' : ''}</header>
   <section class="card"><h2><span class="n">1</span>Reúne tus XML</h2>
     <div class="grid3">
       <div><h3 class="sub">De Folia</h3><p class="muted small">Lo que emitiste aquí con timbre real.</p><button class="btn ghost" data-a="bovFolia">Agregar mis comprobantes</button></div>
@@ -8717,7 +8767,7 @@ function ayudaRoot() {
     r = document.createElement('div'); r.id = 'ayuda';
     r.innerHTML = `<button class="ayfab" data-a="ayudaToggle" aria-label="Abrir el asistente de ayuda"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>Ayuda</span></button>
     <aside class="aypanel" role="dialog" aria-label="Asistente de ayuda" hidden>
-      <header class="ayhead"><div><b>Asistente</b><small id="aymotor"></small></div><button class="x" data-a="ayudaToggle" aria-label="Cerrar">×</button></header>
+      <header class="ayhead"><div><b>Asistente</b><small id="aymotor"></small></div><button class="x" data-a="ayudaToggle" aria-label="Cerrar">${IC.x}</button></header>
       <div class="aymsgs" id="aymsgs" aria-live="polite"></div>
       <form class="ayform" id="ayform"><textarea id="ayin" rows="1" placeholder="Escribe tu duda…" aria-label="Tu pregunta"></textarea><button class="btn" id="aysend" aria-label="Enviar">Enviar</button></form>
     </aside>`;

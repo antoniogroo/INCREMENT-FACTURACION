@@ -15,10 +15,10 @@ const _gridDesc = conceptGrid;
 conceptGrid = function (d) {
   d.conceptos.forEach(c => { if (c.clave && !c.descSat) { const n = satNombre(c.clave); if (n) c.descSat = n; } });
   let h = _gridDesc(d);
-  h = h.replace('<th>Descripción</th>', '<th>Descripción SAT</th><th>Descripción de lo que vendes</th>');
+  h = h.replace('<th>Descripción</th>', '<th class="thw">Descripción SAT</th><th class="thw">Descripción de lo que vendes</th>');
   return h.replace(/<td class="gdesc">(<input id="b_conceptos_(\d+)_descripcion")/g, (m, inpt, i) => {
     const c = d.conceptos[+i] || {};
-    return `<td class="gdesc gsat">${gin(`conceptos.${i}.descSat`, c.descSat, i, 'descSat', 'placeholder="Se llena con la clave SAT" aria-label="Descripción SAT del concepto ' + (+i + 1) + '"')}</td><td class="gdesc">${inpt.replace('<input ', `<input placeholder="Ej. Mantenimiento preventivo a montacargas" aria-label="Descripción de lo que vendes, concepto ${+i + 1}" `)}`;
+    return `<td class="gdesc gsat">${gin(`conceptos.${i}.descSat`, c.descSat, i, 'descSat', 'placeholder="Se llena con la clave SAT"')}</td><td class="gdesc">${inpt.replace('<input ', `<input placeholder="Ej. Mantenimiento preventivo a montacargas" `)}`;
   });
 };
 
@@ -39,6 +39,9 @@ let _impT = null;
 const CONC_CAMPO = /^conceptos\.\d+\.(clave|descripcion|descSat|cantidad|vu)$/;
 document.addEventListener('input', e => { if (CONC_CAMPO.test(e.target.dataset.b || '')) { clearTimeout(_impT); _impT = setTimeout(refrescarImpuestos, 450); } });
 document.addEventListener('change', e => { if (CONC_CAMPO.test(e.target.dataset.b || '')) { clearTimeout(_impT); setTimeout(refrescarImpuestos, 0); } });
+
+/* La descripción SAT se recorta en pantallas angostas: el texto completo se muestra al pasar el cursor */
+document.addEventListener('mouseover', e => { const t = e.target; if (t.matches && t.matches('.gsat input')) t.title = t.value; });
 
 /* Al agregar un producto guardado, la descripción SAT sale de su clave */
 const _newConceptoDesc = newConcepto;
