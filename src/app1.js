@@ -23,7 +23,14 @@ function closeModal() { const m = $('#modal'); m.hidden = true; m.innerHTML = ''
 function getPath(o, p) { return p.split('.').reduce((a, k) => a == null ? a : a[k], o); }
 function setPath(o, p, v) { const ks = p.split('.'); let a = o; ks.slice(0, -1).forEach(k => a = a[k]); a[ks[ks.length - 1]] = v; }
 const chip = (t, k = '') => `<span class="chip ${k}">${esc(t)}</span>`;
-const estadoChip = r => r.estado === 'Cancelado' ? chip('Cancelado', 'bad') : (r.tipo === 'I' && r.metodo === 'PPD' ? (r.saldo > 0.009 ? chip('Por cobrar ' + money(r.saldo, r.moneda), 'warn') : chip('Pagada', 'ok')) : chip('Vigente', 'ok'));
+/* Cobranza del comprobante. «Vigente» se reserva al estatus del SAT (satBadge) para no decir lo mismo de dos cosas distintas. */
+const estadoChip = r => {
+  if (r.estado === 'Cancelado') return chip('Cancelado', 'bad');
+  if (r.tipo !== 'I') return chip('No aplica');
+  if (r.metodo !== 'PPD' || r.saldo <= 0.009) return chip('Pagada', 'ok'); // PUE: se paga al emitir
+  const vencida = typeof vencimiento === 'function' && r.fecha && vencimiento(r).fecha < nowLocal().slice(0, 10);
+  return chip((vencida ? 'Vencida ' : 'Por cobrar ') + money(r.saldo, r.moneda), vencida ? 'bad' : 'warn');
+};
 const tipoNombre = r => r.tipo === 'R' ? 'Retenciones' : (lbl(CAT.tipo, r.tipo) + (r.cp ? ' + Carta Porte' : ''));
 
 /* ============ FORMULARIOS GENÉRICOS ============ */
@@ -193,7 +200,7 @@ VIEWS.inicio = () => {
     <div class="kpi"><span>Comprobantes del mes</span><b>${mes.length}</b><small>incluye pagos y retenciones</small></div>
     <div class="kpi"><span>Cartas porte del mes</span><b>${cps}</b><small>${S.vehiculos.length} vehículos registrados</small></div>
   </section>
-  ${alerts.length ? `<section class="alerts">${alerts.map(a => `<div class="alert ${a[0]}"><span>${esc(a[1])}</span><button class="link" data-a="go" data-v="${a[2]}">Ir</button></div>`).join('')}</section>` : ''}
+  ${alerts.length ? `<section class="alerts">${alerts.map(a => `<div class="alert ${a[0]}"><span>${esc(a[1])}</span><button class="link" data-a="go" data-v="${a[2]}"${a[2] === 'perfil' ? ' data-t="emisores"' : ''}>Ir</button></div>`).join('')}</section>` : ''}
   <section class="block"><h2>¿Qué necesitas hacer?</h2><div class="quick">${QUICK.map((q, i) => `<button class="qcard" data-a="quick" data-i="${i}"><b>${q[0]}</b><span>${q[1]}</span><em>${q[2]}</em></button>`).join('')}</div></section>
   <section class="block"><div class="bh"><h2>Facturas por cobrar</h2><button class="link" data-a="go" data-v="pagos">Registrar un pago</button></div>
   ${pend.length ? `<div class="tw"><table><thead><tr><th>Folio</th><th>Cliente</th><th>Fecha</th><th class="n">Total</th><th class="n">Saldo</th><th></th></tr></thead><tbody>${pend.slice(0, 8).map(c => `<tr><td class="mono">${esc(c.serie)}${esc(c.folio)}</td><td>${esc(c.receptor.nombre)}</td><td>${fmtDate(c.fecha)}</td><td class="n">${money(c.total, c.moneda)}</td><td class="n"><b>${money(c.saldo, c.moneda)}</b></td><td><button class="btn sm ghost" data-a="pagarDesde" data-id="${c.id}">Registrar pago</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No tienes facturas a crédito pendientes. Cuando emitas una factura con método PPD aparecerá aquí con su saldo.</p>'}</section>`;

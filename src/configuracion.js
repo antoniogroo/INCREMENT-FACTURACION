@@ -7,6 +7,7 @@
      · Logo y diseño del PDF.
      · Preferencias: tema, menú y pantalla al entrar.
      · Datos y respaldo.
+   Al entrar se ve un cuadro por sección con su estado; al abrir uno se despliegan sus opciones.
    La vista sigue llamándose 'perfil' internamente para que los enlaces y avisos existentes lleguen aquí. */
 
 const CFG_SECC = [
@@ -89,7 +90,9 @@ VIEWS.perfil = () => {
     const h2 = (k.querySelector('h2') || {}).textContent || '';
     (/Timbrado/.test(h2) ? partes.certificados : /Diseño del PDF/.test(h2) ? partes.pdf : /Tus datos/.test(h2) ? partes.datos : partes.emisores).push(k.outerHTML);
   });
-  const sin = !S.emisores.length, tab = sin && !['cuenta', 'preferencias'].includes(S.cfgTab) ? 'emisores' : (S.cfgTab || 'emisores');
+  // Sin emisores se entra directo a Perfil fiscal (primer paso); con emisores, al inicio de Configuración
+  const sin = !S.emisores.length, tab = S.cfgTab || (sin ? 'emisores' : 'hub');
+  if (tab === 'hub') return cfgHubHTML();
   const extra = k => CFG_EXTRA[k].map(f => { try { return f(); } catch (e) { return ''; } }).join('');
   let cuerpo;
   if (tab === 'cuenta') cuerpo = cfgCuentaHTML();
@@ -98,15 +101,57 @@ VIEWS.perfil = () => {
   else if (tab === 'pdf' && !partes.pdf.length) cuerpo = '<div class="alert info"><span>Primero agrega un emisor en Perfil fiscal: el logo y el diseño del PDF son de cada emisor.</span></div>';
   else cuerpo = (partes[tab] || []).join('').replace(/^<section class="block">/, '<section class="block first">');
   cuerpo += extra(tab);
-  const sec = CFG_SECC.find(s => s[0] === tab) || CFG_SECC[1], ancho = window.matchMedia && matchMedia('(min-width: 860px)').matches;
-  const menu = CFG_SECC.map(([k, l, d]) => `<button class="cfgitem${k === tab ? ' on' : ''}" data-a="cfgTab" data-t="${k}"${k === tab ? ' aria-current="page"' : ''}><b>${l}</b><small>${d}</small></button>`).join('');
-  return `<header class="ph"><div><p class="eyebrow">Cuenta de ${esc(S.user.email)}</p><h1>Configuración</h1></div></header>
-  <div class="cfg"><details class="cfgmenu"${ancho ? ' open' : ''}><summary><span class="muted small">Sección</span> <b>${sec[1]}</b></summary><nav aria-label="Secciones de configuración">${menu}</nav></details>
-  <div class="cfgbody"><h2 class="cfgtitle">${sec[1]}</h2>${cuerpo}</div></div>`;
+  const sec = CFG_SECC.find(s => s[0] === tab) || CFG_SECC[1];
+  const chips = CFG_SECC.map(([k, l]) => `<button class="cfgchip${k === tab ? ' on' : ''}" data-a="cfgTab" data-t="${k}"${k === tab ? ' aria-current="page"' : ''}>${l}</button>`).join('');
+  return `<header class="ph cfgph"><div><button class="link cfgback" data-a="cfgTab" data-t="hub">${CFG_IC.atras}Configuración</button><h1>${sec[1]}</h1><p class="hsub">${sec[2]}</p></div></header>
+  <nav class="cfgchips" aria-label="Secciones de configuración">${chips}</nav>
+  <div class="cfgbody">${cuerpo}</div>`;
 };
 
+/* ---- Inicio de Configuración: un cuadro por sección con su estado actual; al abrirlo se despliegan sus opciones ---- */
+const CFG_IC = {atras: ico('<path d="m15 18-6-6 6-6"/>'), abrir: ico('<path d="m9 18 6-6-6-6"/>')};
+function cfgEstado(k) {
+  const em = EM(), n = S.emisores.length;
+  const T = {claro: 'Tema claro', oscuro: 'Tema oscuro', auto: 'Tema automático'};
+  const INI = {inicio: 'Inicio', factura: 'Nueva factura', comprobantes: 'Comprobantes', pagos: 'Cobros'};
+  try {
+    if (k === 'cuenta') return [`${S.user.nombre ? esc(S.user.nombre) + ' · ' : ''}${esc(S.user.email)}`];
+    if (k === 'emisores') return n ? [`${n} ${n === 1 ? 'emisor' : 'emisores'} · en uso <span class="mono">${esc(em.rfc)}</span>`] : ['Falta agregar quién emite tus facturas', 'warn'];
+    if (k === 'certificados') {
+      if (!em) return ['Primero agrega un emisor', 'warn'];
+      if (!em.csdNo) return ['Sin CSD registrado', 'warn'];
+      const dias = em.csdVence ? Math.round((new Date(em.csdVence) - new Date()) / 864e5) : null;
+      const modo = typeof modoTimbrado === 'function' ? {demo: 'modo demostración', pruebas: 'ambiente de pruebas', produccion: 'producción'}[modoTimbrado()] : '';
+      const v = dias === null ? 'CSD registrado' : dias < 0 ? 'CSD vencido' : `CSD vence ${fmtDate(em.csdVence)}`;
+      return [v + (modo ? ` · ${modo}` : ''), dias !== null && dias < 0 ? 'bad' : dias !== null && dias < 45 ? 'warn' : 'ok'];
+    }
+    if (k === 'pdf') {
+      if (!em) return ['Primero agrega un emisor', 'warn'];
+      const pr = (em.pdf || {}).primary, pal = typeof PDF_PALETTES !== 'undefined' && PDF_PALETTES.find(p => p[0] === (pr || PDF_DEF.primary));
+      return [!em.pdf ? 'Diseño predeterminado' : pal ? `Paleta ${esc(pal[2])}` : 'Colores personalizados'];
+    }
+    if (k === 'preferencias') return [`${T[temaActual()] || 'Tema claro'} · al entrar: ${INI[S.user.prefInicio || 'inicio'] || 'Inicio'}`];
+    if (k === 'datos') return [Store.adapter !== Store.primary ? 'Guardados solo en este navegador' : Store.mode === 'db' ? 'Base de datos privada de tu cuenta' : `Guardados en ${esc(Store.label)}`];
+  } catch (e) { /* el estado es informativo */ }
+  return [''];
+}
+function cfgHubHTML() {
+  const tiles = CFG_SECC.map(([k, l, d]) => {
+    const [txt, tono] = cfgEstado(k);
+    return `<button class="cfgtile" data-a="cfgTab" data-t="${k}"><span class="cfgtile-h"><b>${l}</b>${CFG_IC.abrir}</span><span class="cfgtile-d">${d}</span>${txt ? `<span class="cfgtile-s${tono ? ' ' + tono : ''}">${txt}</span>` : ''}</button>`;
+  }).join('');
+  return `<header class="ph"><div><h1>Configuración</h1><p class="hsub">Cuenta de ${esc(S.user.email)}. Abre una sección para ver y cambiar sus opciones.</p></div></header>
+  <div class="cfghub">${tiles}</div>`;
+}
+
+/* Entrar a Configuración desde el menú abre el inicio; un aviso puede pedir una sección (data-t) */
+const _goCfg = go;
+go = function (v, keep) { if (v === 'perfil') S.cfgTab = S.cfgNext || null; S.cfgNext = null; return _goCfg(v, keep); };
+const _aGoCfg = A.go;
+A.go = el => { if (el.dataset.v === 'perfil' && el.dataset.t) S.cfgNext = el.dataset.t; _aGoCfg(el); };
+
 /* ---- Acciones ---- */
-A.cfgTab = el => { S.cfgTab = el.dataset.t; render(); window.scrollTo(0, 0); };
+A.cfgTab = el => { S.cfgTab = el.dataset.t || 'hub'; render(); window.scrollTo(0, 0); const h = $('#main h1'); if (h) { h.tabIndex = -1; h.focus({preventScroll: true}); } };
 A2.cfgTema = el => { try { localStorage.setItem(TEMA_KEY, el.value); } catch (e) { /* opcional */ } aplicarTema(el.value); toast('Tema guardado en este navegador.', 'ok'); };
 A2.cfgMenuMas = el => { try { localStorage.setItem(NAV_KEY, el.checked ? '1' : '0'); } catch (e) { /* opcional */ } render(); };
 A2.cfgInicio = async el => { S.user.prefInicio = el.value; await saveUser(); toast('Preferencia guardada.', 'ok'); };

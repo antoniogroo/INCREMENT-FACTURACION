@@ -43,3 +43,32 @@ updateSide = function () {
   const b = $('#side .sidebtns'); if (!b || b.querySelector('[data-a="vistaPrevia"]')) return;
   const r = b.querySelector('[data-a="review"]'); if (r) r.insertAdjacentHTML('afterend', '<button class="btn ghost block prevbtn" data-a="vistaPrevia">Vista previa</button>');
 };
+
+/* ---- Vista previa en vivo en pantallas anchas (≥1700px): la primera página, en el panel de resumen ----
+   Se dibuja con el mismo motor (unos milisegundos) un momento después de que la persona deja de escribir.
+   El panel se vuelve a armar en cada cambio, así que el lienzo se guarda y se vuelve a colocar. */
+const PREV_VIVO_MQ = window.matchMedia ? matchMedia('(min-width: 1700px)') : {matches: false};
+let _prevT = null, _prevCv = null;
+async function prevVivoDibujar() {
+  const box = $('#prevvivo .prevthumb'); if (!box || !S.draft) return;
+  try {
+    const P = marcaAgua(await renderRec(recBorrador(S.draft), new CanvasPainter(1)));
+    const cv = P.pages[0]; if (!cv) return; cv.className = 'prevcv';
+    _prevCv = cv; const b = $('#prevvivo .prevthumb'); if (b) { b.textContent = ''; b.append(cv); }
+    const n = $('#prevvivo .prevpags'); if (n) n.textContent = P.pages.length > 1 ? `Página 1 de ${P.pages.length}` : '';
+  } catch (e) { const b = $('#prevvivo .prevthumb'); if (b && !_prevCv) b.innerHTML = '<span class="muted small">Agrega un concepto para ver la vista previa.</span>'; }
+}
+const _updSideVivo = updateSide;
+updateSide = function () {
+  _updSideVivo.apply(this, arguments);
+  const side = $('#side'); if (!side || !PREV_VIVO_MQ.matches || !S.draft || side.querySelector('#prevvivo')) return;
+  const ancla = side.querySelector('.sumcard');
+  (ancla || side).insertAdjacentHTML(ancla ? 'afterend' : 'beforeend', `<details class="prevvivo" id="prevvivo"${S._prevVivoCerrado ? '' : ' open'}><summary>Vista previa en vivo</summary>
+    <button class="prevthumb" data-a="vistaPrevia" aria-label="Abrir la vista previa completa"></button><p class="muted small"><span class="prevpags"></span> Se actualiza mientras capturas; ábrela para verla completa.</p></details>`);
+  if (_prevCv) $('#prevvivo .prevthumb').append(_prevCv);
+  clearTimeout(_prevT); _prevT = setTimeout(prevVivoDibujar, _prevCv ? 400 : 0);
+};
+document.addEventListener('toggle', e => { if (e.target.id === 'prevvivo') S._prevVivoCerrado = !e.target.open; }, true);
+if (PREV_VIVO_MQ.addEventListener) PREV_VIVO_MQ.addEventListener('change', () => { if (['factura', 'cartaporte'].includes(S.view)) updateSide(); });
+// Al hacer clic desde un campo, el cambio de foco redibujaba el panel antes del clic; así el botón no se pierde
+document.addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('.prevthumb')) e.preventDefault(); });
