@@ -19,7 +19,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{min-height:100%}
-body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--f-body);-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--f-body);-webkit-font-smoothing:antialiased}
 h1,h2,h3,h4{font-family:var(--f-display);font-stretch:85%;margin:0;text-wrap:balance;line-height:1.15}
 h1{font-size:clamp(1.5rem,1.1rem + 1.4vw,2.1rem);font-weight:750}
 h2{font-size:1.15rem;font-weight:700}
@@ -42,7 +42,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn.ghost:hover{border-color:var(--accent);color:var(--accent)}
 .btn.danger{background:var(--bad);border-color:var(--bad);color:#fff}
 .btn.sm{padding:.32rem .7rem;font-size:.85rem}
-.btn.block{width:100%}
+.btn.block{width:100%;margin-top:0} /* .block también es la clase de sección (margin-top:2rem): no aplica a botones */
 .link{background:none;border:0;padding:0;color:var(--accent);font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .x{background:none;border:0;font-size:1.4rem;line-height:1;cursor:pointer;color:var(--muted);padding:.1rem .4rem;border-radius:6px}
 .x:hover{background:var(--surface-2);color:var(--fg)}
@@ -503,7 +503,7 @@ th{background:transparent;letter-spacing:.04em;font-weight:500}
 /* ===== Formato contable: alto contraste, densidad compacta y estados sobrios ===== */
 body{font-size:14.5px;color:var(--fg)}
 .side{border-right:1px solid var(--line)}
-.nav button.on{background:var(--surface-2);box-shadow:inset 2px 0 0 var(--fg);border-radius:4px}
+.nav button.on{background:var(--surface-2);color:var(--fg);box-shadow:none;border-radius:4px}
 .card,.kpi,.tw,.emcard,.tpl,.prog,.bita,.valid,.qcard{border:1px solid var(--line);box-shadow:none;border-radius:6px}
 .kpi{box-shadow:none}
 .btn{border-radius:6px}
@@ -561,9 +561,29 @@ th.n{font-family:var(--f-body);font-size:.7rem}
 .mapabox>p,.mercload>p{flex-basis:100%;margin:0}
 .mapabox>p:empty,.mercload>p:empty{display:none}
 .mercload{margin:0 0 .6rem}
-@media (max-width:1499px) and (min-width:861px){.eside .sticky{grid-template-columns:minmax(12rem,20rem) minmax(0,1fr) minmax(12rem,auto)}.eside .sumcard p.small{display:none}}
+@media (max-width:1499px) and (min-width:861px){.eside .sticky{grid-template-columns:minmax(10rem,20rem) minmax(11rem,1fr) auto}.eside .sumcard p.small{display:none}}
 .prevtbl td{vertical-align:middle;padding:.3rem .4rem}.prevtbl input{padding:.3rem .4rem;font-size:.82rem}.prevtbl td:nth-child(3) input{min-width:17rem}.prevtbl td:nth-child(4) input{width:6rem}.prevtbl tr.rev td{background:var(--warn-bg)}
 .eside .sidebtns .btn.ghost.prevbtn{display:inline-flex}
+/* barra inferior del editor: acciones en una fila para que la barra no tape un tercio de la pantalla */
+@media (max-width:1499px){
+  .eside .sidebtns{grid-template-columns:auto auto;align-items:center}
+  .eside .sidebtns>*{grid-column:1/-1}
+  .eside .sidebtns .prevbtn{grid-column:1;order:1}
+  .eside .sidebtns [data-a="review"]{grid-column:2;order:2}
+  .eside .sidebtns .link{order:3}
+}
+@media (max-width:860px){
+  .eside .sticky{grid-template-columns:minmax(0,1fr) auto}
+  .eside .sidebtns{display:contents}
+  .eside .modotimbre{grid-column:1/-1;order:-1;margin:0}
+  .eside .sumcard{order:1}
+  .eside .sidebtns [data-a="review"]{grid-column:2;order:1}
+  .eside .valid{grid-column:1;order:3}
+  .eside .sidebtns .prevbtn{grid-column:2;order:3}
+  .eside .valid[open]{grid-column:1/-1}
+}
+/* en celular la cabecera (marca, emisor, menú) mide ~270px: fija arriba dejaba media pantalla para capturar */
+@media (max-width:860px){.side{position:static}}
 .borrbar{margin:-.8rem 0 1rem;display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}
 .espera{display:grid;gap:.8rem;text-align:left}
 .espera .sobre{width:3.4rem;height:3.4rem;border-radius:50%;display:grid;place-items:center;background:var(--surface-2);color:var(--fg)}
