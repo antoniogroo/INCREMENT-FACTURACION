@@ -5,3 +5,7 @@ __pycache__/
 .env
 .DS_Store
 node_modules/
+
+# Impeccable: consentimiento local y archivos de trabajo
+.impeccable/config.local.json
+.claude/settings.local.json
