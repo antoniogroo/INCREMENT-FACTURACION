@@ -72,7 +72,8 @@ function sugerirConcepto(d, c, em, cli) {
   if (hab && (hab.iva !== s.iva || hab.isr !== s.retIsr || hab.riva !== s.retIva)) add(`Nota: con este cliente sueles usar “${hab.t}”. Si esta operación es de ese tipo, captura los impuestos manualmente.`, 'Situación habitual guardada en Clientes');
   return s;
 }
-const conceptoListo = c => String(c.descripcion || '').trim() && num(c.vu) > 0 && num(c.cantidad) > 0;
+/* La sugerencia depende de la clave y del contexto, no del precio: basta con que el concepto esté descrito */
+const conceptoListo = c => !!descCFDI(c);
 function sugerenciaDoc(d) {
   const em = EM(), cli = S.clientes.find(x => x.rfc === String(d.receptor.rfc || '').toUpperCase());
   return d.conceptos.map(c => sugerirConcepto(d, c, em, cli));
@@ -84,16 +85,16 @@ function impuestosHTML(d) {
   const em = EM(), listos = d.conceptos.filter(conceptoListo).length, man = d.taxMode === 'manual';
   const head = `<section class="card taxcard" id="taxcard"><div class="bh"><h2><span class="n">4</span>Impuestos</h2>${man ? '<button class="btn ghost sm" data-a="taxMode" data-v="auto">Ver la sugerencia del sistema</button>' : ''}</div>`;
   if (man) { const h = taxCardHTML(d); return head + h.replace(/^[\s\S]*?<\/div>\s*(?=<div class="alert warn">)/, '').replace(/<button class="btn sm ghost" data-a="taxMode" data-v="auto">Volver a la sugerencia<\/button>/, ''); }
-  if (!listos) return head + `<p class="note">Primero captura en <b>Conceptos</b> la descripción, la cantidad y el precio. Con esos datos y la clave SAT te sugerimos los impuestos que corresponden.</p></section>`;
+  if (!listos) return head + `<p class="note">En cuanto captures en <b>Conceptos</b> la clave SAT y la descripción del primer concepto, aquí aparece la sugerencia de impuestos.</p></section>`;
   const sug = sugerenciaDoc(d), firma = firmaSug(sug), ok = d.taxSig === firma, cambio = d.taxSig && !ok;
   const rt = rfcTipo(d.receptor.rfc), quien = rt === 'M' ? 'persona moral' : rt === 'F' ? 'persona física' : rt === 'PG' ? 'público en general' : rt === 'EXT' ? 'extranjero' : 'sin RFC capturado';
-  const rows = d.conceptos.map((c, i) => { const s = sug[i]; return `<tr><td class="mono">${i + 1}</td><td><b>${esc(c.descripcion || 'Sin descripción')}</b><br><span class="mono small muted">${esc(c.clave || 'sin clave SAT')}</span></td>
+  const rows = d.conceptos.map((c, i) => { const s = sug[i]; return `<tr><td class="mono">${i + 1}</td><td><b>${esc(descCFDI(c) || 'Sin descripción')}</b><br><span class="mono small muted">${esc(c.clave || 'sin clave SAT')}</span></td>
     <td class="mono">${s.objeto}</td><td class="mono">${PCT(s.iva)}</td><td class="mono">${PCT(s.retIsr)}</td><td class="mono">${PCT(s.retIva)}</td>
     <td class="small">${s.razones.map(r => `${esc(r.t)} <span class="muted">(${esc(r.ley)})</span>`).join('<br>')}${s.ieps ? `<br><b>${esc(s.ieps)}.</b>` : ''}${s.verifica ? '<br><span class="muted">Confírmalo con tu contador según el producto exacto.</span>' : ''}</td></tr>`; }).join('');
   return head + `<p class="muted small">Sugerencia según la clave SAT de cada concepto, tu régimen <b>${esc(em.regimen)} · ${esc(lbl(CAT.regimen, em.regimen))}</b>${em.frontera ? ' (región fronteriza)' : ''} y tu cliente (<b>${quien}</b>).</p>
   ${cambio ? '<div class="alert warn"><span>Cambiaste los conceptos o el cliente después de aceptar: la sugerencia es distinta. Revísala y acéptala otra vez.</span></div>' : ''}
   <div class="tw"><table class="sugtbl"><thead><tr><th>#</th><th>Concepto</th><th>ObjetoImp</th><th>IVA</th><th>Ret. ISR</th><th>Ret. IVA</th><th>Por qué</th></tr></thead><tbody>${rows}</tbody></table></div>
-  ${d.conceptos.length > listos ? `<p class="muted small">${d.conceptos.length - listos} concepto(s) aún sin descripción, cantidad o precio.</p>` : ''}
+  ${d.conceptos.length > listos ? `<p class="muted small">${d.conceptos.length - listos} concepto(s) aún sin descripción.</p>` : ''}
   <div class="row wrap">${ok ? `<span class="estado ok">Sugerencia aceptada</span>` : `<button class="btn" data-a="taxAceptar">Aceptar sugerencia</button>`}<button class="btn ghost" data-a="taxManual">No acepto: capturar impuestos manualmente</button></div>
   ${ok ? `<p class="eyebrow" style="margin-top:.6rem">Desglose</p><div id="taxsum">${resumenImpHTML(calcDoc(d), d)}</div>` : ''}</section>`;
 }

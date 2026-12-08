@@ -1,3 +1,5 @@
+/* Descripción del concepto en el CFDI: la que escribe el usuario; si la deja vacía, la del catálogo c_ClaveProdServ */
+const descCFDI = c => String(c.descripcion || '').trim() || String(c.descSat || '').trim();
 /* ============ UTILIDADES ============ */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -135,7 +137,7 @@ function validar(d, em) {
     else if (c.clave === '01010101' && !d.global.on) err(n + 'la clave 01010101 solo se permite en la factura global.', 'Guía de llenado', null, 'ClaveProdServ');
     if (!CAT.unidad.some(u => u[0] === c.unidad) && !/^[A-Z0-9]{1,3}$/.test(c.unidad || '')) err(n + 'selecciona la clave de unidad.', 'c_ClaveUnidad', null, 'ClaveUnidad', 'CFDI40165');
     if (!(num(c.cantidad) > 0)) err(n + 'la cantidad debe ser mayor a cero.', 'Anexo 20, Cantidad', null, 'Cantidad');
-    if (!String(c.descripcion || '').trim()) err(n + 'escribe la descripción.', 'CFF art. 29-A fr. V', null, 'Descripcion');
+    if (!descCFDI(c)) err(n + 'escribe la descripción de lo que vendes.', 'CFF art. 29-A fr. V', null, 'Descripcion');
     if (d.tipo !== 'T' && !(num(c.vu) > 0)) err(n + 'el valor unitario debe ser mayor a cero.', 'Anexo 20, ValorUnitario', null, 'ValorUnitario', 'CFDI40166');
     if (num(c.descuento) > k.lines[i].importe) err(n + 'el descuento no puede ser mayor al importe.', 'Anexo 20, Descuento', null, 'Descuento', 'CFDI40169');
     if (d.tipo === 'T' && c.objeto !== '01') err(n + 'en traslado el objeto de impuesto debe ser 01.', 'Guía de llenado, traslado', null, 'ObjetoImp');
@@ -221,7 +223,7 @@ function xmlCFDI(d, em, k, extra = {}) {
   x += '  <cfdi:Conceptos>\n';
   d.conceptos.forEach((c, i) => {
     const l = k.lines[i];
-    x += `    <cfdi:Concepto${attrs({ClaveProdServ: c.clave, NoIdentificacion: c.noIdent, Cantidad: String(num(c.cantidad)), ClaveUnidad: c.unidad, Unidad: isP ? '' : (UNIDAD_MAP.get(c.unidad) || lbl(CAT.unidad, c.unidad)), Descripcion: c.descripcion, ValorUnitario: isT || isP ? '0' : fmtVUs(c.vu), Importe: isP ? '0' : f2(l.importe), Descuento: l.desc > 0 ? f2(l.desc) : '', ObjetoImp: c.objeto})}`;
+    x += `    <cfdi:Concepto${attrs({ClaveProdServ: c.clave, NoIdentificacion: c.noIdent, Cantidad: String(num(c.cantidad)), ClaveUnidad: c.unidad, Unidad: isP ? '' : (UNIDAD_MAP.get(c.unidad) || lbl(CAT.unidad, c.unidad)), Descripcion: descCFDI(c), ValorUnitario: isT || isP ? '0' : fmtVUs(c.vu), Importe: isP ? '0' : f2(l.importe), Descuento: l.desc > 0 ? f2(l.desc) : '', ObjetoImp: c.objeto})}`;
     if (l.tras.length || l.ret.length) {
       x += '>\n      <cfdi:Impuestos>\n';
       if (l.tras.length) x += '        <cfdi:Traslados>\n' + l.tras.map(t => `          <cfdi:Traslado${attrs({Base: t.factor === 'Cuota' ? f6(t.base) : f2(t.base), Impuesto: t.imp, TipoFactor: t.factor, TasaOCuota: t.factor === 'Exento' ? '' : t.tasa, Importe: t.factor === 'Exento' ? '' : f2(t.importe)})}/>\n`).join('') + '        </cfdi:Traslados>\n';

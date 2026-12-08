@@ -96,7 +96,7 @@ document.addEventListener('input', e => {
   if (el.dataset.b && d && /^conceptos\.\d+\.vu$/.test(el.dataset.b)) { const i = +el.dataset.b.split('.')[1]; if (d.conceptos[i]) { d.conceptos[i].neto = ''; const n = $('#nt_' + i); if (n) n.value = ''; const s = $('#nts_' + i); if (s) s.textContent = ''; } }
   if (el.dataset.gc === 'clave' && d) {
     const i = +el.dataset.gi, v = el.value.trim();
-    if (/^\d{8}$/.test(v)) { const c = d.conceptos[i], hit = catalogHits(v, 1)[0]; if (c && hit && hit[0] === v && !String(c.descripcion || '').trim()) { c.descripcion = hit[1]; const ds = $(`#b_conceptos_${i}_descripcion`); if (ds) ds.value = hit[1]; } }
+    if (/^\d{8}$/.test(v)) { const c = d.conceptos[i], hit = catalogHits(v, 1)[0]; if (c) { const n = satNombre(v) || (hit && hit[0] === v ? hit[1] : ''); if (n) { c.descSat = n; const ds = $(`#b_conceptos_${i}_descSat`); if (ds) ds.value = n; } } }
     else { const dl = $('#dlps'); if (dl) dl.innerHTML = dlOptions(v); }
   }
   if (el.dataset.mc) { const [sec, i, k] = el.dataset.mc.split('|'); const row = (S.mas.rows[sec] || []).find(r => r._i === +i); if (row) row[k] = el.value; clearTimeout(mcT); mcT = setTimeout(() => { runDry(); render(); }, 450); return; }

@@ -221,11 +221,12 @@ kbd{font-family:var(--f-mono);font-size:.72em;border:1px solid var(--line);borde
 .gridwrap{border-radius:8px}
 .cgrid{font-size:.85rem}
 .cgrid th{padding:.45rem .4rem}
+.cgrid th.thw{white-space:normal;line-height:1.25;vertical-align:bottom} /* encabezados largos de descripción: dos líneas antes que desbordar */
 .cgrid td{padding:.25rem .3rem;vertical-align:middle;border-bottom:1px solid var(--line)}
 .cgrid input,.cgrid select{padding:.38rem .4rem;border-radius:4px;font-size:.85rem}
 .cgrid input.r{text-align:right}
 .cgrid td.gnum{font-family:var(--f-mono);color:var(--muted);text-align:center;width:2rem}
-.cgrid td.gdesc{min-width:7.5rem;width:100%} /* la descripción es la columna que cede o crece */
+.cgrid td.gdesc{min-width:7.5rem;width:100%}.cgrid td.gdesc.gsat{width:auto}.cgrid td.gsat input{color:var(--muted,#596273)} /* la descripción es la columna que cede o crece */
 .cgrid td:nth-child(2){min-width:7rem} /* 8 dígitos de la clave completos */
 .cgrid td.gneto{min-width:6.5rem}
 .cgrid td.gneto small{display:block;font-size:.7rem;text-align:right;font-weight:600}
@@ -332,11 +333,13 @@ input[type=range]{padding:0;accent-color:var(--accent)}
 .cgrid .tx{white-space:nowrap} /* cada impuesto completo; el renglón se parte solo entre impuestos */
 /* si la tabla tiene espacio, los impuestos van en un solo renglón (umbral más alto con la columna Neto a recibir) */
 .gridwrap{container-type:inline-size}
-@container (min-width:1120px){.cgrid:not(:has(td.gneto)) td.small{white-space:nowrap}}
-@container (min-width:1240px){.cgrid td.small{white-space:nowrap}}
+@container (min-width:1240px){.cgrid:not(:has(td.gneto)) td.small{white-space:nowrap}}
+@container (min-width:1360px){.cgrid td.small{white-space:nowrap}}
 /* con Neto a recibir y poco espacio: un impuesto por renglón (nombre sobre tasa si hace falta) y selector de unidad más angosto */
-@container (max-width:1009px){.cgrid:has(td.gneto) .tx{display:block;white-space:normal;padding-left:.7em;text-indent:-.7em}.cgrid:has(td.gneto) .tx>span{white-space:nowrap}.cgrid:has(td.gneto) .sep{display:none}.cgrid:has(td.gneto) .cbw.cbtd{min-width:5rem}.cgrid:has(td.gneto) td.small{min-width:4.5rem}.cgrid:has(td.gneto) td{padding-inline:.2rem}}
 .cgrid .cbw.cbtd{min-width:6rem}
+/* Modo compacto: con dos descripciones la cuadrícula no cabe en contenedores angostos; se apilan los impuestos y se ajustan mínimos */
+@container (max-width:1129px){.cgrid.cgrid:has(td.gneto) .tx{display:block;white-space:normal;padding-left:.7em;text-indent:-.7em}.cgrid.cgrid:has(td.gneto) .tx>span{white-space:nowrap}.cgrid.cgrid:has(td.gneto) .sep{display:none}.cgrid.cgrid:has(td.gneto) .cbw.cbtd{min-width:4.5rem}.cgrid.cgrid:has(td.gneto) td.small{min-width:4.5rem}.cgrid.cgrid:has(td.gneto) td{padding-inline:.2rem}.cgrid.cgrid:has(td.gneto) td.gdesc{min-width:5.5rem}.cgrid.cgrid:has(td.gneto) td.gdesc.gsat{min-width:5rem}.cgrid.cgrid:has(td.gneto) [data-gc="unidad"]{min-width:4.5rem}.cgrid.cgrid:has(td.gneto) th{white-space:normal;line-height:1.25;vertical-align:bottom}.cgrid.cgrid:has(td.gneto) [data-gc="vu"]{min-width:5rem}.cgrid.cgrid:has(td.gneto) td.gneto{min-width:5.5rem}.cgrid.cgrid:has(td.gneto) [data-gc="cantidad"],.cgrid.cgrid:has(td.gneto) [data-gc="descuento"]{min-width:3rem}}
+@container (max-width:1029px){.cgrid.cgrid .tx{display:block;white-space:normal;padding-left:.7em;text-indent:-.7em}.cgrid.cgrid .tx>span{white-space:nowrap}.cgrid.cgrid .sep{display:none}.cgrid.cgrid .cbw.cbtd{min-width:4.5rem}.cgrid.cgrid td.small{min-width:4.5rem}.cgrid.cgrid td{padding-inline:.2rem}.cgrid.cgrid td.gdesc{min-width:5.5rem}.cgrid.cgrid td.gdesc.gsat{min-width:5rem}.cgrid.cgrid [data-gc="unidad"]{min-width:4.5rem}.cgrid.cgrid th{white-space:normal;line-height:1.25;vertical-align:bottom}.cgrid.cgrid [data-gc="vu"]{min-width:5rem}.cgrid.cgrid td.gneto{min-width:5.5rem}.cgrid.cgrid [data-gc="cantidad"],.cgrid.cgrid [data-gc="descuento"]{min-width:3rem}}
 
 
 /* progreso y bitácora */

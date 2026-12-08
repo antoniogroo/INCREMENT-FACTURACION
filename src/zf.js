@@ -23,8 +23,8 @@ const OBJ_S = [['01', '01 No objeto'], ['02', '02 Sí objeto'], ['03', '03 Sin d
 const RISR_S = [['', '—'], ['0.100000', '10%'], ['0.012500', '1.25%']];
 const RIVA_S = [['', '—'], ['0.106667', '10.6667%'], ['0.040000', '4%'], ['0.060000', '6%'], ['0.160000', '16%']];
 // Nombre accesible de cada celda: la tabla no lleva <label>, así que el lector de pantalla oye «Cantidad, concepto 2».
-const GCOL = {clave: 'Clave SAT', descripcion: 'Descripción', cantidad: 'Cantidad', unidad: 'Unidad', vu: 'Valor unitario', neto: 'Neto a recibir', descuento: 'Descuento', objeto: 'Objeto de impuesto', iva: 'IVA', retIsr: 'Retención ISR', retIva: 'Retención IVA'};
-const garia = (col, i) => GCOL[col] ? ` aria-label="${GCOL[col]}, concepto ${i + 1}"` : '';
+const GCOL = {clave: 'Clave SAT', descSat: 'Descripción SAT', descripcion: 'Descripción de lo que vendes', cantidad: 'Cantidad', unidad: 'Unidad', vu: 'Valor unitario', neto: 'Neto a recibir', descuento: 'Descuento', objeto: 'Objeto de impuesto', iva: 'IVA', retIsr: 'Retención ISR', retIva: 'Retención IVA'};
+const garia = (col, i) => GCOL[col] ? ` aria-label="${GCOL[col]}, concepto ${+i + 1}"` : '';
 function gin(path, v, i, col, extra = '') { return `<input id="b_${path.replace(/\./g, '_')}" data-b="${path}" data-gi="${i}" data-gc="${col}"${garia(col, i)} value="${esc(v ?? '')}" ${extra}>`; }
 function gsel(path, list, v, i, col, extra = '') { return `<select id="b_${path.replace(/\./g, '_')}" data-b="${path}" data-gi="${i}" data-gc="${col}"${garia(col, i)} ${extra}>${opts(list, v ?? '', false)}</select>`; }
 function catalogHits(q, n = 40) {
