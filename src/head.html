@@ -731,6 +731,20 @@ body:has(.eside) .ayfab{display:none}
 .plist li.hecho .pmark .ico{width:1rem;height:1rem}
 .plist li.hecho b{color:var(--muted);font-weight:500}
 @media (max-width:600px){.plist li{grid-template-columns:auto minmax(0,1fr)}.plist li .btn{grid-column:2;justify-self:start}}
+
+/* Editor ≥1700px: vista previa en vivo en el panel de resumen; el panel se desplaza si no cabe */
+@media (min-width:1700px){.eside .sticky{max-height:calc(100vh - 2rem);overflow-y:auto;scrollbar-width:thin;padding-right:.2rem}}
+.prevvivo{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:.6rem .7rem .7rem}
+.prevvivo>summary{cursor:pointer;list-style:none;font-weight:600;font-size:var(--t3);display:flex;justify-content:space-between;align-items:center}
+.prevvivo>summary::-webkit-details-marker{display:none}
+.prevvivo>summary::after{content:"";width:1rem;height:1rem;background:var(--muted);-webkit-mask:var(--i-chev) center/contain no-repeat;mask:var(--i-chev) center/contain no-repeat}
+.prevvivo[open]>summary::after{transform:rotate(180deg)}
+.prevvivo[open]>summary{margin-bottom:.55rem}
+.prevthumb{display:block;width:100%;padding:0;border:1px solid var(--line);border-radius:4px;background:#fff;cursor:zoom-in;min-height:6rem;max-height:15rem;overflow:hidden;position:relative}
+.prevthumb::after{content:"";position:absolute;inset:auto 0 0;height:2.5rem;background:linear-gradient(transparent,rgb(255 255 255 / .95));pointer-events:none}
+.prevthumb:hover{border-color:var(--ink)}
+.prevcv{display:block;width:100%;height:auto}
+.prevvivo p{margin-top:.45rem}
 </style>
 <div id="app"></div>
 <div id="modal" class="overlay" hidden></div>

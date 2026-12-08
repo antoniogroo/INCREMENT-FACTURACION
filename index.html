@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2+vKRDIXruanvfiykqHCRRdjkTCQeofTFQAR7IsX2gA='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob: https://www.facturapi.io; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lztGPPsWU9KhinS8FtlSaENsd1p4+PdlblMZXTen5OI='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob: https://www.facturapi.io; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Facturación CFDI 4.0: ingresos, egresos, traslados, Carta Porte 3.1, complemento de pagos 2.0 y retenciones.">
@@ -738,6 +738,20 @@ body:has(.eside) .ayfab{display:none}
 .plist li.hecho .pmark .ico{width:1rem;height:1rem}
 .plist li.hecho b{color:var(--muted);font-weight:500}
 @media (max-width:600px){.plist li{grid-template-columns:auto minmax(0,1fr)}.plist li .btn{grid-column:2;justify-self:start}}
+
+/* Editor ≥1700px: vista previa en vivo en el panel de resumen; el panel se desplaza si no cabe */
+@media (min-width:1700px){.eside .sticky{max-height:calc(100vh - 2rem);overflow-y:auto;scrollbar-width:thin;padding-right:.2rem}}
+.prevvivo{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:.6rem .7rem .7rem}
+.prevvivo>summary{cursor:pointer;list-style:none;font-weight:600;font-size:var(--t3);display:flex;justify-content:space-between;align-items:center}
+.prevvivo>summary::-webkit-details-marker{display:none}
+.prevvivo>summary::after{content:"";width:1rem;height:1rem;background:var(--muted);-webkit-mask:var(--i-chev) center/contain no-repeat;mask:var(--i-chev) center/contain no-repeat}
+.prevvivo[open]>summary::after{transform:rotate(180deg)}
+.prevvivo[open]>summary{margin-bottom:.55rem}
+.prevthumb{display:block;width:100%;padding:0;border:1px solid var(--line);border-radius:4px;background:#fff;cursor:zoom-in;min-height:6rem;max-height:15rem;overflow:hidden;position:relative}
+.prevthumb::after{content:"";position:absolute;inset:auto 0 0;height:2.5rem;background:linear-gradient(transparent,rgb(255 255 255 / .95));pointer-events:none}
+.prevthumb:hover{border-color:var(--ink)}
+.prevcv{display:block;width:100%;height:auto}
+.prevvivo p{margin-top:.45rem}
 </style>
 </head>
 <body>
@@ -7338,6 +7352,35 @@ updateSide = function () {
   const b = $('#side .sidebtns'); if (!b || b.querySelector('[data-a="vistaPrevia"]')) return;
   const r = b.querySelector('[data-a="review"]'); if (r) r.insertAdjacentHTML('afterend', '<button class="btn ghost block prevbtn" data-a="vistaPrevia">Vista previa</button>');
 };
+
+/* ---- Vista previa en vivo en pantallas anchas (≥1700px): la primera página, en el panel de resumen ----
+   Se dibuja con el mismo motor (unos milisegundos) un momento después de que la persona deja de escribir.
+   El panel se vuelve a armar en cada cambio, así que el lienzo se guarda y se vuelve a colocar. */
+const PREV_VIVO_MQ = window.matchMedia ? matchMedia('(min-width: 1700px)') : {matches: false};
+let _prevT = null, _prevCv = null;
+async function prevVivoDibujar() {
+  const box = $('#prevvivo .prevthumb'); if (!box || !S.draft) return;
+  try {
+    const P = marcaAgua(await renderRec(recBorrador(S.draft), new CanvasPainter(1)));
+    const cv = P.pages[0]; if (!cv) return; cv.className = 'prevcv';
+    _prevCv = cv; const b = $('#prevvivo .prevthumb'); if (b) { b.textContent = ''; b.append(cv); }
+    const n = $('#prevvivo .prevpags'); if (n) n.textContent = P.pages.length > 1 ? `Página 1 de ${P.pages.length}` : '';
+  } catch (e) { const b = $('#prevvivo .prevthumb'); if (b && !_prevCv) b.innerHTML = '<span class="muted small">Agrega un concepto para ver la vista previa.</span>'; }
+}
+const _updSideVivo = updateSide;
+updateSide = function () {
+  _updSideVivo.apply(this, arguments);
+  const side = $('#side'); if (!side || !PREV_VIVO_MQ.matches || !S.draft || side.querySelector('#prevvivo')) return;
+  const ancla = side.querySelector('.sumcard');
+  (ancla || side).insertAdjacentHTML(ancla ? 'afterend' : 'beforeend', `<details class="prevvivo" id="prevvivo"${S._prevVivoCerrado ? '' : ' open'}><summary>Vista previa en vivo</summary>
+    <button class="prevthumb" data-a="vistaPrevia" aria-label="Abrir la vista previa completa"></button><p class="muted small"><span class="prevpags"></span> Se actualiza mientras capturas; ábrela para verla completa.</p></details>`);
+  if (_prevCv) $('#prevvivo .prevthumb').append(_prevCv);
+  clearTimeout(_prevT); _prevT = setTimeout(prevVivoDibujar, _prevCv ? 400 : 0);
+};
+document.addEventListener('toggle', e => { if (e.target.id === 'prevvivo') S._prevVivoCerrado = !e.target.open; }, true);
+if (PREV_VIVO_MQ.addEventListener) PREV_VIVO_MQ.addEventListener('change', () => { if (['factura', 'cartaporte'].includes(S.view)) updateSide(); });
+// Al hacer clic desde un campo, el cambio de foco redibujaba el panel antes del clic; así el botón no se pierde
+document.addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('.prevthumb')) e.preventDefault(); });
 /* ============ AUTOGUARDADO DEL BORRADOR ============
    Si la página se cierra por error (pestaña, navegador, se va la luz), no se pierde lo capturado:
      · Cada cambio en la factura o Carta Porte en edición (y en el pago y la constancia de retenciones) se guarda:
