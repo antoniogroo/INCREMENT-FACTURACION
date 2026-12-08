@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-UxJG0QZwwS0ksN5hnHnHk9AaRGJGdGYYVJqUeFzbe5U='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob: https://www.facturapi.io; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VET9CK7tdzPeaXYVv0/7aZMFTXCwmSgTNF0g0qlYKPE='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob: https://www.facturapi.io; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Facturación CFDI 4.0: ingresos, egresos, traslados, Carta Porte 3.1, complemento de pagos 2.0 y retenciones.">
@@ -335,11 +335,14 @@ input[type=range]{padding:0;accent-color:var(--accent)}
 .cgrid [data-gc="unidad"]{min-width:6rem}.cgrid [data-gc="iva"]{min-width:6.8rem}.cgrid [data-gc="retIsr"]{min-width:5.2rem}.cgrid [data-gc="retIva"]{min-width:6.8rem}.cgrid [data-gc="objeto"]{min-width:5.6rem}.cgrid [data-gc="cantidad"]{min-width:3.5rem}.cgrid [data-gc="vu"]{min-width:6rem}.cgrid [data-gc="descuento"]{min-width:3.5rem}
 /* columna Impuestos (impuestos.js): el resumen se parte en renglones en vez de ensanchar la tabla; el selector de unidad muestra la clave y lo que quepa del nombre */
 .cgrid td.small{min-width:5.5rem}
+.cgrid td.small .link{text-align:left}
 .cgrid .tx{white-space:nowrap} /* cada impuesto completo; el renglón se parte solo entre impuestos */
 /* si la tabla tiene espacio, los impuestos van en un solo renglón (umbral más alto con la columna Neto a recibir) */
 .gridwrap{container-type:inline-size}
 @container (min-width:1120px){.cgrid:not(:has(td.gneto)) td.small{white-space:nowrap}}
 @container (min-width:1240px){.cgrid td.small{white-space:nowrap}}
+/* con Neto a recibir y poco espacio: un impuesto por renglón (nombre sobre tasa si hace falta) y selector de unidad más angosto */
+@container (max-width:1009px){.cgrid:has(td.gneto) .tx{display:block;white-space:normal;padding-left:.7em;text-indent:-.7em}.cgrid:has(td.gneto) .tx>span{white-space:nowrap}.cgrid:has(td.gneto) .sep{display:none}.cgrid:has(td.gneto) .cbw.cbtd{min-width:5rem}.cgrid:has(td.gneto) td.small{min-width:4.5rem}.cgrid:has(td.gneto) td{padding-inline:.2rem}}
 .cgrid .cbw.cbtd{min-width:6rem}
 
 
@@ -6384,7 +6387,7 @@ conceptGrid = function (d) {
     const c = d.conceptos[+i]; if (!ok) return `<td class="small muted">${conceptoListo(c) ? 'Por confirmar' : '—'}</td>`;
     const k = calcConcepto(Object.assign({}, c, {_tm: d.taxMode === 'manual'}), d.tipo);
     const t = k.tras.map(x => `${IMP_TXT[x.imp]} ${x.factor === 'Exento' ? 'exento' : x.factor === 'Cuota' ? '$' + num(x.tasa) : PCT(x.tasa)}`).concat(k.ret.map(x => `Ret. ${IMP_TXT[x.imp]} ${PCT(x.tasa)}`));
-    return `<td class="small"><button class="link" data-a="taxGo">${t.length ? t.map(x => `<span class="tx">${esc(x)}</span>`).join(' · ') : 'Sin impuestos'}</button></td>`;
+    return `<td class="small"><button class="link" data-a="taxGo">${t.length ? t.map(x => { const k = x.lastIndexOf(' '); return `<span class="tx"><span>${esc(x.slice(0, k))}</span> <span>${esc(x.slice(k + 1))}</span></span>`; }).join('<span class="sep"> · </span>') : 'Sin impuestos'}</button></td>`;
   });
 };
 

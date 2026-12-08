@@ -328,11 +328,14 @@ input[type=range]{padding:0;accent-color:var(--accent)}
 .cgrid [data-gc="unidad"]{min-width:6rem}.cgrid [data-gc="iva"]{min-width:6.8rem}.cgrid [data-gc="retIsr"]{min-width:5.2rem}.cgrid [data-gc="retIva"]{min-width:6.8rem}.cgrid [data-gc="objeto"]{min-width:5.6rem}.cgrid [data-gc="cantidad"]{min-width:3.5rem}.cgrid [data-gc="vu"]{min-width:6rem}.cgrid [data-gc="descuento"]{min-width:3.5rem}
 /* columna Impuestos (impuestos.js): el resumen se parte en renglones en vez de ensanchar la tabla; el selector de unidad muestra la clave y lo que quepa del nombre */
 .cgrid td.small{min-width:5.5rem}
+.cgrid td.small .link{text-align:left}
 .cgrid .tx{white-space:nowrap} /* cada impuesto completo; el renglón se parte solo entre impuestos */
 /* si la tabla tiene espacio, los impuestos van en un solo renglón (umbral más alto con la columna Neto a recibir) */
 .gridwrap{container-type:inline-size}
 @container (min-width:1120px){.cgrid:not(:has(td.gneto)) td.small{white-space:nowrap}}
 @container (min-width:1240px){.cgrid td.small{white-space:nowrap}}
+/* con Neto a recibir y poco espacio: un impuesto por renglón (nombre sobre tasa si hace falta) y selector de unidad más angosto */
+@container (max-width:1009px){.cgrid:has(td.gneto) .tx{display:block;white-space:normal;padding-left:.7em;text-indent:-.7em}.cgrid:has(td.gneto) .tx>span{white-space:nowrap}.cgrid:has(td.gneto) .sep{display:none}.cgrid:has(td.gneto) .cbw.cbtd{min-width:5rem}.cgrid:has(td.gneto) td.small{min-width:4.5rem}.cgrid:has(td.gneto) td{padding-inline:.2rem}}
 .cgrid .cbw.cbtd{min-width:6rem}
 
 
