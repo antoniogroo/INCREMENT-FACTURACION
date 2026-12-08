@@ -3,6 +3,9 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const xa = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+/* Iconos de trazo (rejilla 24, trazo 2, puntas redondas: el mismo dibujo que el candado del acceso y el botón de Ayuda). Toman el color del botón. */
+const ico = d => `<svg class="ico" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const IC = {x: ico('<path d="M18 6 6 18M6 6l12 12"/>'), more: ico('<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>')};
 const r2 = n => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 const f2 = n => r2(n).toFixed(2);
 const f6 = n => (Math.round(Number(n) * 1e6) / 1e6).toFixed(6);

@@ -35,7 +35,7 @@ const A = {
   close2,
   pickRel: () => {
     const d = S.draft, em = EM(); const list = S.cfdis.filter(c => c.emisorId === em.id && ['I', 'E', 'T'].includes(c.tipo) && c.estado !== 'Cancelado' && (!d.receptor.rfc || c.receptor.rfc === d.receptor.rfc.toUpperCase()));
-    openModal(`<header class="mh"><h3>Relacionar CFDI</h3><button class="x" data-a="close" aria-label="Cerrar">×</button></header>${list.length ? `<div class="tw"><table><tbody>${list.map(c => `<tr><td><input type="checkbox" class="relck" value="${c.uuid}" aria-label="Relacionar ${esc(c.serie + c.folio)}"></td><td class="mono">${esc(c.serie)}${esc(c.folio)}</td><td>${esc(c.receptor.nombre)}</td><td>${fmtDate(c.fecha)}</td><td class="n">${money(c.total, c.moneda)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No hay CFDI vigentes para este receptor.</p>'}<footer class="mf"><button class="btn ghost" data-a="close">Cancelar</button><button class="btn" data-a="relOk">Relacionar</button></footer>`, true);
+    openModal(`<header class="mh"><h3>Relacionar CFDI</h3><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>${list.length ? `<div class="tw"><table><tbody>${list.map(c => `<tr><td><input type="checkbox" class="relck" value="${c.uuid}" aria-label="Relacionar ${esc(c.serie + c.folio)}"></td><td class="mono">${esc(c.serie)}${esc(c.folio)}</td><td>${esc(c.receptor.nombre)}</td><td>${fmtDate(c.fecha)}</td><td class="n">${money(c.total, c.moneda)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No hay CFDI vigentes para este receptor.</p>'}<footer class="mf"><button class="btn ghost" data-a="close">Cancelar</button><button class="btn" data-a="relOk">Relacionar</button></footer>`, true);
   },
   relOk: () => { const us = $$('.relck:checked').map(i => i.value); const d = S.draft; const cur = d.relacion.uuids.split(/[\s,]+/).filter(Boolean); d.relacion.uuids = [...new Set(cur.concat(us))].join('\n'); if (!d.relacion.tipo) d.relacion.tipo = d.tipo === 'E' ? '01' : '04'; closeModal(); render(); },
   addUbic: () => { S.draft.cp.ubic.push({tipo: 'Destino', rfc: '', nombre: '', fecha: '', cp: '', estado: '', municipio: '', calle: '', dist: ''}); render(); },
@@ -84,7 +84,7 @@ const A = {
   repartir: () => { const P = S.pago; let rem = r2(num(P.monto)); if (!(rem > 0)) return toast('Primero captura el monto recibido.', 'warn'); P.sel = {}; for (const c of pendientes(P.rfc)) { if (rem <= 0) break; const a = r2(Math.min(c.saldo, rem)); P.sel[c.id] = f2(a); rem = r2(rem - a); } if (rem > 0) toast(`Sobran ${money(rem)}: el pago supera el saldo pendiente.`, 'warn'); render(); },
   reviewPago: () => {
     const P = S.pago; if (validarPago(P).length) return; const {sel, moneda} = buildPago(P);
-    openModal(`<header class="mh"><h3>Confirma el complemento de pago</h3><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+    openModal(`<header class="mh"><h3>Confirma el complemento de pago</h3><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
     <p>Pago de <b>${money(num(P.monto), moneda)}</b> recibido el ${esc(P.fecha.replace('T', ' '))} por ${esc(lbl(CAT.formaPago, P.forma).toLowerCase())}.</p>
     <div class="tw"><table><thead><tr><th>Factura</th><th>Parcialidad</th><th class="n">Saldo anterior</th><th class="n">Pagado</th><th class="n">Saldo insoluto</th></tr></thead><tbody>${sel.map(({c, monto}) => `<tr><td class="mono">${esc(c.serie)}${esc(c.folio)}</td><td>${(c.pagos || []).length + 1}</td><td class="n">${money(c.saldo, moneda)}</td><td class="n">${money(monto, moneda)}</td><td class="n">${money(r2(c.saldo - monto), moneda)}</td></tr>`).join('')}</tbody></table></div>
     <label class="check"><input type="checkbox" id="pk1"> El dinero ya está en mi cuenta o caja; el complemento solo se emite por pagos efectivamente recibidos.</label>
@@ -98,7 +98,7 @@ const A = {
   retAuto: () => { S.ret.auto = true; recalcRet(S.ret); render(); },
   reviewRet: () => {
     const R = S.ret; if (validarRet(R).length) return; const tot = r2(R.imps.reduce((a, m) => a + num(m.monto), 0));
-    openModal(`<header class="mh"><h3>Confirma la constancia de retenciones</h3><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+    openModal(`<header class="mh"><h3>Confirma la constancia de retenciones</h3><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
     <div class="revgrid"><div><p class="eyebrow">Retenido a</p><p><b>${esc(R.nombre.toUpperCase())}</b><br><span class="mono">${esc(R.rfc.toUpperCase())}</span></p></div><div><p class="eyebrow">Periodo</p><p>${esc(lbl(CAT.meses, R.mesIni))} a ${esc(lbl(CAT.meses, R.mesFin))} de ${esc(R.ejercicio)}</p></div>
     <div><p class="eyebrow">Clave</p><p>${esc(R.cve)} · ${esc(lbl(CAT.cveRetenc, R.cve))}</p></div><div><p class="eyebrow">Total retenido</p><p class="big">${money(tot)}</p></div></div>
     <label class="check"><input type="checkbox" id="rk1"> Las retenciones ya se descontaron del pago y se enterarán en la declaración del mes.</label>
@@ -106,7 +106,7 @@ const A = {
   },
   doRet: async () => { if (!$('#rk1').checked) return toast('Marca la confirmación para emitir.', 'warn'); const bt = $('[data-a="doRet"]'); if (bt) bt.disabled = true; let rec; try { rec = await emitirRet(S.ret); } catch (e) { if (bt) bt.disabled = false; return toast(e.message, 'bad'); } S.ret = null; closeModal(); render(); toast('Constancia de retenciones emitida.', 'ok'); verCFDI(rec.id); },
   edit: el => editRec(el.dataset.c, el.dataset.id, ({cliente: 'Cliente', producto: 'Producto o servicio', vehiculo: 'Vehículo', operador: 'Operador', ubicacion: 'Ubicación'})[el.dataset.c]),
-  del: el => { const c = el.dataset.c, id = el.dataset.id; openModal(`<header class="mh"><h3>¿Borrar este registro?</h3><button class="x" data-a="close" aria-label="Cerrar">×</button></header><p>Los comprobantes ya emitidos no cambian.</p><footer class="mf"><button class="btn ghost" data-a="close">Conservar</button><button class="btn danger" data-a="delOk" data-c="${c}" data-id="${id}">Borrar</button></footer>`); },
+  del: el => { const c = el.dataset.c, id = el.dataset.id; openModal(`<header class="mh"><h3>¿Borrar este registro?</h3><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header><p>Los comprobantes ya emitidos no cambian.</p><footer class="mf"><button class="btn ghost" data-a="close">Conservar</button><button class="btn danger" data-a="delOk" data-c="${c}" data-id="${id}">Borrar</button></footer>`); },
   delOk: async el => { await delRec(el.dataset.c, el.dataset.id); closeModal(); render(); toast('Registro borrado.'); },
   openCat: () => openCatalog((k, d) => editRecWith('producto', {clave: k, descripcion: d, unidad: 'H87'})),
   clearCat: async () => { for (let i = 0; i < (S.user.catChunks || 0); i++) await Store.del(docId('catalogo', 'c' + i)); S.catImport = []; S.user.catChunks = 0; await saveUser(); render(); toast('Catálogo importado eliminado.'); },

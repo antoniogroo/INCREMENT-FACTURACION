@@ -215,7 +215,7 @@ function openCellFix(e) {
   const a = e.action, row = (S.mas.rows[a.sec] || []).find(r => r._i === a.i);
   if (!row) return toast('Esa fila ya no está en el lote (quizá ya se timbró o cambiaste de archivo).', 'warn');
   const op = opcionesValidas(a.sec, row, a.f), cur = String(row[a.f] ?? '');
-  openModal(`<header class="mh"><div><p class="eyebrow">${esc(e.origen)}</p><h3>Corregir ${esc(a.f)}</h3></div><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+  openModal(`<header class="mh"><div><h3>Corregir ${esc(a.f)}</h3><p class="hsub">${esc(e.origen)}</p></div><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
   <div class="alert ${e.sev === 'crit' ? 'bad' : 'warn'}"><span><b class="mono">${esc(e.code)}</b> · ${esc(e.diag)}</span></div>
   <p class="small">Valor actual: <span class="mono">${esc(cur || '(vacío)')}</span></p>
   <div class="fld"><label for="cellval">${op ? 'Elige una opción válida para esta fila' : 'Nuevo valor'}</label>${op ? `<select id="cellval">${op.map(([v, l]) => `<option value="${esc(v)}"${v === parseClave(cur) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>` : `<input id="cellval" value="${esc(cur)}">`}</div>

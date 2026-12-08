@@ -50,7 +50,7 @@ function conceptGrid(d) {
       tr += conImp ? `<td>${gsel(p + '.iva', IVA_O, c.iva, i, 'iva')}</td><td>${gsel(p + '.retIsr', RISR_S, c.retIsr, i, 'retIsr')}</td><td>${gsel(p + '.retIva', RIVA_S, c.retIva, i, 'retIva')}</td>` : '<td class="muted small" colspan="3">Sin impuestos</td>';
       tr += `<td class="n mono" id="lt_${i}"></td>`;
     }
-    tr += `<td><button class="x sm" data-a="moreRow" data-i="${i}" title="IEPS y número de identificación" aria-label="Más campos del concepto ${i + 1}">⋯</button></td><td>${d.conceptos.length > 1 ? `<button class="x" data-a="delConcepto" data-i="${i}" aria-label="Quitar concepto ${i + 1}">×</button>` : ''}</td></tr>`;
+    tr += `<td><button class="x sm" data-a="moreRow" data-i="${i}" title="IEPS y número de identificación" aria-label="Más campos del concepto ${i + 1}">${IC.more}</button></td><td>${d.conceptos.length > 1 ? `<button class="x" data-a="delConcepto" data-i="${i}" aria-label="Quitar concepto ${i + 1}">${IC.x}</button>` : ''}</td></tr>`;
     if (c._more) tr += `<tr class="gmore"><td></td><td colspan="${head.length - 1}"><div class="row wrap">
       ${F('No. identificación (SKU)', inp(p + '.noIdent', c.noIdent, 'placeholder="opcional"'))}
       ${!isT && conImp ? F('IEPS 2026', `<select data-a2="ieps" data-i="${i}" id="b_${p.replace(/\./g, '_')}_ieps">${IEPS26.map(x => `<option value="${x[0]}"${x[0] === c.iepsCat ? ' selected' : ''}>${esc(x[1])}${x[3] ? ` (${x[2] === 'Cuota' ? '$' + x[3] + '/u' : r2(num(x[3]) * 100) + '%'})` : ''}</option>`).join('')}</select>`) + (c.iepsCat ? F(c.iepsFactor === 'Cuota' ? 'Cuota por unidad' : 'Tasa IEPS', inp(p + '.iepsValor', c.iepsValor, 'class="mono" inputmode="decimal"')) : '') : ''}
@@ -168,7 +168,7 @@ function traduccionHTML(t) {
   <p class="muted small">Explicación generada a partir del texto del error. Los códigos y su redacción pueden variar entre proveedores de certificación.</p></div>`;
 }
 function openTraductor(txt) {
-  openModal(`<header class="mh"><div><p class="eyebrow">Traductor de errores del PAC</p><h3>¿Qué significa este rechazo?</h3></div><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+  openModal(`<header class="mh"><div><h3>¿Qué significa este rechazo?</h3><p class="hsub">Traductor de errores del PAC</p></div><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
   <div class="fld"><label for="tradq">Pega el mensaje de error de tu proveedor de certificación</label><textarea id="tradq" rows="3">${esc(txt || '')}</textarea></div>
   <div class="row wrap">${PAC_EJEMPLOS.map((e, i) => `<button class="btn ghost sm" data-a="tradEj" data-i="${i}">Ejemplo ${i + 1}</button>`).join('')}</div>
   <div id="tradres">${txt ? traduccionHTML(traducir(txt)) : ''}</div>`, true);

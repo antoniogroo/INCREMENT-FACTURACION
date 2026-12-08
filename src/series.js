@@ -205,7 +205,7 @@ VIEWS.series = () => {
   const em = EM(); if (!em) return '<p class="empty">Configura primero tu perfil fiscal.</p>';
   const list = [...seriesInfo(em).values()].sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
   const tot = list.reduce((a, s) => a + s.count, 0), hue = list.reduce((a, s) => a + nHuecos(s.huecos), 0), xml = list.reduce((a, s) => a + s.xml, 0);
-  return `<header class="ph"><div><p class="eyebrow">Control interno · ${esc(em.rfc)}</p><h1>Series y folios</h1></div><div class="row wrap"><button class="btn ghost" data-a="masTab" data-k="xml">Cargar XML históricos</button><button class="btn" data-a="serieNueva">Agregar serie</button></div></header>
+  return `<header class="ph"><div><h1>Series y folios</h1><p class="hsub">Control interno · ${esc(em.rfc)}</p></div><div class="row wrap"><button class="btn ghost" data-a="masTab" data-k="xml">Cargar XML históricos</button><button class="btn" data-a="serieNueva">Agregar serie</button></div></header>
   <p class="muted">Las series se crean solas al cargar XML de la empresa: tomamos <span class="mono">Serie</span>, <span class="mono">Folio</span> y <span class="mono">TipoDeComprobante</span> de cada comprobante y el consecutivo sigue del folio más alto. Un folio usado no se vuelve a asignar, aunque su CFDI esté cancelado. Los XML sin serie se agrupan en “${SIN_SERIE}”.</p>
   <div class="kpis"><div class="kpi"><span class="eyebrow">Series activas</span><b>${list.length}</b></div><div class="kpi"><span class="eyebrow">CFDI registrados</span><b>${tot.toLocaleString('es-MX')}</b><small class="muted">${xml.toLocaleString('es-MX')} desde XML</small></div><div class="kpi"><span class="eyebrow">Folios faltantes</span><b class="${hue ? 'tw-warn' : ''}">${hue.toLocaleString('es-MX')}</b><small class="muted">huecos de numeración</small></div></div>
   <div class="tw"><table class="sertbl"><thead><tr><th>Serie</th><th>Tipo de CFDI</th><th class="n">CFDI registrados</th><th>Último folio emitido</th><th>Próximo folio a asignar</th><th>Saltos de secuencia</th><th></th></tr></thead><tbody>
@@ -221,7 +221,7 @@ VIEWS.series = () => {
   <p class="muted small">¿Cambias de ejercicio? Crea una serie nueva (por ejemplo A26) o ajusta el próximo folio. Si eliges un número ya usado, el sistema salta al siguiente libre.</p>`;
 };
 function serieNuevaModal() {
-  openModal(`<header class="mh"><h3>Agregar serie</h3><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+  openModal(`<header class="mh"><h3>Agregar serie</h3><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
   <div class="grid3"><div class="fld"><label for="sn_s">Serie</label><input id="sn_s" class="mono up" maxlength="25" placeholder="FA"></div>
   <div class="fld"><label for="sn_t">Tipo de CFDI</label><select id="sn_t">${opts(Object.entries(TIPO_TXT).filter(([k]) => k !== 'N'), 'I', false)}</select></div>
   <div class="fld"><label for="sn_f">Folio inicial</label><input id="sn_f" class="mono" inputmode="numeric" value="1"></div></div>

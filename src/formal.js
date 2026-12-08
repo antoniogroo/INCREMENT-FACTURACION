@@ -32,7 +32,7 @@ Object.assign(A, {
 VIEWS.productos = () => {
   psLoad();
   if (!PSCP.list && !PSCP.loading && !PSCP.err) { const pr = pscpLoad(); if (pr) pr.then(() => { if (S.view === 'productos' && PSCP.list) render(); }); }
-  return `<header class="ph"><div><p class="eyebrow">Tus productos y servicios frecuentes</p><h1>Productos</h1></div><button class="btn" data-a="edit" data-c="producto">Agregar producto</button></header>
+  return `<header class="ph"><div><h1>Productos</h1><p class="hsub">Tus productos y servicios frecuentes</p></div><button class="btn" data-a="edit" data-c="producto">Agregar producto</button></header>
   ${tablaRec('producto', [['clave', 'Clave SAT', 'mono'], ['descripcion', 'Descripción'], ['unidad', 'Unidad', 'mono'], [r => money(num(r.precio)), 'Precio', 'n']], 'Registra los productos o servicios que facturas seguido y agrégalos a una factura con un clic.')}
   <section class="block"><div class="bh"><h2>Catálogos oficiales del SAT</h2><span class="muted small">Solo consulta · no se pueden modificar</span></div>
   <div class="tw"><table><thead><tr><th>Catálogo</th><th>Contenido</th><th class="n">Claves</th><th></th></tr></thead><tbody>
@@ -58,7 +58,7 @@ VIEWS.comprobantes = () => {
   const f = S.f, rows = comprobantesFiltrados();
   const tot = rows.filter(c => ['I', 'E'].includes(c.tipo) && c.estado !== 'Cancelado').reduce((a, c) => { const s = c.tipo === 'E' ? -1 : 1, tc = c.tc || 1; a.sub += s * num(c.subtotal) * tc; a.iva += s * ivaDe(c) * tc; a.tot += s * num(c.total) * tc; return a; }, {sub: 0, iva: 0, tot: 0});
   const monto = c => c.tipo === 'P' ? money(c.montoPago, c.moneda) : c.tipo === 'R' ? money(c.totalRet) : money(c.total, c.moneda);
-  return `<header class="ph"><div><p class="eyebrow">Base de datos de CFDI</p><h1>Comprobantes</h1></div><div class="row wrap"><button class="btn" data-a="satSync" ${rows.length ? '' : 'disabled'}>Sincronizar estatus SAT (${rows.length})</button><button class="btn ghost" data-a="exportCSV">Exportar a CSV</button></div></header>
+  return `<header class="ph"><div><h1>Comprobantes</h1><p class="hsub">Base de datos de CFDI</p></div><div class="row wrap"><button class="btn" data-a="satSync" ${rows.length ? '' : 'disabled'}>Sincronizar estatus SAT (${rows.length})</button><button class="btn ghost" data-a="exportCSV">Exportar a CSV</button></div></header>
   <div id="satprog">${S.satProg ? progHTML(S.satProg) : ''}</div>
   <div class="filters"><div class="fld grow"><label for="fq">Buscar</label><input id="fq" data-f="q" value="${esc(f.q)}" placeholder="Folio, UUID, RFC, cliente o monto"></div>
   <div class="fld"><label for="ft">Tipo</label><select id="ft" data-f="tipo">${opts([['I', 'Ingreso'], ['E', 'Egreso'], ['T', 'Traslado'], ['P', 'Pago'], ['R', 'Retenciones'], ['CP', 'Con Carta Porte']], f.tipo, false, 'Todos')}</select></div>

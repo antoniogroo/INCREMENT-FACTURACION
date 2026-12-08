@@ -103,7 +103,7 @@ function ubicGeoHTML(u, i) {
 function rutaHTML(d) {
   const cp = d.cp, tot = r2(cp.ubic.filter(u => u.tipo === 'Destino').reduce((a, u) => a + num(u.dist), 0)), ubO = S.ubicaciones.map(u => [u.id, `${u.alias} · CP ${u.cp}`]);
   return `<section class="card cpcard"><h2><span class="n">CP</span>Ruta</h2><p class="muted small mono">IdCCP ${esc(cp.idccp)} · Distancia total ${f2(tot)} km</p>
-  ${cp.ubic.map((u, i) => `<div class="ubic"><div class="chead"><b>${u.tipo === 'Origen' ? 'Origen' : 'Destino'}</b>${S.ubicaciones.length ? `<select class="sm" data-a2="pickUbic" data-i="${i}">${opts(ubO, '', false, 'Usar ubicación guardada…')}</select>` : ''}${cp.ubic.length > 2 && i > 0 ? `<button class="x" data-a="delUbic" data-i="${i}" aria-label="Quitar">×</button>` : ''}</div><div class="grid4">
+  ${cp.ubic.map((u, i) => `<div class="ubic"><div class="chead"><b>${u.tipo === 'Origen' ? 'Origen' : 'Destino'}</b>${S.ubicaciones.length ? `<select class="sm" data-a2="pickUbic" data-i="${i}">${opts(ubO, '', false, 'Usar ubicación guardada…')}</select>` : ''}${cp.ubic.length > 2 && i > 0 ? `<button class="x" data-a="delUbic" data-i="${i}" aria-label="Quitar">${IC.x}</button>` : ''}</div><div class="grid4">
     ${F('RFC ' + (u.tipo === 'Origen' ? 'remitente' : 'destinatario'), inp(`cp.ubic.${i}.rfc`, u.rfc, 'class="mono up" maxlength="13"'))}${F('Nombre', inp(`cp.ubic.${i}.nombre`, u.nombre, 'class="up"'), 'span2')}
     ${F(u.tipo === 'Origen' ? 'Fecha y hora de salida' : 'Llegada estimada', inp(`cp.ubic.${i}.fecha`, u.fecha, 'type="datetime-local"'))}
     ${u.tipo === 'Destino' ? F('Distancia desde el punto anterior (km)', inp(`cp.ubic.${i}.dist`, u.dist, 'inputmode="decimal" class="mono"')) : ''}

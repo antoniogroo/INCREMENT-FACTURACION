@@ -16,7 +16,7 @@
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "Inter",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 main{max-width:34rem;margin:0 auto;padding:2.5rem max(16px,env(safe-area-inset-left,0px)) 3rem max(16px,env(safe-area-inset-right,0px))}
 h1{font-size:1.7rem;letter-spacing:-.02em;margin:.3rem 0 .4rem;line-height:1.2}
-.eyebrow{font-size:.75rem;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:0}
+.hsub{font-size:.9rem;color:var(--muted);margin:0 0 .6rem}
 p{margin:0}.muted{color:var(--muted)}
 form{margin-top:1.6rem;display:grid;gap:1rem;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:1.3rem}
 fieldset{border:0;padding:0;margin:0;display:grid;gap:.85rem}
@@ -39,8 +39,8 @@ footer{margin-top:1.4rem;font-size:.8rem;color:var(--muted);text-align:center}
 </head>
 <body>
 <main>
-  <p class="eyebrow">Factura electrónica CFDI 4.0</p>
   <h1 id="titulo">Solicita tu factura</h1>
+  <p class="hsub">Factura electrónica CFDI 4.0</p>
   <p class="muted" id="intro">Escribe los datos tal como aparecen en tu Constancia de Situación Fiscal.</p>
   <div id="estado" class="msg bad" hidden style="margin-top:1.2rem"></div>
   <form id="f" novalidate hidden>

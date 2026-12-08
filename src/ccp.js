@@ -56,7 +56,7 @@ function psCpBuscar(q, n = 60) {
 }
 function openCatalogCP(onPick) {
   pscpLoad();
-  const m2 = $('#modal2'); m2.hidden = false; m2.innerHTML = `<div class="sheet wide" role="dialog" aria-modal="true"><header class="mh"><h3>Catálogo c_ClaveProdServCP (bienes transportados)</h3><button class="x" data-a="close2" aria-label="Cerrar">×</button></header>
+  const m2 = $('#modal2'); m2.hidden = false; m2.innerHTML = `<div class="sheet wide" role="dialog" aria-modal="true"><header class="mh"><h3>Catálogo c_ClaveProdServCP (bienes transportados)</h3><button class="x" data-a="close2" aria-label="Cerrar">${IC.x}</button></header>
   <div class="fld"><label for="catq">Busca por palabra, sinónimo o clave</label><input id="catq" placeholder="ej. cemento, gasolina, 1211…" autocomplete="off"></div><p class="muted small" id="catinfo"></p><div id="catres" class="catres"></div></div>`; $('#catq').focus();
   const flagChip = f => f === '1' ? chip('Material peligroso', 'bad') : f === '0,1' ? chip('Puede ser peligroso', 'warn') : '';
   const run = () => {
