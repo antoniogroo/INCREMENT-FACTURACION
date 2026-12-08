@@ -117,8 +117,8 @@ input.num{text-align:right;width:8.5rem}
 .kpi b{font-family:var(--f-display);font-size:1.55rem;font-weight:750;font-variant-numeric:tabular-nums;font-stretch:90%}
 .kpi small{color:var(--muted);font-size:.78rem}
 .alerts{display:grid;gap:.5rem;margin-top:1rem}
-.alert{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.7rem .9rem;border-radius:var(--r);background:var(--info-bg);border-left:4px solid var(--ink);font-size:.9rem;flex-wrap:wrap}
-.alert.warn{background:var(--warn-bg);border-color:var(--warn)}.alert.bad{background:var(--bad-bg);border-color:var(--bad)}.alert.info{background:var(--info-bg);border-color:var(--ink)}
+.alert{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.7rem .9rem;border-radius:var(--r);background:var(--info-bg);border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);font-size:.9rem;flex-wrap:wrap}
+.alert.warn{background:var(--warn-bg);border-color:color-mix(in srgb,var(--warn) 30%,transparent)}.alert.bad{background:var(--bad-bg);border-color:color-mix(in srgb,var(--bad) 30%,transparent)}.alert.info{background:var(--info-bg);border-color:color-mix(in srgb,var(--ink) 30%,transparent)}
 .alert span{flex:1;min-width:12rem}
 .quick{display:grid;grid-template-columns:repeat(auto-fill,minmax(13.5rem,1fr));gap:.6rem}
 .qcard{text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:.85rem .95rem;cursor:pointer;display:grid;gap:.2rem;align-content:start}
@@ -174,8 +174,9 @@ table.legal td:first-child{white-space:nowrap}
 .valid{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:.9rem 1rem;max-height:46vh;overflow-y:auto}
 .valid h3{font-size:.95rem;margin-bottom:.5rem}
 .valid ul{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}
-.valid li{display:grid;gap:.1rem;padding-left:.75rem;border-left:3px solid var(--bad);font-size:.86rem}
-.valid li.w{border-color:var(--warn)}
+.valid li{display:grid;gap:.1rem;padding-left:1rem;position:relative;font-size:.86rem}
+.valid li::before{content:"";position:absolute;left:0;top:.5em;width:.45rem;height:.45rem;border-radius:50%;background:var(--bad)}
+.valid li.w::before{background:var(--warn)}
 .valid li small{color:var(--muted);font-size:.74rem}
 
 /* modales */
@@ -483,7 +484,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--fg);box-shadow:0 0 0 
 .qcard:hover,.qcard.on{border-color:var(--fg);box-shadow:none}
 .qcard em{color:var(--muted)}
 .qcard b{font-weight:600}
-.alert{border-left-width:3px}
 .tw{border-color:var(--line)}
 th{background:transparent;letter-spacing:.04em;font-weight:500}
 .chip{font-weight:500}

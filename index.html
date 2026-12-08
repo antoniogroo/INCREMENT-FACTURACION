@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-XbxbFnXc+3l73LRhVZs+eULzx3yp9ScEsggv96RAPb8='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob: https://www.facturapi.io; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-o7dVEZQwEEbEQYrDvTk4xbv6CeJko+G/3YUfILAaQN4='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob: https://www.facturapi.io; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Facturación CFDI 4.0: ingresos, egresos, traslados, Carta Porte 3.1, complemento de pagos 2.0 y retenciones.">
@@ -124,8 +124,8 @@ input.num{text-align:right;width:8.5rem}
 .kpi b{font-family:var(--f-display);font-size:1.55rem;font-weight:750;font-variant-numeric:tabular-nums;font-stretch:90%}
 .kpi small{color:var(--muted);font-size:.78rem}
 .alerts{display:grid;gap:.5rem;margin-top:1rem}
-.alert{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.7rem .9rem;border-radius:var(--r);background:var(--info-bg);border-left:4px solid var(--ink);font-size:.9rem;flex-wrap:wrap}
-.alert.warn{background:var(--warn-bg);border-color:var(--warn)}.alert.bad{background:var(--bad-bg);border-color:var(--bad)}.alert.info{background:var(--info-bg);border-color:var(--ink)}
+.alert{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.7rem .9rem;border-radius:var(--r);background:var(--info-bg);border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);font-size:.9rem;flex-wrap:wrap}
+.alert.warn{background:var(--warn-bg);border-color:color-mix(in srgb,var(--warn) 30%,transparent)}.alert.bad{background:var(--bad-bg);border-color:color-mix(in srgb,var(--bad) 30%,transparent)}.alert.info{background:var(--info-bg);border-color:color-mix(in srgb,var(--ink) 30%,transparent)}
 .alert span{flex:1;min-width:12rem}
 .quick{display:grid;grid-template-columns:repeat(auto-fill,minmax(13.5rem,1fr));gap:.6rem}
 .qcard{text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:.85rem .95rem;cursor:pointer;display:grid;gap:.2rem;align-content:start}
@@ -181,8 +181,9 @@ table.legal td:first-child{white-space:nowrap}
 .valid{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:.9rem 1rem;max-height:46vh;overflow-y:auto}
 .valid h3{font-size:.95rem;margin-bottom:.5rem}
 .valid ul{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}
-.valid li{display:grid;gap:.1rem;padding-left:.75rem;border-left:3px solid var(--bad);font-size:.86rem}
-.valid li.w{border-color:var(--warn)}
+.valid li{display:grid;gap:.1rem;padding-left:1rem;position:relative;font-size:.86rem}
+.valid li::before{content:"";position:absolute;left:0;top:.5em;width:.45rem;height:.45rem;border-radius:50%;background:var(--bad)}
+.valid li.w::before{background:var(--warn)}
 .valid li small{color:var(--muted);font-size:.74rem}
 
 /* modales */
@@ -490,7 +491,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--fg);box-shadow:0 0 0 
 .qcard:hover,.qcard.on{border-color:var(--fg);box-shadow:none}
 .qcard em{color:var(--muted)}
 .qcard b{font-weight:600}
-.alert{border-left-width:3px}
 .tw{border-color:var(--line)}
 th{background:transparent;letter-spacing:.04em;font-weight:500}
 .chip{font-weight:500}
@@ -2089,7 +2089,7 @@ const RISR_O = [['', 'Sin retención ISR'], ['0.100000', 'Ret. ISR 10%'], ['0.01
 const RIVA_O = [['', 'Sin retención IVA'], ['0.106667', 'Ret. IVA 2/3 (10.6667%)'], ['0.040000', 'Ret. IVA 4% fletes'], ['0.060000', 'Ret. IVA 6% personal'], ['0.160000', 'Ret. IVA 16% total']];
 function inp(path, v, extra = '') { return `<input id="b_${path.replace(/\./g, '_')}" data-b="${path}" value="${esc(v ?? '')}" ${extra}>`; }
 function sel(path, list, v, code = true, empty, extra = '') { return `<select id="b_${path.replace(/\./g, '_')}" data-b="${path}" ${extra}>${opts(list, v ?? '', code, empty)}</select>`; }
-function F(label, html, cls = '') { return `<div class="fld ${cls}"><label>${label}</label>${html}</div>`; }
+function F(label, html, cls = '') { const m = /\bid="([^"]+)"/.exec(html); return `<div class="fld ${cls}"><label${m ? ` for="${m[1]}"` : ''}>${label}</label>${html}</div>`; }
 
 VIEWS.factura = VIEWS.cartaporte = () => {
   const d = S.draft, em = EM(); if (!d) { S.draft = newDraft('I'); return VIEWS.factura(); }
@@ -2171,7 +2171,7 @@ function cartaPorteHTML(d) {
   const peso = cp.merc.reduce((a, m) => a + num(m.peso), 0);
   const ubO = S.ubicaciones.map(u => [u.id, `${u.alias} · CP ${u.cp}`]);
   return `<section class="card cpcard"><h2><span class="n">CP</span>Ruta</h2><p class="muted small mono">IdCCP ${esc(cp.idccp)} · Distancia total ${f2(tot)} km</p>
-  ${cp.ubic.map((u, i) => `<div class="ubic"><div class="chead"><b>${u.tipo === 'Origen' ? 'Origen' : 'Destino'}</b>${S.ubicaciones.length ? `<select class="sm" data-a2="pickUbic" data-i="${i}">${opts(ubO, '', false, 'Usar ubicación guardada…')}</select>` : ''}${cp.ubic.length > 2 && i > 0 ? `<button class="x" data-a="delUbic" data-i="${i}" aria-label="Quitar">×</button>` : ''}</div><div class="grid4">
+  ${cp.ubic.map((u, i) => `<div class="ubic"><div class="chead"><b>${u.tipo === 'Origen' ? 'Origen' : 'Destino'}</b>${S.ubicaciones.length ? `<select class="sm" data-a2="pickUbic" data-i="${i}" aria-label="Usar ubicación guardada">${opts(ubO, '', false, 'Usar ubicación guardada…')}</select>` : ''}${cp.ubic.length > 2 && i > 0 ? `<button class="x" data-a="delUbic" data-i="${i}" aria-label="Quitar">×</button>` : ''}</div><div class="grid4">
     ${F('RFC ' + (u.tipo === 'Origen' ? 'remitente' : 'destinatario'), inp(`cp.ubic.${i}.rfc`, u.rfc, 'class="mono up" maxlength="13"'))}${F('Nombre', inp(`cp.ubic.${i}.nombre`, u.nombre, 'class="up"'), 'span2')}
     ${F(u.tipo === 'Origen' ? 'Fecha y hora de salida' : 'Llegada estimada', inp(`cp.ubic.${i}.fecha`, u.fecha, 'type="datetime-local"'))}
     ${F('Código postal', inp(`cp.ubic.${i}.cp`, u.cp, 'class="mono" maxlength="5" inputmode="numeric"'))}${F('Estado', sel(`cp.ubic.${i}.estado`, CAT.estados, u.estado, false, 'Selecciona…'))}
@@ -2190,7 +2190,7 @@ function cartaPorteHTML(d) {
   <div class="row wrap"><button class="btn ghost sm" data-a="addMerc">Agregar mercancía</button>${d.tipo === 'T' ? '<button class="btn ghost sm" data-a="mercDesdeConceptos">Copiar desde los bienes del traslado</button>' : ''}</div>
   </section>
   <section class="card cpcard"><h2><span class="n">CP</span>Vehículo y operador</h2>
-  <div class="row wrap">${S.vehiculos.length ? `<select class="sm" data-a2="pickVeh">${opts(S.vehiculos.map(v => [v.id, `${v.alias} · ${v.placa} · ${v.config}`]), '', false, 'Usar vehículo de mi flota…')}</select>` : '<span class="muted small">Registra tus vehículos en “Flota y rutas” para llenarlos con un clic.</span>'}</div>
+  <div class="row wrap">${S.vehiculos.length ? `<select class="sm" data-a2="pickVeh" aria-label="Usar vehículo de mi flota">${opts(S.vehiculos.map(v => [v.id, `${v.alias} · ${v.placa} · ${v.config}`]), '', false, 'Usar vehículo de mi flota…')}</select>` : '<span class="muted small">Registra tus vehículos en “Flota y rutas” para llenarlos con un clic.</span>'}</div>
   <div class="grid4">
     ${F('Permiso SCT', sel('cp.veh.perm', CAT.permSCT, cp.veh.perm, true, 'Selecciona…'), 'span2')}${F('Número de permiso', inp('cp.veh.numPerm', cp.veh.numPerm, 'class="mono up"'), 'span2')}
     ${F('Configuración vehicular', sel('cp.veh.config', CAT.configVeh, cp.veh.config, true, 'Selecciona…', 'data-r="1"'), 'span2')}${F('Placa', inp('cp.veh.placa', cp.veh.placa, 'class="mono up" maxlength="7"'))}${F('Año modelo', inp('cp.veh.anio', cp.veh.anio, 'class="mono" maxlength="4" inputmode="numeric"'))}
@@ -2201,7 +2201,7 @@ function cartaPorteHTML(d) {
   </div>
   <h3 class="sub">Figuras de transporte</h3>
   ${cp.ops.map((o, i) => `<div class="grid4 opline">${F('Tipo', sel(`cp.ops.${i}.tipo`, CAT.tipoFigura, o.tipo, true, undefined, 'data-r="1"'))}${F('RFC', inp(`cp.ops.${i}.rfc`, o.rfc, 'class="mono up" maxlength="13"'))}${F('Nombre', inp(`cp.ops.${i}.nombre`, o.nombre, 'class="up"'))}${o.tipo === '01' ? F('Licencia federal', inp(`cp.ops.${i}.licencia`, o.licencia, 'class="mono up"')) : ['02', '03'].includes(o.tipo) ? F('Parte del transporte (c_ParteTransporte)', sel(`cp.ops.${i}.parte`, CAT.parteTransporte, o.parte, true, 'Selecciona…')) : '<div></div>'}<button class="x" data-a="delOp" data-i="${i}" aria-label="Quitar figura">×</button></div>`).join('')}
-  <div class="row wrap">${S.operadores.length ? `<select class="sm" data-a2="pickOp">${opts(S.operadores.map(o => [o.id, `${o.nombre} · ${o.licencia}`]), '', false, 'Agregar operador guardado…')}</select>` : ''}<button class="btn ghost sm" data-a="addOp">Agregar figura manualmente</button></div>
+  <div class="row wrap">${S.operadores.length ? `<select class="sm" data-a2="pickOp" aria-label="Agregar operador guardado">${opts(S.operadores.map(o => [o.id, `${o.nombre} · ${o.licencia}`]), '', false, 'Agregar operador guardado…')}</select>` : ''}<button class="btn ghost sm" data-a="addOp">Agregar figura manualmente</button></div>
   </section>`;
 }
 function updateSide() {
@@ -2288,8 +2288,11 @@ function resolveNetos(d) { if (!d || !d.netoMode || d.tipo === 'T') return; d.co
 const OBJ_S = [['01', '01 No objeto'], ['02', '02 Sí objeto'], ['03', '03 Sin desglose'], ['04', '04 No causa'], ['05', '05 PODEBI']];
 const RISR_S = [['', '—'], ['0.100000', '10%'], ['0.012500', '1.25%']];
 const RIVA_S = [['', '—'], ['0.106667', '10.6667%'], ['0.040000', '4%'], ['0.060000', '6%'], ['0.160000', '16%']];
-function gin(path, v, i, col, extra = '') { return `<input id="b_${path.replace(/\./g, '_')}" data-b="${path}" data-gi="${i}" data-gc="${col}" value="${esc(v ?? '')}" ${extra}>`; }
-function gsel(path, list, v, i, col, extra = '') { return `<select id="b_${path.replace(/\./g, '_')}" data-b="${path}" data-gi="${i}" data-gc="${col}" ${extra}>${opts(list, v ?? '', false)}</select>`; }
+// Nombre accesible de cada celda: la tabla no lleva <label>, así que el lector de pantalla oye «Cantidad, concepto 2».
+const GCOL = {clave: 'Clave SAT', descripcion: 'Descripción', cantidad: 'Cantidad', unidad: 'Unidad', vu: 'Valor unitario', neto: 'Neto a recibir', descuento: 'Descuento', objeto: 'Objeto de impuesto', iva: 'IVA', retIsr: 'Retención ISR', retIva: 'Retención IVA'};
+const garia = (col, i) => GCOL[col] ? ` aria-label="${GCOL[col]}, concepto ${i + 1}"` : '';
+function gin(path, v, i, col, extra = '') { return `<input id="b_${path.replace(/\./g, '_')}" data-b="${path}" data-gi="${i}" data-gc="${col}"${garia(col, i)} value="${esc(v ?? '')}" ${extra}>`; }
+function gsel(path, list, v, i, col, extra = '') { return `<select id="b_${path.replace(/\./g, '_')}" data-b="${path}" data-gi="${i}" data-gc="${col}"${garia(col, i)} ${extra}>${opts(list, v ?? '', false)}</select>`; }
 function catalogHits(q, n = 40) {
   q = String(q || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
   const prods = S.productos.map(p => [p.clave, p.descripcion]);
@@ -2308,7 +2311,7 @@ function conceptGrid(d) {
     let tr = `<tr><td class="gnum">${i + 1}</td><td>${gin(p + '.clave', c.clave, i, 'clave', 'class="mono" list="dlps" maxlength="60" autocomplete="off" placeholder="Clave o palabra"')}</td><td class="gdesc">${gin(p + '.descripcion', c.descripcion, i, 'descripcion')}</td><td>${gin(p + '.cantidad', c.cantidad, i, 'cantidad', 'class="mono r" inputmode="decimal"')}</td><td>${gsel(p + '.unidad', (CAT.unidad.some(u => u[0] === c.unidad) || !c.unidad ? CAT.unidad : [[c.unidad, UNIDAD_MAP.get(c.unidad) || 'Clave no encontrada en c_ClaveUnidad']].concat(CAT.unidad)).map(u => [u[0], u[0] + ' ' + u[1]]), c.unidad, i, 'unidad', 'data-combo="unidadAll"')}</td>`;
     if (!isT) {
       tr += `<td>${gin(p + '.vu', c.vu, i, 'vu', 'class="mono r" inputmode="decimal"')}</td>`;
-      if (neto) tr += `<td class="gneto"><input id="nt_${i}" data-neto="${i}" data-gi="${i}" data-gc="neto" class="mono r" inputmode="decimal" value="${esc(c.neto || '')}" placeholder="0.00"><small id="nts_${i}" class="${c._netoDiff ? 'bad' : 'ok'}">${num(c.neto) > 0 ? (c._netoDiff ? 'Dif. ' + money(c._netoDiff) : 'Cuadra') : ''}</small></td>`;
+      if (neto) tr += `<td class="gneto"><input id="nt_${i}" data-neto="${i}" data-gi="${i}" data-gc="neto"${garia('neto', i)} class="mono r" inputmode="decimal" value="${esc(c.neto || '')}" placeholder="0.00"><small id="nts_${i}" class="${c._netoDiff ? 'bad' : 'ok'}">${num(c.neto) > 0 ? (c._netoDiff ? 'Dif. ' + money(c._netoDiff) : 'Cuadra') : ''}</small></td>`;
       tr += `<td>${gin(p + '.descuento', c.descuento, i, 'descuento', 'class="mono r" inputmode="decimal" placeholder="0"')}</td><td>${gsel(p + '.objeto', OBJ_S, c.objeto, i, 'objeto', 'data-r="1"')}</td>`;
       tr += conImp ? `<td>${gsel(p + '.iva', IVA_O, c.iva, i, 'iva')}</td><td>${gsel(p + '.retIsr', RISR_S, c.retIsr, i, 'retIsr')}</td><td>${gsel(p + '.retIva', RIVA_S, c.retIva, i, 'retIva')}</td>` : '<td class="muted small" colspan="3">Sin impuestos</td>';
       tr += `<td class="n mono" id="lt_${i}"></td>`;
@@ -2323,7 +2326,7 @@ function conceptGrid(d) {
   return `<div class="gtools"><div class="row wrap">
     ${!isT ? `<label class="switch"><input type="checkbox" data-a2="netoMode" ${neto ? 'checked' : ''}> Calcular desde neto</label>` : ''}
     <button class="btn ghost sm" data-a="addConcepto">Agregar fila <kbd>Alt</kbd><kbd>N</kbd></button>
-    ${S.productos.length ? `<select id="prodpick" data-a2="addProducto" class="sm">${opts(S.productos.map(p => [p.id, `${p.descripcion} · ${money(num(p.precio))}`]), '', false, 'Agregar desde mis productos…')}</select>` : ''}
+    ${S.productos.length ? `<select id="prodpick" data-a2="addProducto" class="sm" aria-label="Agregar desde mis productos">${opts(S.productos.map(p => [p.id, `${p.descripcion} · ${money(num(p.precio))}`]), '', false, 'Agregar desde mis productos…')}</select>` : ''}
     ${d.cp && d.tipo === 'I' ? '<button class="btn ghost sm" data-a="addFlete">Agregar flete</button>' : ''}</div>
     ${neto ? `<p class="note">Escribe en <b>Neto a recibir</b> lo que efectivamente te depositan. El sistema despeja el valor unitario (6 decimales) con el IVA y las retenciones de cada fila para que el total cuadre al centavo.</p>` : ''}</div>
   <div class="tw gridwrap"><table class="cgrid"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>

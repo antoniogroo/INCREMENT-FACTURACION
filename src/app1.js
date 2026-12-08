@@ -242,7 +242,7 @@ const RISR_O = [['', 'Sin retención ISR'], ['0.100000', 'Ret. ISR 10%'], ['0.01
 const RIVA_O = [['', 'Sin retención IVA'], ['0.106667', 'Ret. IVA 2/3 (10.6667%)'], ['0.040000', 'Ret. IVA 4% fletes'], ['0.060000', 'Ret. IVA 6% personal'], ['0.160000', 'Ret. IVA 16% total']];
 function inp(path, v, extra = '') { return `<input id="b_${path.replace(/\./g, '_')}" data-b="${path}" value="${esc(v ?? '')}" ${extra}>`; }
 function sel(path, list, v, code = true, empty, extra = '') { return `<select id="b_${path.replace(/\./g, '_')}" data-b="${path}" ${extra}>${opts(list, v ?? '', code, empty)}</select>`; }
-function F(label, html, cls = '') { return `<div class="fld ${cls}"><label>${label}</label>${html}</div>`; }
+function F(label, html, cls = '') { const m = /\bid="([^"]+)"/.exec(html); return `<div class="fld ${cls}"><label${m ? ` for="${m[1]}"` : ''}>${label}</label>${html}</div>`; }
 
 VIEWS.factura = VIEWS.cartaporte = () => {
   const d = S.draft, em = EM(); if (!d) { S.draft = newDraft('I'); return VIEWS.factura(); }
@@ -324,7 +324,7 @@ function cartaPorteHTML(d) {
   const peso = cp.merc.reduce((a, m) => a + num(m.peso), 0);
   const ubO = S.ubicaciones.map(u => [u.id, `${u.alias} · CP ${u.cp}`]);
   return `<section class="card cpcard"><h2><span class="n">CP</span>Ruta</h2><p class="muted small mono">IdCCP ${esc(cp.idccp)} · Distancia total ${f2(tot)} km</p>
-  ${cp.ubic.map((u, i) => `<div class="ubic"><div class="chead"><b>${u.tipo === 'Origen' ? 'Origen' : 'Destino'}</b>${S.ubicaciones.length ? `<select class="sm" data-a2="pickUbic" data-i="${i}">${opts(ubO, '', false, 'Usar ubicación guardada…')}</select>` : ''}${cp.ubic.length > 2 && i > 0 ? `<button class="x" data-a="delUbic" data-i="${i}" aria-label="Quitar">×</button>` : ''}</div><div class="grid4">
+  ${cp.ubic.map((u, i) => `<div class="ubic"><div class="chead"><b>${u.tipo === 'Origen' ? 'Origen' : 'Destino'}</b>${S.ubicaciones.length ? `<select class="sm" data-a2="pickUbic" data-i="${i}" aria-label="Usar ubicación guardada">${opts(ubO, '', false, 'Usar ubicación guardada…')}</select>` : ''}${cp.ubic.length > 2 && i > 0 ? `<button class="x" data-a="delUbic" data-i="${i}" aria-label="Quitar">×</button>` : ''}</div><div class="grid4">
     ${F('RFC ' + (u.tipo === 'Origen' ? 'remitente' : 'destinatario'), inp(`cp.ubic.${i}.rfc`, u.rfc, 'class="mono up" maxlength="13"'))}${F('Nombre', inp(`cp.ubic.${i}.nombre`, u.nombre, 'class="up"'), 'span2')}
     ${F(u.tipo === 'Origen' ? 'Fecha y hora de salida' : 'Llegada estimada', inp(`cp.ubic.${i}.fecha`, u.fecha, 'type="datetime-local"'))}
     ${F('Código postal', inp(`cp.ubic.${i}.cp`, u.cp, 'class="mono" maxlength="5" inputmode="numeric"'))}${F('Estado', sel(`cp.ubic.${i}.estado`, CAT.estados, u.estado, false, 'Selecciona…'))}
@@ -343,7 +343,7 @@ function cartaPorteHTML(d) {
   <div class="row wrap"><button class="btn ghost sm" data-a="addMerc">Agregar mercancía</button>${d.tipo === 'T' ? '<button class="btn ghost sm" data-a="mercDesdeConceptos">Copiar desde los bienes del traslado</button>' : ''}</div>
   </section>
   <section class="card cpcard"><h2><span class="n">CP</span>Vehículo y operador</h2>
-  <div class="row wrap">${S.vehiculos.length ? `<select class="sm" data-a2="pickVeh">${opts(S.vehiculos.map(v => [v.id, `${v.alias} · ${v.placa} · ${v.config}`]), '', false, 'Usar vehículo de mi flota…')}</select>` : '<span class="muted small">Registra tus vehículos en “Flota y rutas” para llenarlos con un clic.</span>'}</div>
+  <div class="row wrap">${S.vehiculos.length ? `<select class="sm" data-a2="pickVeh" aria-label="Usar vehículo de mi flota">${opts(S.vehiculos.map(v => [v.id, `${v.alias} · ${v.placa} · ${v.config}`]), '', false, 'Usar vehículo de mi flota…')}</select>` : '<span class="muted small">Registra tus vehículos en “Flota y rutas” para llenarlos con un clic.</span>'}</div>
   <div class="grid4">
     ${F('Permiso SCT', sel('cp.veh.perm', CAT.permSCT, cp.veh.perm, true, 'Selecciona…'), 'span2')}${F('Número de permiso', inp('cp.veh.numPerm', cp.veh.numPerm, 'class="mono up"'), 'span2')}
     ${F('Configuración vehicular', sel('cp.veh.config', CAT.configVeh, cp.veh.config, true, 'Selecciona…', 'data-r="1"'), 'span2')}${F('Placa', inp('cp.veh.placa', cp.veh.placa, 'class="mono up" maxlength="7"'))}${F('Año modelo', inp('cp.veh.anio', cp.veh.anio, 'class="mono" maxlength="4" inputmode="numeric"'))}
@@ -354,7 +354,7 @@ function cartaPorteHTML(d) {
   </div>
   <h3 class="sub">Figuras de transporte</h3>
   ${cp.ops.map((o, i) => `<div class="grid4 opline">${F('Tipo', sel(`cp.ops.${i}.tipo`, CAT.tipoFigura, o.tipo, true, undefined, 'data-r="1"'))}${F('RFC', inp(`cp.ops.${i}.rfc`, o.rfc, 'class="mono up" maxlength="13"'))}${F('Nombre', inp(`cp.ops.${i}.nombre`, o.nombre, 'class="up"'))}${o.tipo === '01' ? F('Licencia federal', inp(`cp.ops.${i}.licencia`, o.licencia, 'class="mono up"')) : ['02', '03'].includes(o.tipo) ? F('Parte del transporte (c_ParteTransporte)', sel(`cp.ops.${i}.parte`, CAT.parteTransporte, o.parte, true, 'Selecciona…')) : '<div></div>'}<button class="x" data-a="delOp" data-i="${i}" aria-label="Quitar figura">×</button></div>`).join('')}
-  <div class="row wrap">${S.operadores.length ? `<select class="sm" data-a2="pickOp">${opts(S.operadores.map(o => [o.id, `${o.nombre} · ${o.licencia}`]), '', false, 'Agregar operador guardado…')}</select>` : ''}<button class="btn ghost sm" data-a="addOp">Agregar figura manualmente</button></div>
+  <div class="row wrap">${S.operadores.length ? `<select class="sm" data-a2="pickOp" aria-label="Agregar operador guardado">${opts(S.operadores.map(o => [o.id, `${o.nombre} · ${o.licencia}`]), '', false, 'Agregar operador guardado…')}</select>` : ''}<button class="btn ghost sm" data-a="addOp">Agregar figura manualmente</button></div>
   </section>`;
 }
 function updateSide() {
