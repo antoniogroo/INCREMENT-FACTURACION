@@ -29,7 +29,7 @@ const A = {
   addConcepto: () => { const c = newConcepto(); const p = PRESETS[S.draft.preset]; if (p && S.draft.tipo !== 'T') Object.assign(c, {objeto: p.obj, iva: p.iva, retIsr: p.isr, retIva: p.riva}); if (S.draft.tipo === 'T') Object.assign(c, {objeto: '01', vu: '0', unidad: 'H87'}); S.draft.conceptos.push(c); render(); },
   delConcepto: el => { S.draft.conceptos.splice(+el.dataset.i, 1); render(); },
   addFlete: () => { S.draft.conceptos.push(fleteConcepto()); render(); },
-  pickCat: el => openCatalog((k, d) => { const c = S.draft.conceptos[+el.dataset.i]; c.clave = k; if (!c.descripcion) c.descripcion = d; render(); }),
+  pickCat: el => openCatalog((k, d) => { const c = S.draft.conceptos[+el.dataset.i]; c.clave = k; c.descSat = satNombre(k) || d; render(); }),
   pickCatMerc: el => openCatalog((k, d) => { const m = S.draft.cp.merc[+el.dataset.i]; m.bien = k; if (!m.desc) m.desc = d; const pc = PRODSERV.find(p => p[0] === k); if (pc && pc[2]) m.peligroso = 'Sí'; render(); }),
   pickCatForm: el => { const t = el.dataset.target; openCatalog((k, d) => { $('#' + t).value = k; const ds = $('#ff_descripcion'); if (ds && !ds.value) ds.value = d; }); },
   close2,

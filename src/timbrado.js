@@ -138,7 +138,7 @@ function aFacturama(d, em) {
       : {Name: IMP_NOM[t.imp], Base: r2(t.base), Rate: num(t.tasa), Total: r2(t.importe), IsRetention: false, IsQuota: t.factor === 'Cuota'})
       .concat(l.ret.map(t => ({Name: IMP_NOM[t.imp], Base: r2(t.base), Rate: num(t.tasa), Total: r2(t.importe), IsRetention: true})));
     const total = r2(l.importe - l.desc + l.tras.reduce((a, t) => a + t.importe, 0) - l.ret.reduce((a, t) => a + t.importe, 0));
-    const it = {ProductCode: c.clave, Description: c.descripcion, UnitCode: c.unidad, Unit: (UNIDAD_MAP.get(c.unidad) || '').slice(0, 20) || undefined, Quantity: num(c.cantidad), UnitPrice: num(c.vu), Subtotal: r2(l.importe), TaxObject: c.objeto, Total: total};
+    const it = {ProductCode: c.clave, Description: descCFDI(c), UnitCode: c.unidad, Unit: (UNIDAD_MAP.get(c.unidad) || '').slice(0, 20) || undefined, Quantity: num(c.cantidad), UnitPrice: num(c.vu), Subtotal: r2(l.importe), TaxObject: c.objeto, Total: total};
     if (c.noIdent) it.IdentificationNumber = c.noIdent;
     if (l.desc > 0) it.Discount = r2(l.desc);
     if (taxes.length) it.Taxes = taxes;

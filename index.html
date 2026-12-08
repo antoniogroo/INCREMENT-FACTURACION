@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-XbxbFnXc+3l73LRhVZs+eULzx3yp9ScEsggv96RAPb8='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob: https://www.facturapi.io; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Fn4k9LIGRiEfqqc68SJGPO6n1hoxsp/5mKd9/Z4veNg='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob: https://www.facturapi.io; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Facturación CFDI 4.0: ingresos, egresos, traslados, Carta Porte 3.1, complemento de pagos 2.0 y retenciones.">
@@ -226,7 +226,7 @@ kbd{font-family:var(--f-mono);font-size:.72em;border:1px solid var(--line);borde
 .cgrid input,.cgrid select{padding:.38rem .4rem;border-radius:4px;font-size:.85rem}
 .cgrid input.r{text-align:right}
 .cgrid td.gnum{font-family:var(--f-mono);color:var(--muted);text-align:center;width:2rem}
-.cgrid td.gdesc{min-width:14rem}
+.cgrid td.gdesc{min-width:14rem}.cgrid td.gsat input{color:var(--muted,#596273)}
 .cgrid td:nth-child(2){min-width:8.5rem}
 .cgrid td.gneto{min-width:8rem}
 .cgrid td.gneto small{display:block;font-size:.7rem;text-align:right;font-weight:600}
@@ -1088,6 +1088,8 @@ if (typeof window !== 'undefined') window.FoliaStorage = {Store, adapters: Stora
    FOLIA_CONFIG.auth = {signUp({email, password, nombre}), signIn({email, password}), signOut(), restore()}
    Cada función lanza un Error con mensaje para mostrarlo en el formulario; restore() devuelve true si la sesión del servidor sigue viva. */
 const AuthHooks = FOLIA_CFG.auth || null;
+/* Descripción del concepto en el CFDI: la que escribe el usuario; si la deja vacía, la del catálogo c_ClaveProdServ */
+const descCFDI = c => String(c.descripcion || '').trim() || String(c.descSat || '').trim();
 /* ============ UTILIDADES ============ */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -1222,7 +1224,7 @@ function validar(d, em) {
     else if (c.clave === '01010101' && !d.global.on) err(n + 'la clave 01010101 solo se permite en la factura global.', 'Guía de llenado', null, 'ClaveProdServ');
     if (!CAT.unidad.some(u => u[0] === c.unidad) && !/^[A-Z0-9]{1,3}$/.test(c.unidad || '')) err(n + 'selecciona la clave de unidad.', 'c_ClaveUnidad', null, 'ClaveUnidad', 'CFDI40165');
     if (!(num(c.cantidad) > 0)) err(n + 'la cantidad debe ser mayor a cero.', 'Anexo 20, Cantidad', null, 'Cantidad');
-    if (!String(c.descripcion || '').trim()) err(n + 'escribe la descripción.', 'CFF art. 29-A fr. V', null, 'Descripcion');
+    if (!descCFDI(c)) err(n + 'escribe la descripción de lo que vendes.', 'CFF art. 29-A fr. V', null, 'Descripcion');
     if (d.tipo !== 'T' && !(num(c.vu) > 0)) err(n + 'el valor unitario debe ser mayor a cero.', 'Anexo 20, ValorUnitario', null, 'ValorUnitario', 'CFDI40166');
     if (num(c.descuento) > k.lines[i].importe) err(n + 'el descuento no puede ser mayor al importe.', 'Anexo 20, Descuento', null, 'Descuento', 'CFDI40169');
     if (d.tipo === 'T' && c.objeto !== '01') err(n + 'en traslado el objeto de impuesto debe ser 01.', 'Guía de llenado, traslado', null, 'ObjetoImp');
@@ -1308,7 +1310,7 @@ function xmlCFDI(d, em, k, extra = {}) {
   x += '  <cfdi:Conceptos>\n';
   d.conceptos.forEach((c, i) => {
     const l = k.lines[i];
-    x += `    <cfdi:Concepto${attrs({ClaveProdServ: c.clave, NoIdentificacion: c.noIdent, Cantidad: String(num(c.cantidad)), ClaveUnidad: c.unidad, Unidad: isP ? '' : (UNIDAD_MAP.get(c.unidad) || lbl(CAT.unidad, c.unidad)), Descripcion: c.descripcion, ValorUnitario: isT || isP ? '0' : fmtVUs(c.vu), Importe: isP ? '0' : f2(l.importe), Descuento: l.desc > 0 ? f2(l.desc) : '', ObjetoImp: c.objeto})}`;
+    x += `    <cfdi:Concepto${attrs({ClaveProdServ: c.clave, NoIdentificacion: c.noIdent, Cantidad: String(num(c.cantidad)), ClaveUnidad: c.unidad, Unidad: isP ? '' : (UNIDAD_MAP.get(c.unidad) || lbl(CAT.unidad, c.unidad)), Descripcion: descCFDI(c), ValorUnitario: isT || isP ? '0' : fmtVUs(c.vu), Importe: isP ? '0' : f2(l.importe), Descuento: l.desc > 0 ? f2(l.desc) : '', ObjetoImp: c.objeto})}`;
     if (l.tras.length || l.ret.length) {
       x += '>\n      <cfdi:Impuestos>\n';
       if (l.tras.length) x += '        <cfdi:Traslados>\n' + l.tras.map(t => `          <cfdi:Traslado${attrs({Base: t.factor === 'Cuota' ? f6(t.base) : f2(t.base), Impuesto: t.imp, TipoFactor: t.factor, TasaOCuota: t.factor === 'Exento' ? '' : t.tasa, Importe: t.factor === 'Exento' ? '' : f2(t.importe)})}/>\n`).join('') + '        </cfdi:Traslados>\n';
@@ -3685,7 +3687,7 @@ const A = {
   addConcepto: () => { const c = newConcepto(); const p = PRESETS[S.draft.preset]; if (p && S.draft.tipo !== 'T') Object.assign(c, {objeto: p.obj, iva: p.iva, retIsr: p.isr, retIva: p.riva}); if (S.draft.tipo === 'T') Object.assign(c, {objeto: '01', vu: '0', unidad: 'H87'}); S.draft.conceptos.push(c); render(); },
   delConcepto: el => { S.draft.conceptos.splice(+el.dataset.i, 1); render(); },
   addFlete: () => { S.draft.conceptos.push(fleteConcepto()); render(); },
-  pickCat: el => openCatalog((k, d) => { const c = S.draft.conceptos[+el.dataset.i]; c.clave = k; if (!c.descripcion) c.descripcion = d; render(); }),
+  pickCat: el => openCatalog((k, d) => { const c = S.draft.conceptos[+el.dataset.i]; c.clave = k; c.descSat = satNombre(k) || d; render(); }),
   pickCatMerc: el => openCatalog((k, d) => { const m = S.draft.cp.merc[+el.dataset.i]; m.bien = k; if (!m.desc) m.desc = d; const pc = PRODSERV.find(p => p[0] === k); if (pc && pc[2]) m.peligroso = 'Sí'; render(); }),
   pickCatForm: el => { const t = el.dataset.target; openCatalog((k, d) => { $('#' + t).value = k; const ds = $('#ff_descripcion'); if (ds && !ds.value) ds.value = d; }); },
   close2,
@@ -3973,7 +3975,7 @@ document.addEventListener('input', e => {
   if (el.dataset.b && d && /^conceptos\.\d+\.vu$/.test(el.dataset.b)) { const i = +el.dataset.b.split('.')[1]; if (d.conceptos[i]) { d.conceptos[i].neto = ''; const n = $('#nt_' + i); if (n) n.value = ''; const s = $('#nts_' + i); if (s) s.textContent = ''; } }
   if (el.dataset.gc === 'clave' && d) {
     const i = +el.dataset.gi, v = el.value.trim();
-    if (/^\d{8}$/.test(v)) { const c = d.conceptos[i], hit = catalogHits(v, 1)[0]; if (c && hit && hit[0] === v && !String(c.descripcion || '').trim()) { c.descripcion = hit[1]; const ds = $(`#b_conceptos_${i}_descripcion`); if (ds) ds.value = hit[1]; } }
+    if (/^\d{8}$/.test(v)) { const c = d.conceptos[i], hit = catalogHits(v, 1)[0]; if (c) { const n = satNombre(v) || (hit && hit[0] === v ? hit[1] : ''); if (n) { c.descSat = n; const ds = $(`#b_conceptos_${i}_descSat`); if (ds) ds.value = n; } } }
     else { const dl = $('#dlps'); if (dl) dl.innerHTML = dlOptions(v); }
   }
   if (el.dataset.mc) { const [sec, i, k] = el.dataset.mc.split('|'); const row = (S.mas.rows[sec] || []).find(r => r._i === +i); if (row) row[k] = el.value; clearTimeout(mcT); mcT = setTimeout(() => { runDry(); render(); }, 450); return; }
@@ -6294,7 +6296,8 @@ function sugerirConcepto(d, c, em, cli) {
   if (hab && (hab.iva !== s.iva || hab.isr !== s.retIsr || hab.riva !== s.retIva)) add(`Nota: con este cliente sueles usar “${hab.t}”. Si esta operación es de ese tipo, captura los impuestos manualmente.`, 'Situación habitual guardada en Clientes');
   return s;
 }
-const conceptoListo = c => String(c.descripcion || '').trim() && num(c.vu) > 0 && num(c.cantidad) > 0;
+/* La sugerencia depende de la clave y del contexto, no del precio: basta con que el concepto esté descrito */
+const conceptoListo = c => !!descCFDI(c);
 function sugerenciaDoc(d) {
   const em = EM(), cli = S.clientes.find(x => x.rfc === String(d.receptor.rfc || '').toUpperCase());
   return d.conceptos.map(c => sugerirConcepto(d, c, em, cli));
@@ -6306,16 +6309,16 @@ function impuestosHTML(d) {
   const em = EM(), listos = d.conceptos.filter(conceptoListo).length, man = d.taxMode === 'manual';
   const head = `<section class="card taxcard" id="taxcard"><div class="bh"><h2><span class="n">4</span>Impuestos</h2>${man ? '<button class="btn ghost sm" data-a="taxMode" data-v="auto">Ver la sugerencia del sistema</button>' : ''}</div>`;
   if (man) { const h = taxCardHTML(d); return head + h.replace(/^[\s\S]*?<\/div>\s*(?=<div class="alert warn">)/, '').replace(/<button class="btn sm ghost" data-a="taxMode" data-v="auto">Volver a la sugerencia<\/button>/, ''); }
-  if (!listos) return head + `<p class="note">Primero captura en <b>Conceptos</b> la descripción, la cantidad y el precio. Con esos datos y la clave SAT te sugerimos los impuestos que corresponden.</p></section>`;
+  if (!listos) return head + `<p class="note">En cuanto captures en <b>Conceptos</b> la clave SAT y la descripción del primer concepto, aquí aparece la sugerencia de impuestos.</p></section>`;
   const sug = sugerenciaDoc(d), firma = firmaSug(sug), ok = d.taxSig === firma, cambio = d.taxSig && !ok;
   const rt = rfcTipo(d.receptor.rfc), quien = rt === 'M' ? 'persona moral' : rt === 'F' ? 'persona física' : rt === 'PG' ? 'público en general' : rt === 'EXT' ? 'extranjero' : 'sin RFC capturado';
-  const rows = d.conceptos.map((c, i) => { const s = sug[i]; return `<tr><td class="mono">${i + 1}</td><td><b>${esc(c.descripcion || 'Sin descripción')}</b><br><span class="mono small muted">${esc(c.clave || 'sin clave SAT')}</span></td>
+  const rows = d.conceptos.map((c, i) => { const s = sug[i]; return `<tr><td class="mono">${i + 1}</td><td><b>${esc(descCFDI(c) || 'Sin descripción')}</b><br><span class="mono small muted">${esc(c.clave || 'sin clave SAT')}</span></td>
     <td class="mono">${s.objeto}</td><td class="mono">${PCT(s.iva)}</td><td class="mono">${PCT(s.retIsr)}</td><td class="mono">${PCT(s.retIva)}</td>
     <td class="small">${s.razones.map(r => `${esc(r.t)} <span class="muted">(${esc(r.ley)})</span>`).join('<br>')}${s.ieps ? `<br><b>${esc(s.ieps)}.</b>` : ''}${s.verifica ? '<br><span class="muted">Confírmalo con tu contador según el producto exacto.</span>' : ''}</td></tr>`; }).join('');
   return head + `<p class="muted small">Sugerencia según la clave SAT de cada concepto, tu régimen <b>${esc(em.regimen)} · ${esc(lbl(CAT.regimen, em.regimen))}</b>${em.frontera ? ' (región fronteriza)' : ''} y tu cliente (<b>${quien}</b>).</p>
   ${cambio ? '<div class="alert warn"><span>Cambiaste los conceptos o el cliente después de aceptar: la sugerencia es distinta. Revísala y acéptala otra vez.</span></div>' : ''}
   <div class="tw"><table class="sugtbl"><thead><tr><th>#</th><th>Concepto</th><th>ObjetoImp</th><th>IVA</th><th>Ret. ISR</th><th>Ret. IVA</th><th>Por qué</th></tr></thead><tbody>${rows}</tbody></table></div>
-  ${d.conceptos.length > listos ? `<p class="muted small">${d.conceptos.length - listos} concepto(s) aún sin descripción, cantidad o precio.</p>` : ''}
+  ${d.conceptos.length > listos ? `<p class="muted small">${d.conceptos.length - listos} concepto(s) aún sin descripción.</p>` : ''}
   <div class="row wrap">${ok ? `<span class="estado ok">Sugerencia aceptada</span>` : `<button class="btn" data-a="taxAceptar">Aceptar sugerencia</button>`}<button class="btn ghost" data-a="taxManual">No acepto: capturar impuestos manualmente</button></div>
   ${ok ? `<p class="eyebrow" style="margin-top:.6rem">Desglose</p><div id="taxsum">${resumenImpHTML(calcDoc(d), d)}</div>` : ''}</section>`;
 }
@@ -6406,6 +6409,51 @@ document.addEventListener('change', e => {
   const el = e.target, d = S.draft;
   if (d && d.global && el.dataset.b === 'global.periodicidad') { d.global.periodicidad = el.value; ajustarMeses(d.global); setTimeout(render, 0); }
 });
+/* ============ DOS DESCRIPCIONES POR CONCEPTO Y SUGERENCIA DE IMPUESTOS INMEDIATA ============
+   · Descripción SAT: se llena sola con el nombre oficial de la clave c_ClaveProdServ (se puede ajustar).
+   · Descripción de lo que vendes: la escribe el usuario. Es la que va en el atributo Descripcion del CFDI;
+     si se deja vacía, se usa la del SAT (descCFDI).
+   · La tarjeta de Impuestos se actualiza en cuanto el primer concepto tiene descripción, sin esperar
+     cantidad, precio ni un redibujo completo de la pantalla. */
+
+function satNombre(k) {
+  k = String(k || '').trim(); if (!/^\d{8}$/.test(k)) return '';
+  const o = PS.map && PS.map.get(k); if (o) return o[1];
+  const p = PRODSERV.find(x => x[0] === k) || (S.catImport || []).find(x => x[0] === k); return p ? p[1] : '';
+}
+
+const _gridDesc = conceptGrid;
+conceptGrid = function (d) {
+  d.conceptos.forEach(c => { if (c.clave && !c.descSat) { const n = satNombre(c.clave); if (n) c.descSat = n; } });
+  let h = _gridDesc(d);
+  h = h.replace('<th>Descripción</th>', '<th>Descripción SAT</th><th>Descripción de lo que vendes</th>');
+  return h.replace(/<td class="gdesc">(<input id="b_conceptos_(\d+)_descripcion")/g, (m, inpt, i) => {
+    const c = d.conceptos[+i] || {};
+    return `<td class="gdesc gsat">${gin(`conceptos.${i}.descSat`, c.descSat, i, 'descSat', 'placeholder="Se llena con la clave SAT" aria-label="Descripción SAT del concepto ' + (+i + 1) + '"')}</td><td class="gdesc">${inpt.replace('<input ', `<input placeholder="Ej. Mantenimiento preventivo a montacargas" aria-label="Descripción de lo que vendes, concepto ${+i + 1}" `)}`;
+  });
+};
+
+/* Vuelve a dibujar solo la tarjeta de Impuestos (y la columna de estado), sin quitar el foco del usuario */
+function refrescarImpuestos() {
+  const d = S.draft, t = $('#taxcard'); if (!d || !t || d.tipo === 'T' || !['factura', 'cartaporte'].includes(S.view)) return;
+  const n = (t.querySelector('.n') || {}).textContent || '4';
+  const nuevo = impuestosHTML(d).replace(/<span class="n">\d+<\/span>/, `<span class="n">${n}</span>`);
+  if (t.outerHTML !== nuevo) t.outerHTML = nuevo;
+  // Columna de estado de la cuadrícula: «—» pasa a «Por confirmar» en cuanto el concepto tiene descripción
+  d.conceptos.forEach((c, i) => {
+    const fila = $(`#lt_${i}`) && $(`#lt_${i}`).closest('tr'); if (!fila) return;
+    const td = [...fila.children].find(x => !x.querySelector('input,select,button') && ['—', 'Por confirmar'].includes(x.textContent.trim()));
+    if (td) td.textContent = conceptoListo(c) ? 'Por confirmar' : '—';
+  });
+}
+let _impT = null;
+const CONC_CAMPO = /^conceptos\.\d+\.(clave|descripcion|descSat|cantidad|vu)$/;
+document.addEventListener('input', e => { if (CONC_CAMPO.test(e.target.dataset.b || '')) { clearTimeout(_impT); _impT = setTimeout(refrescarImpuestos, 450); } });
+document.addEventListener('change', e => { if (CONC_CAMPO.test(e.target.dataset.b || '')) { clearTimeout(_impT); setTimeout(refrescarImpuestos, 0); } });
+
+/* Al agregar un producto guardado, la descripción SAT sale de su clave */
+const _newConceptoDesc = newConcepto;
+newConcepto = function (p) { const c = _newConceptoDesc(p); if (c.clave && !c.descSat) c.descSat = satNombre(c.clave); return c; };
 /* ============ CATÁLOGOS DEL SAT DE SOLO LECTURA Y FORMATO CONTABLE ============
    · Los catálogos oficiales (c_ClaveProdServ, c_ClaveUnidad, c_CodigoPostal y c_Colonia) son universales:
      se consultan y se descargan, pero no se cargan ni se modifican. Lo que el usuario sí administra son SUS productos.
@@ -7496,7 +7544,7 @@ function aFacturama(d, em) {
       : {Name: IMP_NOM[t.imp], Base: r2(t.base), Rate: num(t.tasa), Total: r2(t.importe), IsRetention: false, IsQuota: t.factor === 'Cuota'})
       .concat(l.ret.map(t => ({Name: IMP_NOM[t.imp], Base: r2(t.base), Rate: num(t.tasa), Total: r2(t.importe), IsRetention: true})));
     const total = r2(l.importe - l.desc + l.tras.reduce((a, t) => a + t.importe, 0) - l.ret.reduce((a, t) => a + t.importe, 0));
-    const it = {ProductCode: c.clave, Description: c.descripcion, UnitCode: c.unidad, Unit: (UNIDAD_MAP.get(c.unidad) || '').slice(0, 20) || undefined, Quantity: num(c.cantidad), UnitPrice: num(c.vu), Subtotal: r2(l.importe), TaxObject: c.objeto, Total: total};
+    const it = {ProductCode: c.clave, Description: descCFDI(c), UnitCode: c.unidad, Unit: (UNIDAD_MAP.get(c.unidad) || '').slice(0, 20) || undefined, Quantity: num(c.cantidad), UnitPrice: num(c.vu), Subtotal: r2(l.importe), TaxObject: c.objeto, Total: total};
     if (c.noIdent) it.IdentificationNumber = c.noIdent;
     if (l.desc > 0) it.Discount = r2(l.desc);
     if (taxes.length) it.Taxes = taxes;
@@ -8561,7 +8609,7 @@ const AYUDA_KB = [
   {k: 'egreso nota credito devolucion descuento bonificacion', q: '¿Cómo hago una nota de crédito?', a: 'Es un **CFDI de egreso**. En Inicio elige "Devolución, descuento o bonificación". Relaciónalo con la factura original (tipo de relación **01 · Nota de crédito**) y usa el mismo método de pago de la factura original.'},
   {k: 'carta porte traslado flete transporte mercancia', q: '¿Necesito Carta Porte?', a: 'Sí, si transportas mercancía por **carreteras federales** (propia o de terceros). Si mueves tu propia mercancía: **CFDI de traslado + Carta Porte**. Si cobras el flete: **CFDI de ingreso + Carta Porte**. Excepción: vehículos ligeros (clase C2 o menor) en tramos que no son federales. Con **Facturapi** como PAC, Folia la timbra de verdad: elige **Traslado propio** si mueves tu mercancía o **Ingreso (flete)** si cobras el transporte.'},
   {k: 'objeto impuesto 01 02 03 iva exento', q: '¿Qué es "objeto de impuesto"?', a: 'Dice si el concepto causa impuestos:\n- **02 · Sí objeto de impuesto**: lo normal; se desglosa IVA (16 %, 0 % o exento).\n- **01 · No objeto de impuesto**: operaciones que no están en la ley del IVA (p. ej. ciertos reembolsos).\n- **03 · Sí objeto, no obligado al desglose**.'},
-  {k: 'impuesto impuestos sugerencia aceptar manual iva traslado capturar', q: '¿Cómo se ponen los impuestos de una factura?', a: '1. En **Conceptos** captura clave SAT, descripción, cantidad y precio.\n2. En **Impuestos** el sistema sugiere ObjetoImp, IVA y retenciones de cada concepto y explica **por qué** (clave SAT, tu régimen, tu cliente y la ley).\n3. Pulsa **Aceptar sugerencia**, o **No acepto: capturar impuestos manualmente** y agrega cada traslado o retención.\nSi cambias conceptos o cliente después de aceptar, te pedirá revisarla otra vez.'},
+  {k: 'impuesto impuestos sugerencia aceptar manual iva traslado capturar', q: '¿Cómo se ponen los impuestos de una factura?', a: '1. En **Conceptos** captura la clave SAT: la **Descripción SAT** se llena sola. Escribe en **Descripción de lo que vendes** lo que va en la factura (si la dejas vacía, se usa la del SAT).\n2. En cuanto el primer concepto tiene descripción, en **Impuestos** el sistema sugiere ObjetoImp, IVA y retenciones de cada concepto y explica **por qué** (clave SAT, tu régimen, tu cliente y la ley).\n3. Pulsa **Aceptar sugerencia**, o **No acepto: capturar impuestos manualmente** y agrega cada traslado o retención.\nSi cambias conceptos o cliente después de aceptar, te pedirá revisarla otra vez.'},
   {k: 'catalogo catalogos descargar subir cargar modificar clave sat', q: '¿Puedo cargar o cambiar el catálogo del SAT?', a: 'No: los catálogos del SAT son oficiales y no se modifican. En **Productos → Catálogos oficiales del SAT** puedes **buscarlos** y **descargarlos** en CSV. Lo que sí administras son **tus productos** frecuentes.'},
   {k: 'buscar busqueda uuid folio serie fecha monto filtrar cobros cobranza', q: '¿Cómo busco una factura por cobrar?', a: 'En **Cobros**, la sección **Buscar facturas y pagos** tiene un filtro bajo cada encabezado (serie, folio, UUID, fecha, RFC, cliente, conceptos, moneda, total, saldo) y un buscador general. En montos puedes escribir **>1000**, **<500** o **1000-2000**; en fecha, **10/2026** muestra todo octubre. Pulsa **Cobrar** para registrar el pago de esa factura.'},
   {k: 'kilometros distancia km mapa ruta google carta porte', q: '¿Cómo calculo los kilómetros de la Carta Porte?', a: 'En la sección **Ruta** captura el CP (y si puedes la calle) de origen y destinos, y pulsa **Calcular km con mapa**. Se llena la distancia de cada destino y el total. Con tu servidor usa **Google Maps**; sin servidor, **OpenStreetMap**. Es una estimación por carretera: revísala con **Ver la ruta en Google Maps** y corrígela si tu ruta es otra.'},
