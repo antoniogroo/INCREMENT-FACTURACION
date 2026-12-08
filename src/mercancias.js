@@ -48,7 +48,7 @@ let PDF_PREV = null;
 function vistaPrevia(res, nombre) {
   PDF_PREV = {res, nombre};
   const c = res.conceptos;
-  openModal(`<header class="mh"><div><p class="eyebrow">Lectura del PDF sin IA · ${esc(nombre)}</p><h3>${c.length} concepto(s) encontrados</h3></div><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+  openModal(`<header class="mh"><div><h3>${c.length} concepto(s) encontrados</h3><p class="hsub">Lectura del PDF sin IA · ${esc(nombre)}</p></div><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
   <p class="muted small">${res.uuid ? `UUID ${esc(res.uuid)} · ` : ''}Moneda ${esc(res.moneda)}${res.moneda !== 'MXN' ? ` · tipo de cambio ${res.tc}` : ''}${res.pesoTotal ? ` · el PDF indica un peso de <b>${res.pesoTotal.toLocaleString('es-MX')} kg</b>` : ''}. Revisa los datos: puedes corregirlos aquí o después en cada mercancía.</p>
   <div class="tw"><table class="prevtbl"><thead><tr><th></th><th>Clave</th><th>Descripción</th><th class="n">Cantidad</th><th>Unidad</th><th class="n">Valor MXN</th><th class="n">Peso kg</th><th>Origen del peso</th></tr></thead><tbody>
   ${c.map((k, i) => `<tr${k.revisar ? ' class="rev"' : ''}><td><input type="checkbox" data-pv="${i}|on" checked aria-label="Incluir"></td><td class="mono">${esc(k.clave)}</td>

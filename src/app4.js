@@ -6,7 +6,7 @@ Object.assign(A, {
   moreRow: el => { const c = S.draft.conceptos[+el.dataset.i]; c._more = !c._more; render(); },
   sustituir: el => {
     const c = S.cfdis.find(x => x.id === el.dataset.id); if (!c) return; const b = bloqueoCancelacion(c);
-    if (b) return openModal(`<header class="mh"><h3>No se puede sustituir ${esc(c.serie)}${esc(c.folio)}</h3><button class="x" data-a="close" aria-label="Cerrar">×</button></header><div class="alert bad"><span>${esc(b)}</span></div><footer class="mf"><button class="btn ghost" data-a="close">Entendido</button></footer>`);
+    if (b) return openModal(`<header class="mh"><h3>No se puede sustituir ${esc(c.serie)}${esc(c.folio)}</h3><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header><div class="alert bad"><span>${esc(b)}</span></div><footer class="mf"><button class="btn ghost" data-a="close">Entendido</button></footer>`);
     const d = draftFromRec(c); if (!d) return toast('Este CFDI no tiene datos editables.', 'warn');
     d.relacion = {tipo: '04', uuids: c.uuid}; d.sustituye = c.id; d.saveCliente = false; S.draft = d; closeModal(); S.view = d.cp ? 'cartaporte' : 'factura'; render(); window.scrollTo(0, 0);
     toast(`Corrige lo necesario y timbra: ${c.serie}${c.folio} se cancelará con motivo 01.`);
@@ -32,7 +32,7 @@ Object.assign(A, {
   loteSec: el => { S.mas.sec = el.dataset.k; render(); },
   loteReview: () => {
     const R = S.mas.dry; if (!R || !R.docs.some(d => d.ok)) return;
-    openModal(`<header class="mh"><h3>Confirma el timbrado del lote</h3><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+    openModal(`<header class="mh"><h3>Confirma el timbrado del lote</h3><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
     <div class="poliza">${R.poliza.map(p => `<div class="pz${p[2] ? ' strong' : ''}"><span>${esc(p[0])}</span><b>${esc(p[1])}</b></div>`).join('')}</div>
     ${R.docs.some(d => !d.ok) ? `<div class="alert warn"><span>${R.docs.filter(d => !d.ok).length} documentos con errores no se timbrarán y quedarán en la tabla para corregirlos.</span></div>` : ''}
     <label class="check"><input type="checkbox" id="lk1"> Cuadré la póliza contra mis papeles de trabajo y los datos de los receptores son correctos.</label>
@@ -43,7 +43,7 @@ Object.assign(A, {
     if (!$('#lk1').checked) return toast('Marca la confirmación para timbrar el lote.', 'warn');
     el.disabled = true; const res = await emitirLote((i, n, k) => { const p = $('#loteprog'); if (p) p.textContent = `Timbrando ${i + 1} de ${n}: ${k}`; });
     S.mas.result = res; render();
-    openModal(`<header class="mh"><h3>Lote timbrado</h3><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+    openModal(`<header class="mh"><h3>Lote timbrado</h3><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
     <p><b>${res.out.length}</b> comprobantes emitidos${res.fails.length ? ` · <b>${res.fails.length}</b> con error` : ''}.</p>
     <div class="tw"><table><tbody>${res.out.map(o => `<tr><td class="mono small">${esc(o.key)}</td><td>${esc(tipoNombre(o.rec))} ${esc(o.rec.serie)}${esc(o.rec.folio)}</td><td class="mono small">${esc(o.rec.uuid.slice(0, 8))}…</td><td><button class="btn sm ghost" data-a="verPDF" data-id="${o.rec.id}">PDF</button></td></tr>`).join('')}${res.fails.map(f => `<tr><td>${esc(f.key)}</td><td colspan="3" class="ferr">${esc(f.m)}</td></tr>`).join('')}</tbody></table></div>
     <footer class="mf"><button class="btn ghost" data-a="loteZip" data-k="xml">XML del lote (.zip)</button><button class="btn" data-a="loteZip" data-k="pdf">PDF del lote (.zip)</button></footer>`, true);

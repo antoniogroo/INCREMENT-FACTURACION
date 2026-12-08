@@ -9,7 +9,7 @@ const MANIFIESTO_PUBLICO = 'https://www.facturapi.io/manifiesto';
 
 A.manifiestoAbrir = el => {
   const rfc = String(el.dataset.rfc || '').toUpperCase(), em = S.emisores.find(e => e.rfc.toUpperCase() === rfc) || {};
-  openModal(`<header class="mh"><div><p class="eyebrow mono">${esc(rfc)}</p><h3>Firmar la Carta Manifiesto</h3></div><button class="x" data-a="manifiestoCerrar" data-rfc="${esc(rfc)}" aria-label="Cerrar">×</button></header>
+  openModal(`<header class="mh"><div><p class="eyebrow mono">${esc(rfc)}</p><h3>Firmar la Carta Manifiesto</h3></div><button class="x" data-a="manifiestoCerrar" data-rfc="${esc(rfc)}" aria-label="Cerrar">${IC.x}</button></header>
   <div class="alert info"><span>Firma con la <b>e.firma (FIEL)</b> de <b>${esc(em.nombre || rfc)}</b>: archivo <span class="mono">.cer</span>, archivo <span class="mono">.key</span> y su contraseña. <b>No es el CSD</b> que usas para facturar.
   Los archivos se capturan en el módulo de Facturapi y van directo a Facturapi; Folia no los recibe ni los guarda. Se firma una sola vez por RFC.</span></div>
   <iframe class="manifiesto" src="${MANIFIESTO_URL}" title="Firma de la Carta Manifiesto (Facturapi)" referrerpolicy="no-referrer"

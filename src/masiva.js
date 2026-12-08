@@ -96,7 +96,7 @@ function layoutSheets(key, withEj = true) {
   return sheets;
 }
 function viewPlantillas() {
-  return `<div class="tplgrid">${Object.entries(LAYOUTS).map(([k, L]) => `<article class="tpl"><header><p class="eyebrow">${L.sections.map(s => s.sheet).join(' · ')}</p><h3>${esc(L.t)}</h3></header><p class="small">${esc(L.d)}</p>
+  return `<div class="tplgrid">${Object.entries(LAYOUTS).map(([k, L]) => `<article class="tpl"><header><h3>${esc(L.t)}</h3><p class="hsub">${L.sections.map(s => s.sheet).join(' · ')}</p></header><p class="small">${esc(L.d)}</p>
   <details><summary>Ver columnas (${L.sections.reduce((a, s) => a + s.fields.length, 0)})</summary>${L.sections.map(s => `<p class="eyebrow">${esc(s.sheet)}</p><ul class="cols">${s.fields.map(f => `<li><span class="mono">${f.k}</span>${f.req ? '<b class="req">*</b>' : ''}${f.d ? `<small>${esc(f.d)}</small>` : ''}</li>`).join('')}</ul>`).join('')}</details>
   <div class="row wrap"><button class="btn sm" data-a="tplXlsx" data-k="${k}">Descargar Excel</button>${L.sections.length === 1 ? `<button class="btn ghost sm" data-a="tplCsv" data-k="${k}">Descargar CSV</button>` : ''}<button class="btn ghost sm" data-a="masEjemplo" data-k="${k}">Probar con datos de ejemplo</button></div></article>`).join('')}</div>`;
 }
@@ -444,7 +444,7 @@ async function xmlImportar() {
 
 VIEWS.masiva = () => {
   const t = S.mas.tab;
-  return `<header class="ph"><div><p class="eyebrow">Para despachos y áreas de facturación</p><h1>Facturación masiva y plantillas Excel</h1></div></header>
+  return `<header class="ph"><div><h1>Facturación masiva y plantillas Excel</h1><p class="hsub">Para despachos y áreas de facturación</p></div></header>
   <div class="seg tabs">${[['plantillas', 'Plantillas Excel'], ['carga', 'Carga masiva'], ['xml', 'Importar XML PPD']].map(([k, n]) => `<button class="${t === k ? 'on' : ''}" data-a="masTab" data-k="${k}">${n}</button>`).join('')}</div>
   <div id="prog">${S.mas.prog && t !== 'plantillas' && (S.mas.prog.kind === 'xml') === (t === 'xml') ? progHTML() : ''}</div>
   <div class="masbody">${t === 'plantillas' ? viewPlantillas() : t === 'carga' ? viewCarga() : viewXml()}</div>

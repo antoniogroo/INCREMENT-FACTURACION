@@ -123,7 +123,7 @@ function ayudaRoot() {
     r = document.createElement('div'); r.id = 'ayuda';
     r.innerHTML = `<button class="ayfab" data-a="ayudaToggle" aria-label="Abrir el asistente de ayuda"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>Ayuda</span></button>
     <aside class="aypanel" role="dialog" aria-label="Asistente de ayuda" hidden>
-      <header class="ayhead"><div><b>Asistente</b><small id="aymotor"></small></div><button class="x" data-a="ayudaToggle" aria-label="Cerrar">×</button></header>
+      <header class="ayhead"><div><b>Asistente</b><small id="aymotor"></small></div><button class="x" data-a="ayudaToggle" aria-label="Cerrar">${IC.x}</button></header>
       <div class="aymsgs" id="aymsgs" aria-live="polite"></div>
       <form class="ayform" id="ayform"><textarea id="ayin" rows="1" placeholder="Escribe tu duda…" aria-label="Tu pregunta"></textarea><button class="btn" id="aysend" aria-label="Enviar">Enviar</button></form>
     </aside>`;

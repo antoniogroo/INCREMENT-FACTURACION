@@ -122,7 +122,7 @@ conceptGrid = function (d) {
     const c = d.conceptos[+i]; if (!ok) return `<td class="small muted">${conceptoListo(c) ? 'Por confirmar' : '—'}</td>`;
     const k = calcConcepto(Object.assign({}, c, {_tm: d.taxMode === 'manual'}), d.tipo);
     const t = k.tras.map(x => `${IMP_TXT[x.imp]} ${x.factor === 'Exento' ? 'exento' : x.factor === 'Cuota' ? '$' + num(x.tasa) : PCT(x.tasa)}`).concat(k.ret.map(x => `Ret. ${IMP_TXT[x.imp]} ${PCT(x.tasa)}`));
-    return `<td class="small"><button class="link" data-a="taxGo">${esc(t.join(' · ') || 'Sin impuestos')}</button></td>`;
+    return `<td class="small"><button class="link" data-a="taxGo">${t.length ? t.map(x => { const k = x.lastIndexOf(' '); return `<span class="tx"><span>${esc(x.slice(0, k))}</span> <span>${esc(x.slice(k + 1))}</span></span>`; }).join('<span class="sep"> · </span>') : 'Sin impuestos'}</button></td>`;
   });
 };
 

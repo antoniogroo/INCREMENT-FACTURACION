@@ -17,7 +17,7 @@ function marcaAgua(P) {
 async function vistaPreviaFactura() {
   const d = S.draft; if (!d) return;
   const v = validar(d, EM());
-  openModal(`<header class="mh"><div><p class="eyebrow">Vista previa · aún no se emite</p><h3>${esc(lbl(CAT.tipo, d.tipo))}${d.cp ? ' + Carta Porte' : ''} ${esc(d.serie)}${esc(d.folio)}</h3></div><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+  openModal(`<header class="mh"><div><h3>${esc(lbl(CAT.tipo, d.tipo))}${d.cp ? ' + Carta Porte' : ''} ${esc(d.serie)}${esc(d.folio)}</h3><p class="hsub">Vista previa · aún no se emite</p></div><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
   ${v.E.length ? `<div class="alert warn"><span>Faltan ${v.E.length} ${v.E.length === 1 ? 'dato' : 'datos'} por corregir antes de emitir. La vista previa muestra lo capturado hasta ahora.</span></div>` : ''}
   <div class="pdfpages" id="pdfpages"><p class="muted">Generando vista previa…</p></div>
   <footer class="mf"><button class="btn ghost" data-a="close">Seguir editando</button><button class="btn ghost" data-a="prevDescargar">Descargar vista previa</button>${v.E.length ? '' : '<button class="btn" data-a="review">Revisar y emitir</button>'}</footer>`, true);

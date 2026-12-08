@@ -231,7 +231,7 @@ async function bovZip(docs, op, prog) {
 let FIEL_TMP = null;
 function abrirFiel() {
   const em = EM(); FIEL_TMP = {cer: null, key: null, info: null};
-  openModal(`<header class="mh"><div><p class="eyebrow">${esc(em.rfc)} · ${esc(em.nombre)}</p><h3>e.firma para la descarga masiva del SAT</h3></div><button class="x" data-a="fielCerrar" aria-label="Cerrar">×</button></header>
+  openModal(`<header class="mh"><div><h3>e.firma para la descarga masiva del SAT</h3><p class="hsub">${esc(em.rfc)} · ${esc(em.nombre)}</p></div><button class="x" data-a="fielCerrar" aria-label="Cerrar">${IC.x}</button></header>
   <div class="alert warn"><span>La <b>e.firma</b> es tu firma legal ante el SAT: con ella se pueden hacer trámites a tu nombre. Folia no la guarda: se envía una sola vez a <b>Facturapi</b>, que la usa solo para descargar tus CFDI del SAT. Puedes revocarla en el SAT cuando quieras.</span></div>
   <div class="grid2">
     <div class="fld"><label for="fiel_cer">Certificado de la e.firma (.cer)</label><input type="file" id="fiel_cer" accept=".cer" data-a2="fielCer"></div>
@@ -282,7 +282,7 @@ VIEWS.boveda = () => {
   const sel = (id, campo, lista) => `<select id="${id}" data-bf="${campo}">${lista.map(([v, t]) => `<option value="${esc(v)}"${f[campo] === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
   const pag = B.pag || 0, vis = docs.slice(pag * 200, pag * 200 + 200), cols = B.cols || COLS_DEF;
   const plant = (S.user.bovPlantillas || []);
-  return `<header class="ph"><div><p class="eyebrow">${esc(em.rfc)} · emitidos y recibidos</p><h1>Bóveda de XML</h1></div>${B.docs.length ? '<button class="btn ghost" data-a="bovVaciar">Vaciar bóveda</button>' : ''}</header>
+  return `<header class="ph"><div><h1>Bóveda de XML</h1><p class="hsub">${esc(em.rfc)} · emitidos y recibidos</p></div>${B.docs.length ? '<button class="btn ghost" data-a="bovVaciar">Vaciar bóveda</button>' : ''}</header>
   <section class="card"><h2><span class="n">1</span>Reúne tus XML</h2>
     <div class="grid3">
       <div><h3 class="sub">De Folia</h3><p class="muted small">Lo que emitiste aquí con timbre real.</p><button class="btn ghost" data-a="bovFolia">Agregar mis comprobantes</button></div>

@@ -7,7 +7,7 @@ VIEWS.comprobantes = () => {
     .filter(c => !f.estado || (f.estado === 'PPD' ? c.metodo === 'PPD' && c.saldo > 0.009 && c.estado !== 'Cancelado' : c.estado === f.estado))
     .filter(c => !q || [c.serie + c.folio, c.uuid, c.receptor.rfc, c.receptor.nombre, f2(c.total)].join(' ').toLowerCase().includes(q))
     .sort((a, b) => b.fecha.localeCompare(a.fecha));
-  return `<header class="ph"><div><p class="eyebrow">Base de datos de CFDI</p><h1>Comprobantes</h1></div><button class="btn ghost" data-a="exportCSV">Exportar a CSV</button></header>
+  return `<header class="ph"><div><h1>Comprobantes</h1><p class="hsub">Base de datos de CFDI</p></div><button class="btn ghost" data-a="exportCSV">Exportar a CSV</button></header>
   <div class="filters"><div class="fld grow"><label for="fq">Buscar</label><input id="fq" data-f="q" value="${esc(f.q)}" placeholder="Folio, UUID, RFC, cliente o monto"></div>
   <div class="fld"><label for="ft">Tipo</label><select id="ft" data-f="tipo">${opts([['I', 'Ingreso'], ['E', 'Egreso'], ['T', 'Traslado'], ['P', 'Pago'], ['R', 'Retenciones'], ['CP', 'Con Carta Porte']], f.tipo, false, 'Todos')}</select></div>
   <div class="fld"><label for="fe">Estado</label><select id="fe" data-f="estado">${opts([['Vigente', 'Vigentes'], ['Cancelado', 'Cancelados'], ['PPD', 'Por cobrar (PPD)']], f.estado, false, 'Todos')}</select></div></div>
@@ -18,7 +18,7 @@ VIEWS.comprobantes = () => {
 function verCFDI(id, tab = 'res') {
   const c = S.cfdis.find(x => x.id === id); if (!c) return;
   const rel = S.cfdis.filter(x => (x.pagosDe || []).some(p => p.id === c.id));
-  openModal(`<header class="mh"><div><p class="eyebrow">${esc(tipoNombre(c))} · ${esc(c.serie)}${esc(c.folio)}</p><h3 class="mono uuid">${esc(c.uuid)}</h3></div><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+  openModal(`<header class="mh"><div><h3 class="mono uuid">${esc(c.uuid)}</h3><p class="hsub">${esc(tipoNombre(c))} · ${esc(c.serie)}${esc(c.folio)}</p></div><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
   <div class="seg"><button class="${tab === 'res' ? 'on' : ''}" data-a="ver" data-id="${c.id}" data-tab="res">Resumen</button><button class="${tab === 'xml' ? 'on' : ''}" data-a="ver" data-id="${c.id}" data-tab="xml">XML</button></div>
   ${tab === 'xml' ? `<pre class="xml" id="xmlpre">${esc(c.xml)}</pre>` : `<div class="revgrid">
     <div><p class="eyebrow">Receptor</p><p><b>${esc(c.receptor.nombre)}</b><br><span class="mono">${esc(c.receptor.rfc)}</span>${c.receptor.uso ? ' · Uso ' + esc(c.receptor.uso) : ''}</p></div>
@@ -44,7 +44,7 @@ function cancelar(id) {
   const pagosVig = (c.pagos || []).some(p => { const pc = S.cfdis.find(x => x.uuid === p.uuid); return pc && pc.estado !== 'Cancelado'; });
   const sinAcept = c.total <= 1000 || ['E', 'T', 'P'].includes(c.tipo) || rfcTipo(c.receptor.rfc) === 'PG' || rfcTipo(c.receptor.rfc) === 'EXT';
   const blocked = vencido ? `El plazo para cancelar este CFDI venció el ${fmtDate(lim)} (fecha límite de tu declaración anual del ejercicio en que se emitió).` : pagosVig ? 'Esta factura tiene complementos de pago vigentes. Cancela primero esos complementos.' : '';
-  openModal(`<header class="mh"><h3>Cancelar ${esc(c.serie)}${esc(c.folio)}</h3><button class="x" data-a="close" aria-label="Cerrar">×</button></header>
+  openModal(`<header class="mh"><h3>Cancelar ${esc(c.serie)}${esc(c.folio)}</h3><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header>
   ${blocked ? `<div class="alert bad"><span>${esc(blocked)}</span></div><p class="muted small">Fundamento: CFF art. 29-A, reforma 2026.</p><footer class="mf"><button class="btn ghost" data-a="close">Entendido</button></footer>` : `
   <div class="fld"><label for="cmot">Motivo de cancelación</label><select id="cmot" data-a2="cmot">${opts(CAT.motivoCancel, '02')}</select></div>
   <div class="fld" id="csustw" hidden><label for="csust">Folio fiscal del CFDI que lo sustituye</label><select id="csust">${opts(S.cfdis.filter(x => x.id !== c.id && x.tipo === c.tipo && x.estado !== 'Cancelado' && x.receptor.rfc === c.receptor.rfc).map(x => [x.uuid, `${x.serie}${x.folio} · ${x.uuid.slice(0, 8)}… · ${money(x.total)}`]), '', false, 'Selecciona el CFDI sustituto…')}</select><small>Con motivo 01 primero emite el CFDI correcto relacionado con tipo 04 (sustitución).</small></div>
@@ -61,7 +61,7 @@ VIEWS.pagos = () => {
   const all = pendientes(), clientes = [...new Map(all.map(c => [c.receptor.rfc, c.receptor.nombre])).entries()];
   const list = P.rfc ? pendientes(P.rfc) : [];
   const moneda = list[0] ? list[0].moneda : 'MXN';
-  return `<header class="ph"><div><p class="eyebrow">Complemento para recepción de pagos 2.0</p><h1>Registrar un pago recibido</h1></div></header>
+  return `<header class="ph"><div><h1>Registrar un pago recibido</h1><p class="hsub">Complemento para recepción de pagos 2.0</p></div></header>
   <div class="editor"><div class="ecol">
   <section class="card"><h2><span class="n">1</span>¿Quién te pagó?</h2>
   ${clientes.length ? `<div class="fld"><label for="pcli">Cliente con facturas PPD pendientes</label><select id="pcli" data-a2="pagoCli">${opts(clientes.map(([r, n]) => [r, `${r} · ${n} · ${all.filter(c => c.receptor.rfc === r).length} facturas`]), P.rfc, false, 'Selecciona el cliente…')}</select></div>`
@@ -168,7 +168,7 @@ function recalcRet(R) { if (!R.auto) return; const p = RET_PRESETS[R.cve]; const
 VIEWS.retenciones = () => {
   const R = S.ret || (S.ret = newRet());
   const p = RET_PRESETS[R.cve];
-  return `<header class="ph"><div><p class="eyebrow">CFDI de retenciones e información de pagos 2.0</p><h1>Constancia de retenciones</h1></div></header>
+  return `<header class="ph"><div><h1>Constancia de retenciones</h1><p class="hsub">CFDI de retenciones e información de pagos 2.0</p></div></header>
   <div class="editor"><div class="ecol">
   <section class="card"><h2><span class="n">1</span>¿Qué retuviste?</h2>
   <div class="quick small">${Object.entries(RET_PRESETS).map(([k, v]) => `<button class="qcard ${R.cve === k ? 'on' : ''}" data-a="retPreset" data-k="${k}"><b>${esc(v.t)}</b><em>${v.imps.map(i => (i[0] === '001' ? 'ISR ' : 'IVA ') + r2(i[1] * 100) + '%').join(' + ')}</em></button>`).join('')}</div>
@@ -190,7 +190,7 @@ VIEWS.retenciones = () => {
   <div class="row wrap"><button class="btn ghost sm" data-a="retAdd">Agregar impuesto</button>${R.auto ? '<button class="btn ghost sm" data-a="retManual">Editar a mano</button>' : '<button class="btn ghost sm" data-a="retAuto">Volver al cálculo automático</button>'}</div>
   </section></div><aside class="eside"><div class="sticky" id="rside">${retSide()}</div></aside></div>`;
 };
-function retImpsHTML(R) { return R.imps.map((m, i) => `<tr><td><select data-ri="${i}.imp" ${R.auto ? 'disabled' : ''} aria-label="Impuesto">${opts(CAT.impuesto, m.imp, false)}</select></td><td class="n"><input class="mono num" data-ri="${i}.base" value="${esc(m.base)}" ${R.auto ? 'disabled' : ''} aria-label="Base"></td><td class="n"><input class="mono num" data-ri="${i}.monto" value="${esc(m.monto)}" ${R.auto ? 'disabled' : ''} aria-label="Monto"></td><td><select data-ri="${i}.tipo" aria-label="Tipo de pago">${opts(CAT.tipoPagoRet, m.tipo, true)}</select></td><td>${R.auto ? '' : `<button class="x" data-a="retDel" data-i="${i}" aria-label="Quitar">×</button>`}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Captura el monto de la operación para calcular.</td></tr>'; }
+function retImpsHTML(R) { return R.imps.map((m, i) => `<tr><td><select data-ri="${i}.imp" ${R.auto ? 'disabled' : ''} aria-label="Impuesto">${opts(CAT.impuesto, m.imp, false)}</select></td><td class="n"><input class="mono num" data-ri="${i}.base" value="${esc(m.base)}" ${R.auto ? 'disabled' : ''} aria-label="Base"></td><td class="n"><input class="mono num" data-ri="${i}.monto" value="${esc(m.monto)}" ${R.auto ? 'disabled' : ''} aria-label="Monto"></td><td><select data-ri="${i}.tipo" aria-label="Tipo de pago">${opts(CAT.tipoPagoRet, m.tipo, true)}</select></td><td>${R.auto ? '' : `<button class="x" data-a="retDel" data-i="${i}" aria-label="Quitar">${IC.x}</button>`}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Captura el monto de la operación para calcular.</td></tr>'; }
 function validarRet(R) {
   const E = []; const em = EM();
   if (!rfcTipo(R.rfc) || rfcTipo(R.rfc) === 'PG') E.push('RFC del receptor inválido.');
@@ -268,22 +268,22 @@ function tablaRec(coll, cols, empty) {
   const rows = S[COLL[coll]];
   return rows.length ? `<div class="tw"><table><thead><tr>${cols.map(c => `<th>${c[1]}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map(r => `<tr>${cols.map(c => `<td class="${c[2] || ''}">${esc(typeof c[0] === 'function' ? c[0](r) : r[c[0]])}</td>`).join('')}<td class="acts"><button class="btn sm ghost" data-a="edit" data-c="${coll}" data-id="${r.id}">Editar</button><button class="btn sm ghost" data-a="del" data-c="${coll}" data-id="${r.id}">Borrar</button></td></tr>`).join('')}</tbody></table></div>` : `<p class="empty">${empty}</p>`;
 }
-VIEWS.clientes = () => `<header class="ph"><div><p class="eyebrow">Base de datos de receptores</p><h1>Clientes</h1></div><button class="btn" data-a="edit" data-c="cliente">Agregar cliente</button></header>
+VIEWS.clientes = () => `<header class="ph"><div><h1>Clientes</h1><p class="hsub">Base de datos de receptores</p></div><button class="btn" data-a="edit" data-c="cliente">Agregar cliente</button></header>
   <p class="muted">Guarda los datos tal como aparecen en la Constancia de Situación Fiscal de cada cliente. Al facturar, se llenan solos y se aplica su situación fiscal habitual.</p>
   ${tablaRec('cliente', [['rfc', 'RFC', 'mono'], ['nombre', 'Nombre'], [r => r.regimen + ' · ' + lbl(CAT.regimen, r.regimen), 'Régimen'], ['cp', 'CP', 'mono'], [r => r.preset ? PRESETS[r.preset].t : '', 'Situación habitual']], 'Aún no tienes clientes. Agrega uno o guárdalo al emitir tu primera factura.')}`;
-VIEWS.productos = () => `<header class="ph"><div><p class="eyebrow">Catálogo propio y catálogo SAT</p><h1>Productos y catálogo</h1></div><button class="btn" data-a="edit" data-c="producto">Agregar producto</button></header>
+VIEWS.productos = () => `<header class="ph"><div><h1>Productos y catálogo</h1><p class="hsub">Catálogo propio y catálogo SAT</p></div><button class="btn" data-a="edit" data-c="producto">Agregar producto</button></header>
   ${tablaRec('producto', [['clave', 'Clave SAT', 'mono'], ['descripcion', 'Descripción'], ['unidad', 'Unidad', 'mono'], [r => money(num(r.precio)), 'Precio', 'n']], 'Registra los productos o servicios que facturas seguido y agrégalos a una factura con un clic.')}
   <section class="block"><div class="bh"><h2>Catálogo c_ClaveProdServ</h2><button class="btn ghost sm" data-a="openCat">Buscar en el catálogo</button></div>
   <p class="muted">Incluimos ${PRODSERV.length} claves frecuentes. Para tener las más de 50 mil claves vigentes en 2026, descarga el catálogo de CFDI 4.0 desde el portal del SAT, guarda la hoja c_ClaveProdServ como CSV e impórtala aquí. Se guarda en tu base de datos.</p>
   <div class="row wrap"><label class="btn ghost" for="catfile">Importar catálogo oficial (CSV)</label><input type="file" id="catfile" accept=".csv,.txt" hidden data-a2="importCat">
   ${S.catImport.length ? `${chip(S.catImport.length.toLocaleString('es-MX') + ' claves importadas', 'ok')}<button class="btn sm ghost" data-a="clearCat">Quitar catálogo importado</button>` : ''}</div></section>`;
-VIEWS.flota = () => `<header class="ph"><div><p class="eyebrow">Base de datos para Carta Porte</p><h1>Flota y rutas</h1></div><button class="btn" data-a="go" data-v="cartaporte">Nueva Carta Porte</button></header>
+VIEWS.flota = () => `<header class="ph"><div><h1>Flota y rutas</h1><p class="hsub">Base de datos para Carta Porte</p></div><button class="btn" data-a="go" data-v="cartaporte">Nueva Carta Porte</button></header>
   <section class="block"><div class="bh"><h2>Vehículos</h2><button class="btn ghost sm" data-a="edit" data-c="vehiculo">Agregar vehículo</button></div>${tablaRec('vehiculo', [['alias', 'Vehículo'], ['config', 'Config.', 'mono'], ['placa', 'Placa', 'mono'], ['perm', 'Permiso', 'mono'], ['poliza', 'Póliza', 'mono']], 'Registra tractos y camiones con su permiso SCT y seguro para no capturarlos en cada viaje.')}</section>
   <section class="block"><div class="bh"><h2>Operadores</h2><button class="btn ghost sm" data-a="edit" data-c="operador">Agregar operador</button></div>${tablaRec('operador', [['nombre', 'Nombre'], ['rfc', 'RFC', 'mono'], ['licencia', 'Licencia', 'mono']], 'Agrega a tus operadores con su licencia federal.')}</section>
   <section class="block"><div class="bh"><h2>Ubicaciones frecuentes</h2><button class="btn ghost sm" data-a="edit" data-c="ubicacion">Agregar ubicación</button></div>${tablaRec('ubicacion', [['alias', 'Lugar'], ['rfc', 'RFC', 'mono'], ['cp', 'CP', 'mono'], [r => lbl(CAT.estados, r.estado), 'Estado']], 'Guarda bodegas, plantas y clientes a los que entregas.')}</section>`;
 
 /* ============ GUÍA ============ */
-VIEWS.guia = () => `<header class="ph"><div><p class="eyebrow">Marco legal vigente en 2026</p><h1>Guía y fundamentos</h1></div><button class="btn ghost" data-a="traductor">Traducir un error del PAC</button></header>
+VIEWS.guia = () => `<header class="ph"><div><h1>Guía y fundamentos</h1><p class="hsub">Marco legal vigente en 2026</p></div><button class="btn ghost" data-a="traductor">Traducir un error del PAC</button></header>
   <section class="block"><h2>¿Qué comprobante necesito?</h2><div class="quick">${QUICK.map((q, i) => `<button class="qcard" data-a="quick" data-i="${i}"><b>${q[0]}</b><span>${q[1]}</span></button>`).join('')}</div></section>
   <section class="block"><h2>Reglas que el sistema revisa por ti</h2><div class="tw"><table class="legal"><thead><tr><th>Tema</th><th>Regla</th><th>Fundamento</th></tr></thead><tbody>
   ${[
@@ -314,7 +314,7 @@ const EM_FIELDS = () => [
   {k: 'serieI', l: 'Serie para facturas', ph: 'A'}, {k: 'serieP', l: 'Serie para pagos', ph: 'P'},
   {k: 'frontera', l: 'Estoy inscrito en el padrón de beneficiarios de la región fronteriza (IVA 8%)', t: 'check', wide: 1}
 ];
-VIEWS.perfil = () => `<header class="ph"><div><p class="eyebrow">Cuenta de ${esc(S.user.email)}</p><h1>Perfil fiscal</h1></div><button class="btn" data-a="addEm">Agregar emisor</button></header>
+VIEWS.perfil = () => `<header class="ph"><div><h1>Perfil fiscal</h1><p class="hsub">Cuenta de ${esc(S.user.email)}</p></div><button class="btn" data-a="addEm">Agregar emisor</button></header>
   ${!S.emisores.length ? '<div class="alert info"><span>Para empezar, agrega los datos fiscales de quien emite las facturas. Si eres contador, agrega un emisor por cada cliente que atiendes y cambia entre ellos desde el menú.</span></div>' : ''}
   <div class="emgrid">${S.emisores.map(e => `<article class="emcard${EM() && e.id === EM().id ? ' on' : ''}"><p class="eyebrow mono">${esc(e.rfc)}</p><h3>${esc(e.nombre)}</h3><p class="small">Régimen ${esc(e.regimen)} · ${esc(lbl(CAT.regimen, e.regimen))}<br>CP ${esc(e.cp)}${e.frontera ? ' · IVA 8% frontera' : ''}</p>
   <p class="small">${e.csdNo ? `CSD <span class="mono">${esc(e.csdNo)}</span>${e.csdVence ? ' · vence ' + fmtDate(e.csdVence) : ''}` : chip('Sin CSD registrado', 'warn')}</p>

@@ -42,7 +42,7 @@ let CSD_TMP = null;   // solo durante el formulario; se borra al cerrar
 function abrirCSD() {
   const em = EM(); if (!em) return;
   CSD_TMP = {cer: null, key: null, info: null};
-  openModal(`<header class="mh"><div><p class="eyebrow">${esc(em.rfc)} · ${esc(em.nombre)}</p><h3>Certificado de sello digital (CSD)</h3></div><button class="x" data-a="csdCerrar" aria-label="Cerrar">×</button></header>
+  openModal(`<header class="mh"><div><h3>Certificado de sello digital (CSD)</h3><p class="hsub">${esc(em.rfc)} · ${esc(em.nombre)}</p></div><button class="x" data-a="csdCerrar" aria-label="Cerrar">${IC.x}</button></header>
   <div class="note small">Usa el <b>CSD</b> (sello digital), no tu e.firma. Tus archivos y la contraseña se envían cifrados <b>directo a la bóveda del PAC</b> (${esc(pacNombre())}) para sellar tus facturas. Folia no los guarda en tu navegador ni en su base de datos, y nadie más puede timbrar con ellos.</div>
   <div class="grid2">
     <div class="fld"><label for="csd_cer">Certificado (.cer)</label><input type="file" id="csd_cer" accept=".cer" data-a2="csdCer"></div>
