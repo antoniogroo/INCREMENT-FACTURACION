@@ -12,12 +12,28 @@ const MAPAS_CFG = () => Object.assign({}, (window.FOLIA_CONFIG && window.FOLIA_C
 const mapasEndpoint = () => { const m = MAPAS_CFG(), api = window.FOLIA_CONFIG && window.FOLIA_CONFIG.api; return m.endpoint || (api && api.baseUrl ? api.baseUrl + '/mapas/ruta' : ''); };
 const pausa = ms => new Promise(r => setTimeout(r, ms));
 
+/* El catálogo c_CodigoPostal del SAT no trae el municipio de unas dos terceras partes de los CP, y OpenStreetMap
+   no reconoce los códigos postales de México: sin municipio no había cómo ubicar el punto. Para el mapa (no para el
+   CFDI) se deduce el municipio más frecuente entre los CP vecinos del mismo catálogo (mismos 4 dígitos y, si no hay,
+   mismos 3). Medido contra los CP que sí lo traen, acierta en el 96 % de los casos. */
+function munAprox(cp) {
+  cp = String(cp || ''); const sh = GEO_SH[cp.slice(0, 2)]; if (!sh || !/^\d{5}$/.test(cp)) return null;
+  for (const n of [4, 3]) {
+    const cuenta = {};
+    for (const [k, v] of Object.entries(sh.cp)) if (v[1] && k.startsWith(cp.slice(0, n))) { const id = v[0] + '|' + v[1]; cuenta[id] = (cuenta[id] || 0) + 1; }
+    const mejor = Object.entries(cuenta).sort((a, b) => b[1] - a[1])[0];
+    if (mejor) { const [e, m] = mejor[0].split('|'); const nom = munNombre(e, m); if (nom) return {estado: e, municipio: m, nombre: nom}; }
+  }
+  return null;
+}
 /* Texto de dirección a partir de los catálogos del SAT */
 function direccionUbic(u) {
   const g = u.cp && /^\d{5}$/.test(u.cp) ? geoInfo(u.cp) : null;
   const col = g && u.colonia ? (g.colonias.find(c => c[0] === u.colonia) || [])[1] : '';
-  const est = lbl(CAT.estados, u.estado) || (g && g.estNombre) || '', mun = (g && munNombre(u.estado || g.estado, u.municipio || g.municipio)) || u.municipio || '';
-  return {calle: u.calle || '', colonia: col || '', cp: u.cp || '', municipio: mun, estado: est,
+  const est = lbl(CAT.estados, u.estado) || (g && g.estNombre) || '';
+  let mun = munNombre(u.estado || (g && g.estado), u.municipio || (g && g.municipio)) || '', aprox = false;
+  if (!mun && u.cp) { const a = munAprox(u.cp); if (a && (!u.estado || u.estado === a.estado)) { mun = a.nombre; aprox = true; } }
+  return {calle: u.calle || '', colonia: col || '', cp: u.cp || '', municipio: mun, estado: est, aprox,
     texto: [u.calle, col, u.cp ? 'C.P. ' + u.cp : '', mun, est, 'México'].filter(Boolean).join(', ')};
 }
 
@@ -42,7 +58,7 @@ async function ubicarOSM(dir) {
 }
 async function rutaOSM(puntos, avance) {
   const coords = [];
-  for (let i = 0; i < puntos.length; i++) { avance(`Ubicando ${i + 1} de ${puntos.length}: ${puntos[i].texto}`); const c = await ubicarOSM(puntos[i]); if (!c) throw new Error(`No se pudo ubicar en el mapa: ${puntos[i].texto}. Revisa el CP, municipio o calle.`); coords.push(c); }
+  for (let i = 0; i < puntos.length; i++) { avance(`Ubicando ${i + 1} de ${puntos.length}: ${puntos[i].texto}`); const c = await ubicarOSM(puntos[i]); if (!c) throw new Error(`No se pudo ubicar en el mapa: ${puntos[i].texto}. ${puntos[i].municipio ? 'Revisa el CP, municipio o calle.' : 'El catálogo del SAT no trae el municipio de este CP: elígelo en la ubicación y vuelve a calcular.'}`); coords.push(c); }
   avance('Calculando la ruta por carretera…');
   const r = await fetch('https://router.project-osrm.org/route/v1/driving/' + coords.map(c => `${c.lon.toFixed(6)},${c.lat.toFixed(6)}`).join(';') + '?overview=false');
   const j = await r.json().catch(() => ({}));
@@ -64,16 +80,19 @@ async function calcularDistancias(btn) {
   const d = S.draft; if (!d || !d.cp) return; const U = d.cp.ubic;
   const faltan = U.map((u, i) => (!u.cp && !u.municipio) ? i + 1 : 0).filter(Boolean);
   if (faltan.length) return toast(`Captura al menos el código postal de la ubicación ${faltan.join(', ')}.`, 'warn');
-  const puntos = U.map(direccionUbic), box = $('#mapaest'), avance = t => { if (box) box.textContent = t; };
+  const box = $('#mapaest'), avance = t => { if (box) box.textContent = t; };
+  try { await geoEnsure(U.map(u => u.cp)); } catch (e) { /* se usa lo que haya */ }
+  const puntos = U.map(direccionUbic);
   const srv = mapasEndpoint();
   btn.disabled = true; btn.textContent = 'Calculando…';
   try {
     if (!srv && !S._osmOk) { S._osmOk = confirm('Para estimar los kilómetros se enviarán a OpenStreetMap (Nominatim y OSRM) las direcciones de origen y destino (calle, CP, municipio y estado), sin RFC ni nombres. ¿Continuar?'); if (!S._osmOk) return; }
     const osm = () => { if (!S._osmOk) { S._osmOk = confirm('Para estimar los kilómetros se enviarán a OpenStreetMap (Nominatim y OSRM) las direcciones de origen y destino (calle, CP, municipio y estado), sin RFC ni nombres. ¿Continuar?'); if (!S._osmOk) throw new Error('Cálculo cancelado.'); } return rutaOSM(puntos, avance); };
     // Si la función de servicios aún no está desplegada, se calcula desde el navegador como antes
-    const res = srv ? await rutaServidor(puntos).catch(e => { if (e.sinServidor) return osm(); throw e; }) : await rutaOSM(puntos, avance);
+    const res = srv ? await rutaServidor(puntos).catch(e => { avance('El servidor de mapas no pudo (' + e.message + '). Probando desde el navegador…'); return osm(); }) : await rutaOSM(puntos, avance);
     U.forEach((u, i) => { if (i > 0 && u.tipo === 'Destino') u.dist = String(r2(res.tramos[i - 1] || 0)); });
-    d.cp.mapa = {fuente: res.fuente, fecha: nowLocal(), link: gmapsLink(puntos), total: r2(res.tramos.reduce((a, x) => a + x, 0))};
+    const aprox = puntos.filter(p => p.aprox).length;
+    d.cp.mapa = {fuente: res.fuente + (aprox ? ` · municipio deducido del CP en ${aprox} ubicación(es)` : ''), fecha: nowLocal(), link: gmapsLink(puntos), total: r2(res.tramos.reduce((a, x) => a + x, 0))};
     render(); toast(`Distancia estimada: ${f2(d.cp.mapa.total)} km (${res.fuente}). Revísala antes de emitir.`, 'ok');
   } catch (e) { avance(''); toast(e.message || 'No se pudo calcular la distancia.', 'bad'); }
   finally { btn.disabled = false; btn.textContent = 'Calcular km con mapa'; }

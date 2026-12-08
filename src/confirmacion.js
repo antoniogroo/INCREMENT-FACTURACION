@@ -8,9 +8,10 @@
 let ESPERA = null;
 
 async function entrarConServidor(email, nombre, keep) {
-  const id = 'acct~' + (await sha256(email)).slice(0, 24);
+  const id = await acctDe(email);
   let u = await Store.get(id);
   if (!u) { u = {id, acct: id, coll: 'acct', email, nombre: nombre || email.split('@')[0], creado: nowLocal(), activeEmisor: ''}; await Store.put(id, u); }
+  else if (u.email !== email) { u.email = email; await Store.put(id, u); }
   await login(id, u, keep);
 }
 

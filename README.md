@@ -126,3 +126,11 @@ Los catálogos del SAT son de **solo lectura**: se consultan y se descargan en C
 - Sin backend, la contraseña se guarda con sal y SHA-256 en el propio navegador: protege contra miradas casuales, no contra alguien con acceso al equipo.
 - Con un backend compartido, usa siempre la autenticación del servidor (`FOLIA_CONFIG.auth`), como en las opciones A y B.
 - La *anon key* de Supabase es pública por diseño; la protección real son las políticas RLS de `schema.sql`. Nunca pongas la *service_role key* en `folia.config.js`.
+
+## Configuración y cuenta
+
+**Configuración** (menú lateral) reúne Mi cuenta, Perfil fiscal (emisores y Constancia de Situación Fiscal), Certificados y timbrado, Logo y diseño del PDF, Preferencias y Datos y respaldo.
+
+- **Cambio de correo (Supabase Auth):** Folia llama a `auth.updateUser({email})` y Supabase envía el enlace de verificación. Supabase no permite dos usuarios con el mismo correo. Con *Authentication → Providers → Email → Secure email change* activo (predeterminado) se pide confirmar en el correo anterior y en el nuevo. La dirección de la página debe estar en *Authentication → URL Configuration → Redirect URLs* (la misma que ya usa la confirmación de registro).
+- **Los datos no dependen del correo:** cada cuenta guarda su identificador (`folia_acct`) en los datos del usuario de Supabase, así que al cambiar el correo se abren las mismas facturas.
+- **Constancia de Situación Fiscal:** se lee en el navegador con pdf.js; solo se guardan los datos leídos en el emisor, no el PDF.

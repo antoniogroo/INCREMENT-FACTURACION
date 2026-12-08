@@ -103,9 +103,11 @@ function viewAuth(mode = 'login', msg = '') {
       // El servidor valida la contraseña; aquí solo se crea o se lee el perfil de la cuenta
       if (mode === 'signup') { const nombre = $('#a_nombre').value.trim(); if (!nombre) return fail('Escribe tu nombre.'); await AuthHooks.signUp({email, password: pass, nombre}); }
       else await AuthHooks.signIn({email, password: pass});
-      let u = await Store.get(id);
-      if (!u) { u = {id, acct: id, coll: 'acct', email, nombre: mode === 'signup' ? $('#a_nombre').value.trim() : email.split('@')[0], creado: nowLocal(), activeEmisor: ''}; await Store.put(id, u); }
-      await login(id, u, keep); if (mode === 'signup') toast('Cuenta creada. Ahora configura tu perfil fiscal.', 'ok');
+      const idS = await acctDe(email);
+      let u = await Store.get(idS);
+      if (!u) { u = {id: idS, acct: idS, coll: 'acct', email, nombre: mode === 'signup' ? $('#a_nombre').value.trim() : email.split('@')[0], creado: nowLocal(), activeEmisor: ''}; await Store.put(idS, u); }
+      else if (u.email !== email) { u.email = email; await Store.put(idS, u); }
+      await login(idS, u, keep); if (mode === 'signup') toast('Cuenta creada. Ahora configura tu perfil fiscal.', 'ok');
       return;
     }
     const ex = await Store.get(id);
@@ -121,6 +123,12 @@ function viewAuth(mode = 'login', msg = '') {
     } catch (e) { if (e && e.pendiente && AuthHooks && typeof esperarConfirmacion === 'function') return esperarConfirmacion({email, password: pass, keep, nombre: mode === 'signup' ? ($('#a_nombre') || {}).value || '' : '', registro: mode === 'signup'}); fail(e && e.message ? e.message : 'No se pudo conectar. Revisa tu conexión e inténtalo de nuevo.'); }
     finally { if (btn && btn.isConnected) btn.disabled = false; }
   });
+}
+/* Identificador de los documentos de la cuenta. Con servidor de cuentas se lee de la cuenta (no cambia aunque cambie el
+   correo); sin él, sale del correo como siempre. */
+async function acctDe(email) {
+  if (AuthHooks && AuthHooks.cuenta) { try { const c = await AuthHooks.cuenta(); if (c && c.acct) return c.acct; } catch (e) { /* se usa el del correo */ } }
+  return 'acct~' + (await sha256(email)).slice(0, 24);
 }
 async function login(id, u, keep) {
   S.acct = id; S.user = u; if (keep) session.set(id);
