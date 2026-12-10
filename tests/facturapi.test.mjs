@@ -94,7 +94,7 @@ const deps = {
   getUser: async jwt => ({tokA: {id: 'A'}, tokB: {id: 'B'}})[jwt] || null,
   db: {
     csd: {list: async (o, a) => filas.csd.filter(r => r.owner === o && r.ambiente === a), otros: async (o, rfc) => filas.csd.filter(r => r.rfc === rfc && r.owner !== o).length, borrar: async (o, rfc) => { filas.csd = filas.csd.filter(r => !(r.owner === o && r.rfc === rfc)); }, upsert: async r => { filas.csd = filas.csd.filter(x => !(x.owner === r.owner && x.rfc === r.rfc && x.ambiente === r.ambiente)).concat([r]); }},
-    timbres: {insert: async r => filas.timbres.push(r), get: async (o, id) => filas.timbres.find(t => t.owner === o && t.pac_id === id) || null, update: async (o, id, c) => Object.assign(filas.timbres.find(t => t.pac_id === id), c)},
+    timbres: {insert: async r => filas.timbres.push(Object.assign({creado: new Date().toISOString()}, r)), contarDesde: async (o, a, desde) => filas.timbres.filter(t => t.owner === o && t.ambiente === a && t.creado >= desde).length, get: async (o, id) => filas.timbres.find(t => t.owner === o && t.pac_id === id) || null, update: async (o, id, c) => Object.assign(filas.timbres.find(t => t.pac_id === id), c)},
     fiel: {list: async o => filas.fiel.filter(r => r.owner === o), upsert: async r => { filas.fiel = filas.fiel.filter(x => !(x.owner === r.owner && x.rfc === r.rfc)).concat([r]); }, borrar: async (o, rfc) => { filas.fiel = filas.fiel.filter(r => !(r.owner === o && r.rfc === rfc)); }},
     orgs: {get: async (p, rfc) => filas.orgs.find(r => r.proveedor === p && r.rfc === rfc) || null, upsert: async r => { const i = filas.orgs.findIndex(x => x.proveedor === r.proveedor && x.rfc === r.rfc); if (i >= 0) Object.assign(filas.orgs[i], r); else filas.orgs.push(Object.assign({}, r)); }},
   },

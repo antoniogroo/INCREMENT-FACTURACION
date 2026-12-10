@@ -57,6 +57,8 @@ supabase functions deploy pac
 
 `FOLIA_ORIGINS` es el origen exacto de tu página (sin la ruta). Si publicas en otro dominio, agrégalo separado por coma.
 
+**Límite diario:** cada usuario puede timbrar hasta 200 comprobantes por día y ambiente (día de la Ciudad de México). Para cambiarlo: `supabase secrets set FOLIA_LIMITE_TIMBRES_DIA=500` (`0` lo desactiva). Acota el gasto de timbres si alguien roba una sesión.
+
 ### 4. Prueba (sin costo y sin validez fiscal)
 
 1. En Folia, revisa que tu emisor tenga **RFC, razón social sin régimen societario, régimen fiscal y código postal**: con esos datos se registra la organización en Facturapi.

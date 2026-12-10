@@ -58,6 +58,11 @@ const db = {
   },
   timbres: {
     async insert(row: Record<string, unknown>) { const { error } = await admin.from("folia_timbres").insert(row); if (error) throw error; },
+    // Timbres del usuario en un ambiente desde un instante (para el límite diario; usa el índice owner, creado)
+    async contarDesde(owner: string, ambiente: string, desde: string) {
+      const { count, error } = await admin.from("folia_timbres").select("pac_id", { count: "exact", head: true }).eq("owner", owner).eq("ambiente", ambiente).gte("creado", desde);
+      if (error) throw error; return count ?? 0;
+    },
     async get(owner: string, pacId: string) {
       const { data, error } = await admin.from("folia_timbres").select("pac_id, rfc, ambiente, estado").eq("owner", owner).eq("pac_id", pacId).maybeSingle();
       if (error) throw error; return data;

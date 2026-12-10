@@ -91,6 +91,7 @@ function viewAuth(mode = 'login', msg = '') {
       <label class="check" for="a_keep"><input type="checkbox" id="a_keep" checked> Mantener mi sesión iniciada</label>
       <p class="ferr" id="aerr"${msg ? '' : ' hidden'}>${esc(msg)}</p>
       <button class="btn block">${mode === 'signup' ? 'Crear cuenta' : 'Entrar'}</button>
+      <p class="muted small authpriv">${mode === 'signup' ? 'Al crear tu cuenta confirmas que conoces el ' : 'Consulta el '}<a href="privacidad.html" target="_blank" rel="noopener">aviso de privacidad</a>.</p>
     </form>
     <div class="or"><span>o</span></div>
     <button class="btn ghost block" data-a="demo">Explorar con datos de ejemplo</button>
