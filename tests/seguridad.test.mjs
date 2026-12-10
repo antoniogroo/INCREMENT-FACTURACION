@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {manejar} from '../supabase/functions/pac/handler.js';
+import {manejar, inicioDiaMx, limiteDiario} from '../supabase/functions/pac/handler.js';
 import {leerCertificado} from '../supabase/functions/_shared/certsat.js';
 
 const dir = new URL('./fixtures/', import.meta.url);
@@ -30,7 +30,7 @@ const deps = {
   env: {FOLIA_ORIGINS: 'https://app.ejemplo.mx', FACTURAMA_USUARIO: 'u', FACTURAMA_PASSWORD: 'p'}, leerCertificado,
   getUser: async jwt => ({tokA: {id: 'A'}, tokB: {id: 'B'}})[jwt] || null,
   db: {csd: {list: async (o, a) => filas.csd.filter(r => r.owner === o && r.ambiente === a), otros: async (o, rfc) => filas.csd.filter(r => r.rfc === rfc && r.owner !== o).length, borrar: async (o, rfc) => { filas.csd = filas.csd.filter(r => !(r.owner === o && r.rfc === rfc)); }, upsert: async r => { filas.csd = filas.csd.filter(x => !(x.owner === r.owner && x.rfc === r.rfc)).concat([r]); }},
-       timbres: {insert: async r => filas.timbres.push(r), get: async (o, id) => filas.timbres.find(t => t.owner === o && t.pac_id === id) || null, update: async (o, id, c) => Object.assign(filas.timbres.find(t => t.pac_id === id), c)}},
+       timbres: {insert: async r => filas.timbres.push(Object.assign({creado: new Date().toISOString()}, r)), contarDesde: async (o, a, desde) => filas.timbres.filter(t => t.owner === o && t.ambiente === a && t.creado >= desde).length, get: async (o, id) => filas.timbres.find(t => t.owner === o && t.pac_id === id) || null, update: async (o, id, c) => Object.assign(filas.timbres.find(t => t.pac_id === id), c)}},
   fetch: async (url, opt) => {
     assert.equal(opt.headers.Authorization, 'Basic ' + Buffer.from('u:p').toString('base64'));
     assert.ok(url.startsWith('https://apisandbox.facturama.mx/'), 'por omisión usa el ambiente de pruebas');
@@ -75,6 +75,30 @@ await prueba('descarga el PDF del PAC solo al dueño', async () => {
 await prueba('otro usuario no puede cancelar lo ajeno', async () => assert.equal((await pedir({accion: 'cancelar', pacId: 'F1', motivo: '02'}, {jwt: 'tokB'})).status, 404));
 await prueba('motivo 01 exige el UUID sustituto', async () => assert.equal((await pedir({accion: 'cancelar', pacId: 'F1', motivo: '01'})).status, 400));
 await prueba('el dueño cancela', async () => assert.equal((await pedir({accion: 'cancelar', pacId: 'F1', motivo: '02'})).status, 200));
+await prueba('el día del límite empieza a la medianoche de la Ciudad de México', () => {
+  assert.equal(inicioDiaMx(new Date('2026-12-10T05:59:00Z')).toISOString(), '2026-12-09T06:00:00.000Z');
+  assert.equal(inicioDiaMx(new Date('2026-12-10T06:00:00Z')).toISOString(), '2026-12-10T06:00:00.000Z');
+  assert.equal(limiteDiario({}), 200); assert.equal(limiteDiario({FOLIA_LIMITE_TIMBRES_DIA: '0'}), 0); assert.equal(limiteDiario({FOLIA_LIMITE_TIMBRES_DIA: 'x'}), 200);
+});
+await prueba('límite diario: al llegar al tope no se llama al PAC', async () => {
+  const cfdi = {Issuer: {Rfc: 'EKU9003173C9'}, Items: [{}]};
+  filas.timbres.push({owner: 'A', rfc: 'EKU9003173C9', ambiente: 'pruebas', pac_id: 'AYER', creado: new Date(Date.now() - 2 * 86400e3).toISOString()});
+  filas.timbres.push({owner: 'A', rfc: 'EKU9003173C9', ambiente: 'produccion', pac_id: 'PROD', creado: new Date().toISOString()});
+  deps.env.FOLIA_LIMITE_TIMBRES_DIA = '2';
+  // Hoy, en pruebas, A lleva 1 (el de ayer y el de producción no cuentan): el 2.º pasa y el 3.º se rechaza
+  assert.equal((await pedir({accion: 'timbrar', cfdi})).status, 200);
+  const antes = filas.timbres.length, r = await pedir({accion: 'timbrar', cfdi});
+  assert.equal(r.status, 429); assert.match(r.j.error, /límite de 2 timbres/); assert.equal(filas.timbres.length, antes);
+  assert.equal((await pedir({accion: 'retencion', ret: {Issuer: {Rfc: 'EKU9003173C9'}, Receptor: {}, Totales: {ImpRetenidos: []}}})).status, 422, 'retenciones: Facturama las rechaza antes');
+  deps.env.FOLIA_LIMITE_TIMBRES_DIA = '0';
+  assert.equal((await pedir({accion: 'timbrar', cfdi})).status, 200, '0 desactiva el límite');
+  delete deps.env.FOLIA_LIMITE_TIMBRES_DIA;
+});
+await prueba('límite diario: si la base no responde, no se timbra', async () => {
+  const orig = deps.db.timbres.contarDesde; deps.db.timbres.contarDesde = async () => { throw new Error('db caída'); };
+  const r = await pedir({accion: 'timbrar', cfdi: {Issuer: {Rfc: 'EKU9003173C9'}, Items: [{}]}});
+  deps.db.timbres.contarDesde = orig; assert.equal(r.status, 500);
+});
 await prueba('al eliminar el emisor se retira su CSD de Facturama', async () => {
   const r = await pedir({accion: 'csd_borrar', rfc: 'EKU9003173C9'}); assert.equal(r.status, 200); assert.equal(r.j.retirado, true); assert.equal(filas.csd.length, 0);
 });

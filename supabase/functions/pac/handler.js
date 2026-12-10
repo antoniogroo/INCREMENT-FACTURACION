@@ -9,6 +9,8 @@
      Así nadie puede usar el CSD de otro cliente guardado en la misma cuenta del PAC.
    · Solo puede cancelar CFDI que él timbró (tabla folia_timbres).
    · Límites de tamaño, validación de formato, CORS solo para el origen de la aplicación y errores sin datos internos.
+   · Límite de timbres por usuario y día (secreto FOLIA_LIMITE_TIMBRES_DIA, 200 por omisión; 0 lo desactiva), contado en
+     folia_timbres por ambiente y por día de la Ciudad de México. Acota el daño si alguien roba una sesión.
 
    Proveedor: secreto PAC_PROVEEDOR = "facturama" (por omisión) o "facturapi". Ambiente: PAC_AMBIENTE = "pruebas" o
    "produccion" (también se acepta FACTURAMA_AMBIENTE). Detalle en docs/facturacion-real.md.
@@ -20,6 +22,19 @@ import {crearFacturapi} from './facturapi.js';
 const RFC_RE = /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/;
 const MOTIVOS = ['01', '02', '03', '04'];
 const B64_RE = /^[A-Za-z0-9+/=\r\n]+$/;
+export const LIMITE_DIA_OMISION = 200;
+
+/* Inicio del día de hoy en la Ciudad de México (UTC−6 todo el año desde 2022), como instante UTC */
+export function inicioDiaMx(ahora = new Date()) {
+  const mx = new Date(ahora.getTime() - 6 * 3600e3);
+  return new Date(Date.UTC(mx.getUTCFullYear(), mx.getUTCMonth(), mx.getUTCDate()) + 6 * 3600e3);
+}
+export function limiteDiario(env) {
+  const v = String(env.FOLIA_LIMITE_TIMBRES_DIA ?? '').trim();
+  if (v === '') return LIMITE_DIA_OMISION;
+  const n = parseInt(v, 10);
+  return Number.isFinite(n) && n >= 0 ? n : LIMITE_DIA_OMISION;
+}
 
 /* Secretos pegados con espacios, saltos de línea o comillas (frecuente al copiar en Windows): se limpian */
 export const limpiarEnv = env => Object.fromEntries(Object.entries(env || {}).map(([k, v]) => [k, typeof v === 'string' ? v.trim().replace(/^(["'])(.*)\1$/s, '$2').trim() : v]));
@@ -60,6 +75,16 @@ export async function manejar(req, deps) {
   const nombrePac = String(env.PAC_PROVEEDOR || 'facturama').toLowerCase();
   const pac = nombrePac === 'facturapi' ? crearFacturapi({env, deps, ambiente, errorPac}) : crearFacturama({env, deps, ambiente});
   if (!pac) return respuesta(503, {error: 'El timbrado no está configurado en el servidor.'}, ori);
+
+  // Límite de timbres por usuario y día: se revisa ANTES de llamar al PAC (cada timbre cuesta). Si la base no responde,
+  // no se timbra (falla cerrada). Varias solicitudes simultáneas pueden pasarlo por unas cuantas: es un tope de daño,
+  // no un contador exacto.
+  const revisarLimite = async () => {
+    const max = limiteDiario(env); if (!max) return null;
+    const hechos = await deps.db.timbres.contarDesde(user.id, ambiente, inicioDiaMx().toISOString());
+    if (hechos < max) return null;
+    return respuesta(429, {error: `Llegaste al límite de ${max} timbres por día de tu cuenta. Se reinicia a la medianoche (hora del centro de México). Si necesitas más, pide al administrador que suba FOLIA_LIMITE_TIMBRES_DIA.`, limite: max}, ori);
+  };
 
   try {
     switch (body.accion) {
@@ -155,6 +180,7 @@ export async function manejar(req, deps) {
         const rfc = String(cfdi.Issuer.Rfc || '').toUpperCase();
         const propios = await deps.db.csd.list(user.id, ambiente);
         if (!propios.some(c => c.rfc === rfc)) return respuesta(403, {error: `No has cargado el CSD de ${rfc} en este ambiente. Cárgalo en Perfil fiscal.`}, ori);
+        { const tope = await revisarLimite(); if (tope) return tope; }
         const t = await pac.timbrar(cfdi, rfc);
         await deps.db.timbres.insert({owner: user.id, rfc, ambiente, pac_id: t.id, uuid: t.uuid, estado: 'Vigente'});
         return respuesta(200, {id: t.id, uuid: t.uuid, fecha: t.fecha, ambiente, proveedor: pac.nombre, xml: t.xml}, ori);
@@ -167,6 +193,7 @@ export async function manejar(req, deps) {
         const rfc = String(ret.Issuer.Rfc || '').toUpperCase();
         const propios = await deps.db.csd.list(user.id, ambiente);
         if (!propios.some(c => c.rfc === rfc)) return respuesta(403, {error: `No has cargado el CSD de ${rfc} en este ambiente. Cárgalo en Perfil fiscal.`}, ori);
+        { const tope = await revisarLimite(); if (tope) return tope; }
         const t = await pac.retencion(ret, rfc);
         await deps.db.timbres.insert({owner: user.id, rfc, ambiente, pac_id: t.id, uuid: t.uuid, estado: 'Vigente'});
         return respuesta(200, {id: t.id, uuid: t.uuid, fecha: t.fecha, ambiente, proveedor: pac.nombre, xml: t.xml}, ori);

@@ -345,7 +345,11 @@ async function emitirLote(onProg) {
       else if (M.layout === 'rep') rec = await emitirPago(d.P);
       else rec = await emitirRet(d.R);
       out.push({key: d.key, rec});
-    } catch (e) { fails.push({key: d.key, m: e.message || String(e)}); }
+    } catch (e) {
+      fails.push({key: d.key, m: e.message || String(e)});
+      // Límite diario de timbres (429): los siguientes también se rechazarían; se detiene y quedan para mañana
+      if (e.status === 429) { docs.slice(i + 1).forEach(x => fails.push({key: x.key, m: 'No se timbró: se alcanzó el límite diario de timbres.'})); break; }
+    }
   }
   const done = new Set(out.map(o => o.key));
   const keepRows = new Set(); M.dry.docs.filter(d => done.has(d.key)).forEach(d => d.rows.forEach(r => keepRows.add(r.sec + '|' + r.i)));

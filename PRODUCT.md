@@ -33,7 +33,7 @@ Folia emite y administra comprobantes fiscales CFDI 4.0 válidos ante el SAT: fa
 - Los PDF (factura, Carta Porte, acuse de cancelación) se dibujan en el navegador con un pintor propio de PDF.
 - El CSD y la e.firma (.key y contraseña) nunca se guardan en el navegador ni en la base de datos.
 - Idioma: español de México; terminología fiscal del SAT (CFDI, RFC, UUID, PUE/PPD, régimen, uso de CFDI).
-- Pendiente: aviso de privacidad publicado.
+- Aviso de privacidad en `privacidad.html`. Sin enlazar mientras el uso sea interno; pendiente completar los datos del responsable y la revisión legal.
 
 ## Brand Commitments
 - El nombre **Folia** (producto «Folia · INCREMENT FACTURACION») se conserva. Colores, tipografía y estilo visual no son compromisos: pueden cambiar.

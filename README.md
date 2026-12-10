@@ -8,6 +8,7 @@ Página estática: no necesita compilación para publicarse.
 | Ruta | Qué es |
 |---|---|
 | `index.html` | La aplicación completa (lo que se publica) |
+| `privacidad.html` | Aviso de privacidad, sin enlazar. Complétalo y enlázalo antes de abrir Folia o el portal de autofacturación a terceros |
 | `folia.config.js` | Configuración: almacenamiento, Supabase, API propia |
 | `data/` | Catálogos del SAT que se cargan bajo demanda (c_CodigoPostal, c_ClaveProdServ, c_ClaveProdServCP, c_MaterialPeligroso) |
 | `src/` | Código fuente por módulos. `sh src/build.sh` regenera `index.html` |

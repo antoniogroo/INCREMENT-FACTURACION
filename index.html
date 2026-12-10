@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lztGPPsWU9KhinS8FtlSaENsd1p4+PdlblMZXTen5OI='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob: https://www.facturapi.io; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YDq9KMh8ArwOuSQlMfdeWv0V7XK9baUXjUOVBIWxJTA='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob: https://www.facturapi.io; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Facturación CFDI 4.0: ingresos, egresos, traslados, Carta Porte 3.1, complemento de pagos 2.0 y retenciones.">
@@ -3353,7 +3353,11 @@ async function emitirLote(onProg) {
       else if (M.layout === 'rep') rec = await emitirPago(d.P);
       else rec = await emitirRet(d.R);
       out.push({key: d.key, rec});
-    } catch (e) { fails.push({key: d.key, m: e.message || String(e)}); }
+    } catch (e) {
+      fails.push({key: d.key, m: e.message || String(e)});
+      // Límite diario de timbres (429): los siguientes también se rechazarían; se detiene y quedan para mañana
+      if (e.status === 429) { docs.slice(i + 1).forEach(x => fails.push({key: x.key, m: 'No se timbró: se alcanzó el límite diario de timbres.'})); break; }
+    }
   }
   const done = new Set(out.map(o => o.key));
   const keepRows = new Set(); M.dry.docs.filter(d => done.has(d.key)).forEach(d => d.rows.forEach(r => keepRows.add(r.sec + '|' + r.i)));

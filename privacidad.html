@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aviso de privacidad · Folia</title>
+<meta name="description" content="Aviso de privacidad integral de Folia, sistema de facturación CFDI 4.0.">
+<style>
+:root{--bg:#fafafa;--surface:#fff;--fg:#171717;--muted:#5f5f5f;--line:#e6e6e6;--mark:#fff3bf}
+@media (prefers-color-scheme:dark){:root{--bg:#0f0f0f;--surface:#171717;--fg:#ededed;--muted:#a3a3a3;--line:#2a2a2a;--mark:#4a3f10;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:44rem;margin:0 auto;padding:2.5rem max(18px,env(safe-area-inset-left,0px)) 4rem max(18px,env(safe-area-inset-right,0px))}
+h1{font-size:1.75rem;line-height:1.2;letter-spacing:-.02em;margin:0 0 .3rem}
+h2{font-size:1.15rem;margin:2.2rem 0 .5rem;line-height:1.3}
+h3{font-size:1rem;margin:1.3rem 0 .3rem}
+p,ul,ol{margin:.5rem 0}
+li{margin:.25rem 0}
+.sub{color:var(--muted);font-size:.9rem}
+table{width:100%;border-collapse:collapse;margin:.7rem 0;font-size:.92rem;background:var(--surface)}
+th,td{border:1px solid var(--line);padding:.5rem .6rem;text-align:left;vertical-align:top}
+th{font-weight:600}
+mark{background:var(--mark);color:inherit;padding:0 .2em;border-radius:3px}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:1rem 1.2rem;margin:1rem 0}
+a{color:inherit}
+nav{margin-bottom:1.5rem;font-size:.9rem}
+footer{margin-top:3rem;font-size:.85rem;color:var(--muted)}
+@media print{nav{display:none}body{background:#fff;color:#000}}
+</style>
+</head>
+<body>
+<main>
+<!--
+  ANTES DE PUBLICAR: reemplaza cada texto marcado con <mark> (identidad, domicilio y correo del responsable) y pide a un
+  abogado que revise el aviso. Este documento describe cómo trata los datos el código de Folia; no es asesoría legal.
+-->
+<nav><a href="./">← Volver a Folia</a></nav>
+<h1>Aviso de privacidad integral</h1>
+<p class="sub">Folia · Sistema de facturación CFDI 4.0 · Última actualización: 10 de diciembre de 2026</p>
+
+<h2 id="responsable">1. Quién es responsable de tus datos</h2>
+<p><mark>[NOMBRE O RAZÓN SOCIAL DEL RESPONSABLE]</mark>, con domicilio en <mark>[DOMICILIO COMPLETO]</mark> (en adelante, «Folia»), es responsable del tratamiento de los datos personales de quienes crean una cuenta en Folia, en términos de la Ley Federal de Protección de Datos Personales en Posesión de los Particulares y demás normativa aplicable.</p>
+<p>Correo para asuntos de privacidad: <mark>[CORREO DE PRIVACIDAD]</mark>.</p>
+
+<div class="box">
+<p><b>Dos papeles distintos.</b> Folia es <b>responsable</b> de los datos de tu cuenta (nombre, correo y contraseña). En cambio, los datos de <b>tus clientes, proveedores, operadores y demás terceros</b> que capturas para facturar los tratas tú como responsable; Folia solo los guarda y procesa <b>por tu cuenta</b> (como encargado) para prestarte el servicio. Lo mismo ocurre en el portal de autofacturación: el negocio que emite la factura es el responsable de los datos que ahí captura su cliente.</p>
+</div>
+
+<h2 id="datos">2. Qué datos tratamos</h2>
+<table>
+<thead><tr><th>Categoría</th><th>Datos</th></tr></thead>
+<tbody>
+<tr><td>Cuenta</td><td>Nombre, correo electrónico y contraseña (la contraseña la guarda nuestro proveedor de autenticación de forma cifrada; Folia no la conoce).</td></tr>
+<tr><td>Datos fiscales del emisor</td><td>RFC, nombre o razón social, régimen fiscal, código postal y domicilio fiscal, series y folios, y la información de la Constancia de Situación Fiscal si la cargas.</td></tr>
+<tr><td>Certificados del SAT</td><td>Del Certificado de Sello Digital (CSD) y, si usas la descarga masiva, de la e.firma: solo <b>RFC, número de certificado, nombre del titular y vigencia</b>. Los archivos <code>.cer</code>, <code>.key</code> y la contraseña se envían una sola vez al Proveedor Autorizado de Certificación (PAC) y <b>Folia no los guarda</b>.</td></tr>
+<tr><td>Comprobantes</td><td>Facturas, notas de crédito, complementos de pago, Carta Porte, constancias de retenciones y XML emitidos o recibidos, con sus importes, conceptos e impuestos.</td></tr>
+<tr><td>Terceros que capturas</td><td>De tus clientes y proveedores: RFC, nombre, régimen, código postal, correo y domicilio. De Carta Porte: nombre, RFC y licencia de operadores, vehículos, remolques y domicilios de origen y destino. En pagos, cuentas bancarias si decides capturarlas.</td></tr>
+<tr><td>Portal de autofacturación</td><td>RFC, nombre o razón social, código postal, régimen, uso del CFDI, correo y número de ticket de quien solicita su factura.</td></tr>
+<tr><td>Datos técnicos</td><td>Dirección IP y datos de la solicitud que registran los servidores, la bitácora de eventos del sistema y la sesión iniciada.</td></tr>
+</tbody>
+</table>
+<p>Folia <b>no solicita datos personales sensibles</b>. La e.firma es un dato de especial cuidado: permite hacer trámites ante el SAT a tu nombre, y por eso nunca se guarda en Folia.</p>
+
+<h2 id="finalidades">3. Para qué los usamos</h2>
+<h3>Finalidades necesarias para el servicio</h3>
+<ol>
+<li>Crear y administrar tu cuenta y verificar tu identidad al iniciar sesión.</li>
+<li>Elaborar, validar, timbrar, enviar, cancelar y guardar tus comprobantes fiscales digitales (CFDI).</li>
+<li>Registrar tu CSD y, si lo pides, tu e.firma en la bóveda del PAC, y confirmar que solo tú timbras con tus certificados.</li>
+<li>Recibir las solicitudes de tus clientes en el portal de autofacturación.</li>
+<li>Seguridad del servicio: prevenir accesos no autorizados, limitar el número de timbres diarios por cuenta, cerrar sesiones inactivas y registrar errores.</li>
+<li>Atender tus dudas, solicitudes y el ejercicio de tus derechos.</li>
+<li>Cumplir obligaciones legales, incluidas las fiscales.</li>
+</ol>
+<h3>Finalidades secundarias</h3>
+<p>Folia <b>no</b> usa tus datos para publicidad, mercadotecnia ni perfiles comerciales, y no los vende. Si en el futuro hubiera alguna finalidad secundaria, se te pedirá tu consentimiento antes.</p>
+
+<h2 id="encargados">4. Con quién se comparten</h2>
+<p>Para prestar el servicio, Folia se apoya en proveedores que tratan los datos solo siguiendo sus instrucciones:</p>
+<table>
+<thead><tr><th>Proveedor</th><th>Para qué</th><th>Datos</th></tr></thead>
+<tbody>
+<tr><td>Supabase</td><td>Base de datos, autenticación y funciones de servidor</td><td>Todos los datos de la cuenta y de los comprobantes</td></tr>
+<tr><td>PAC: <mark>[Facturapi o Facturama, según el que se contrate]</mark></td><td>Sellar y timbrar los CFDI, resguardar el CSD y la e.firma, cancelar y descargar del SAT</td><td>Datos del comprobante, CSD y e.firma</td></tr>
+<tr><td>Anthropic (asistente con IA)</td><td>Responder dudas de facturación, armar un borrador a partir del texto que escribes y sugerir mercancías de Carta Porte</td><td>El texto o documento que tú envíes al asistente. Con las preguntas de ayuda solo se manda la pantalla, tu régimen y los avisos de validación, sin RFC, nombres ni importes.</td></tr>
+<tr><td>OpenStreetMap, o Google Maps si está configurado</td><td>Calcular distancias de Carta Porte</td><td>Códigos postales y domicilios de origen y destino</td></tr>
+<tr><td>GitHub (alojamiento de la página)</td><td>Servir la aplicación</td><td>Dirección IP y datos técnicos de la visita</td></tr>
+</tbody>
+</table>
+<p>Algunos de estos proveedores tienen servidores fuera de México, por lo que puede haber transferencias internacionales.</p>
+<p><b>Transferencias sin tu consentimiento</b>, permitidas por la ley: al <b>SAT</b>, por conducto del PAC, la información de cada comprobante que timbras, porque así lo exige el Código Fiscal de la Federación; y a las autoridades que lo requieran conforme a la ley.</p>
+
+<h2 id="conservacion">5. Cuánto tiempo los conservamos</h2>
+<p>Mientras tengas tu cuenta. Los comprobantes y su información relacionada forman parte de tu contabilidad, que debe conservarse <b>al menos cinco años</b> (artículo 30 del Código Fiscal de la Federación); por eso Folia no deja eliminar un emisor que tenga comprobantes con validez fiscal. Al cerrar tu cuenta puedes descargar un respaldo y los datos se eliminan cuando ya no exista obligación de conservarlos.</p>
+
+<h2 id="derechos">6. Tus derechos (ARCO) y cómo ejercerlos</h2>
+<p>Puedes <b>acceder</b> a tus datos, <b>rectificarlos</b>, pedir su <b>cancelación</b> u <b>oponerte</b> a su uso, así como <b>revocar tu consentimiento</b> o <b>limitar</b> su uso o divulgación. Muchos datos los puedes consultar y corregir tú mismo en <i>Configuración</i>.</p>
+<p>Para hacerlo, escribe a <mark>[CORREO DE PRIVACIDAD]</mark> con:</p>
+<ul>
+<li>Tu nombre y el correo de tu cuenta, para responderte.</li>
+<li>Una identificación oficial, o la de tu representante y el documento que lo acredite.</li>
+<li>Qué derecho quieres ejercer y sobre qué datos.</li>
+<li>Cualquier documento que ayude a localizarlos.</li>
+</ul>
+<p>Te responderemos en un máximo de <b>20 días hábiles</b> y, si procede, lo haremos efectivo en los <b>15 días hábiles</b> siguientes. La cancelación no procede sobre los datos que la ley obliga a conservar.</p>
+<p>Si eres cliente de un negocio que usa Folia, dirige tu solicitud a ese negocio, que es el responsable de tus datos; Folia le ayudará a atenderla.</p>
+
+<h2 id="almacenamiento">7. Almacenamiento en tu navegador</h2>
+<p>Folia no usa cookies de publicidad ni de rastreo. Guarda en tu navegador (almacenamiento local e IndexedDB) la sesión, tus preferencias y una copia del borrador que estás editando, para que funcione más rápido y no pierdas tu trabajo. Al cerrar sesión se borra la copia local del borrador. Puedes borrar estos datos desde la configuración de tu navegador.</p>
+
+<h2 id="seguridad">8. Cómo protegemos tus datos</h2>
+<p>Conexiones cifradas (HTTPS); cada cuenta solo puede ver sus propios datos; los certificados se resguardan en el PAC y no en Folia; cierre de sesión tras 30 minutos sin actividad; y límites de uso por cuenta.</p>
+
+<h2 id="cambios">9. Cambios a este aviso</h2>
+<p>Publicaremos cualquier cambio en esta misma página, con su fecha de actualización, y te avisaremos dentro de Folia cuando el cambio sea relevante.</p>
+
+<h2 id="autoridad">10. Autoridad</h2>
+<p>Si consideras que tu derecho a la protección de datos personales ha sido vulnerado, puedes acudir a la autoridad competente en materia de protección de datos personales en posesión de los particulares.</p>
+
+<footer>Al crear una cuenta en Folia o enviar una solicitud en el portal de autofacturación, confirmas que conoces este aviso de privacidad.</footer>
+</main>
+</body>
+</html>
