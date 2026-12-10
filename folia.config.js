@@ -15,6 +15,11 @@ window.FOLIA_CONFIG = {
   dbName: 'folia',
   prefix: 'cfdi26:',
 
+  // Registro de cuentas desde la página. false = uso interno: se oculta «Crear cuenta» y las cuentas se crean en
+  // Supabase (Authentication → Users → Add user). Desactiva también «Allow new users to sign up» en Supabase:
+  // ocultar el botón no impide registrarse por la API.
+  registro: false,
+
   // Asistente de ayuda (botón "Ayuda"). Sin configurar, responde con la ayuda sin conexión;
   // dentro de claude.ai usa la cuenta de Claude de quien abre la página.
   // Con la Opción B de abajo se conecta solo a tu servidor FastAPI (POST /ia/chat).

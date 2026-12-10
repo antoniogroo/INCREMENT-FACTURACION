@@ -40,6 +40,9 @@ Queda en `https://TU-USUARIO.github.io/NOMBRE-DEL-REPO/`.
 Sin configurar un backend, cada navegador guarda sus propios datos: no se comparten entre equipos.
 La cuenta de "Explorar con datos de ejemplo" siempre se guarda solo en el navegador.
 
+### Uso interno (sin registro público)
+Con `registro: false` en `folia.config.js` (valor actual) la página no muestra «Crear cuenta». Crea las cuentas en Supabase → *Authentication → Users → Add user → Create new user* (con *Auto Confirm User*) y desactiva *Allow new users to sign up* en *Authentication → Sign In / Providers*: ocultar el botón no impide registrarse por la API. Para abrir el registro, cambia a `registro: true`.
+
 ### Conectar Supabase
 1. Ejecuta `backend/supabase/schema.sql` en el SQL Editor de tu proyecto.
 2. En `folia.config.js` descomenta la **Opción A** y pon tu URL y tu *anon key*.
