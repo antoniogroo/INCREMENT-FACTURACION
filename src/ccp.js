@@ -98,8 +98,25 @@ validar = function (d, em) {
     if (p === '05' && em.regimen !== '621') err('La periodicidad bimestral (05) en la factura global solo aplica al régimen 621 (Incorporación Fiscal).', 'Anexo 20, InformacionGlobal', null, 'Periodicidad', 'CFDI40132');
     if (p !== '05' && !/^(0[1-9]|1[0-2])$/.test(mes)) err('Con periodicidad distinta de bimestral, el mes de la factura global debe ser 01 a 12.', 'Anexo 20, InformacionGlobal', null, 'Meses', 'CFDI40134');
     if (p === '05' && !/^1[3-8]$/.test(mes)) err('Con periodicidad bimestral, el campo Meses debe ser 13 a 18 (bimestre).', 'Anexo 20, InformacionGlobal', null, 'Meses', 'CFDI40135');
-    if (!(an === y || an === y - 1)) err('El año de la factura global debe ser el ejercicio en curso o el anterior.', 'Anexo 20, InformacionGlobal', null, 'Año', 'CFDI40136');
+    // Año: la matriz de errores (25/03/2026) acepta el año de la fecha de emisión o hasta 5 ejercicios anteriores
+    const fe = String(d.fecha || nowLocal()), yf = +fe.slice(0, 4) || y;
+    if (!(an <= yf && an >= yf - 5)) err(`El año de la factura global debe ser ${yf} o hasta 5 ejercicios anteriores.`, 'Anexo 20, InformacionGlobal', null, 'Año', 'CFDI40136');
+    // Guía de llenado del CFDI global: método PUE y exportación 01
+    if (d.metodoPago !== 'PUE') err('En la factura global el método de pago siempre es PUE (pago en una sola exhibición).', 'Guía de llenado CFDI global, MetodoPago', 'globalPUE', 'MetodoPago');
+    if ((d.exportacion || '01') !== '01') err('En la factura global la exportación debe ser 01 (no aplica).', 'Guía de llenado CFDI global, Exportacion', 'globalExp', 'Exportacion');
+    // Conceptos: cualquier producto o servicio (decisión del negocio; la Guía de llenado sugiere 01010101/ACT/«Venta» por ticket)
+    // Regla 2.7.1.21 RMF: se emite a más tardar 24 horas después del cierre del periodo (aquí se revisa a nivel de mes o bimestre)
+    if (/^\d{4}$/.test(String(d.global.anio)) && /^(0[1-9]|1[0-8])$/.test(mes)) {
+      const m = +mes, ini = m <= 12 ? m : (m - 13) * 2 + 1, fin = m <= 12 ? m : ini + 1;
+      const desde = new Date(an, ini - 1, 1), cierre = new Date(an, fin, 1), emision = new Date(fe.length > 10 ? fe : fe + 'T00:00:00');
+      if (emision < desde) err('El periodo de la factura global todavía no empieza: revisa el mes y el año.', 'Anexo 20, InformacionGlobal', null, 'Meses');
+      else if (emision - cierre > 24 * 3600e3) v.W.push({m: 'La factura global se emite a más tardar 24 horas después del cierre del periodo. Este periodo ya cerró: emítela cuanto antes y revisa con tu contador.', ley: 'RMF 2026, regla 2.7.1.21', attr: 'Meses'});
+    }
   }
+  // Público en general sin factura global: el SAT exige InformacionGlobal (CFDI40130) y el nombre solo va con XAXX010101000 (CFDI40146)
+  const rfcR = String((d.receptor || {}).rfc || '').toUpperCase().trim(), nomR = String((d.receptor || {}).nombre || '').toUpperCase().trim();
+  if (d.tipo === 'I' && !(d.global && d.global.on) && rfcR === 'XAXX010101000' && nomR === 'PUBLICO EN GENERAL') err('Con RFC XAXX010101000 y nombre PUBLICO EN GENERAL el SAT exige la factura global. Actívala, o si vendiste a una persona sin RFC, escribe su nombre.', 'Anexo 20, InformacionGlobal', 'activarGlobal', 'InformacionGlobal', 'CFDI40130');
+  if (nomR === 'PUBLICO EN GENERAL' && rfcR && rfcR !== 'XAXX010101000') err('El nombre PUBLICO EN GENERAL solo se usa con el RFC XAXX010101000.', 'Anexo 20, Receptor', 'f_nombre', 'Nombre', 'CFDI40146');
   if (['I', 'E'].includes(d.tipo)) d.conceptos.forEach((c, i) => {
     if (['15101505', '15101514', '15101515'].includes(c.clave)) err(`Concepto ${i + 1}: la clave ${c.clave} (combustible) exige el Complemento Concepto de Hidrocarburos y Petrolíferos, que este sistema no genera.`, 'Anexo 20', null, 'ClaveProdServ', 'CFDI140228');
     const l = (v.k.lines || [])[i] || {tras: [], ret: []};

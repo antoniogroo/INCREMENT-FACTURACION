@@ -147,7 +147,6 @@ function validar(d, em) {
     if (num(c.retIsr) === 0.10 && et === 'M') err(n + 'la retención de ISR del 10% aplica a personas físicas (honorarios/arrendamiento), no a personas morales.', 'LISR arts. 106 y 116', 'quitarRetIsr', 'Impuestos');
     if (num(c.retIsr) === 0.0125 && em.regimen !== '626') err(n + 'la retención de ISR del 1.25% aplica solo a emisores RESICO persona física.', 'LISR art. 113-J', 'quitarRetIsr', 'Impuestos');
   });
-  if (d.global.on && d.conceptos.some(c => c.clave !== '01010101' || c.unidad !== 'ACT')) err('En factura global usa clave 01010101 y unidad ACT en todos los conceptos.', 'Guía de llenado, factura global', 'globalClave', 'ClaveProdServ');
   if (d.tipo === 'I' && d.formaPago === '01' && k.total > 2000) warn('Pagos en efectivo mayores a $2,000 no son deducibles para tu cliente.', 'LISR art. 27 fr. III');
   if (d.tipo === 'I' && d.formaPago === '01' && d.conceptos.some(c => /^151015/.test(c.clave))) warn('La compra de combustible pagada en efectivo no es deducible.', 'LISR art. 27 fr. III');
   if (d.tipo !== 'T' && k.total <= 0) err('El total del comprobante debe ser mayor a cero.', 'Anexo 20, Total', null, 'Total');
