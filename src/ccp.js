@@ -104,13 +104,7 @@ validar = function (d, em) {
     // Guía de llenado del CFDI global: método PUE y exportación 01
     if (d.metodoPago !== 'PUE') err('En la factura global el método de pago siempre es PUE (pago en una sola exhibición).', 'Guía de llenado CFDI global, MetodoPago', 'globalPUE', 'MetodoPago');
     if ((d.exportacion || '01') !== '01') err('En la factura global la exportación debe ser 01 (no aplica).', 'Guía de llenado CFDI global, Exportacion', 'globalExp', 'Exportacion');
-    // Un concepto por ticket o nota de venta: cantidad 1, descripción «Venta» y el folio del ticket en NoIdentificacion
-    d.conceptos.forEach((c, i) => {
-      const n = `Concepto ${i + 1}: `;
-      if (num(c.cantidad) !== 1) err(n + 'en la factura global la cantidad es 1 y el valor unitario es el subtotal del ticket.', 'Guía de llenado CFDI global, Cantidad', 'globalVenta', 'Cantidad');
-      if (String(c.descripcion || '').trim() !== 'Venta') err(n + 'en la factura global la descripción es «Venta».', 'Guía de llenado CFDI global, Descripcion', 'globalVenta', 'Descripcion');
-      if (!String(c.noIdent || '').trim()) err(n + 'escribe en «No. identificación» el folio o número de operación del ticket o nota de venta.', 'Guía de llenado CFDI global, NoIdentificacion', null, 'NoIdentificacion');
-    });
+    // Conceptos: cualquier producto o servicio (decisión del negocio; la Guía de llenado sugiere 01010101/ACT/«Venta» por ticket)
     // Regla 2.7.1.21 RMF: se emite a más tardar 24 horas después del cierre del periodo (aquí se revisa a nivel de mes o bimestre)
     if (/^\d{4}$/.test(String(d.global.anio)) && /^(0[1-9]|1[0-8])$/.test(mes)) {
       const m = +mes, ini = m <= 12 ? m : (m - 13) * 2 + 1, fin = m <= 12 ? m : ini + 1;

@@ -106,8 +106,6 @@ const FIXES = {
   sinIva8: {l: 'Cambiar IVA 8% a 16%', run: d => { d.conceptos.forEach(c => { if (c.iva === '0.080000') c.iva = '0.160000'; }); if (d.preset === 'frontera') d.preset = 'normal'; }},
   quitarRetIsr: {l: 'Quitar la retención de ISR', run: d => { d.conceptos.forEach(c => { c.retIsr = ''; }); }},
   objeto02: {l: 'Aplicar IVA 16%', run: d => { d.conceptos.forEach(c => { if (c.objeto === '02' && !c.iva && !num(c.retIsr) && !num(c.retIva)) c.iva = '0.160000'; }); }},
-  globalClave: {l: 'Usar 01010101 y ACT', run: d => { d.conceptos.forEach(c => { c.clave = '01010101'; c.unidad = 'ACT'; }); }},
-  globalVenta: {l: 'Cantidad 1 y descripción «Venta»', run: d => { d.conceptos.forEach(globalConcepto); }},
   globalPUE: {l: 'Cambiar a PUE', run: d => { d.metodoPago = 'PUE'; if (d.formaPago === '99') d.formaPago = '01'; }},
   globalExp: {l: 'Usar exportación 01', run: d => { d.exportacion = '01'; }},
   activarGlobal: {l: 'Hacerla factura global', run: d => { if (d === S.draft) toggleGlobal(true); else d.global.on = true; }},

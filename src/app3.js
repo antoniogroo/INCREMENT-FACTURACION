@@ -122,16 +122,9 @@ const A = {
 };
 function editRecWith(coll, vals) { openForm('Producto o servicio', FIELDS[coll](), vals, async o => { const e = checkRec(coll, o); if (e) return e; await saveRec(coll, o); toast('Guardado.', 'ok'); }); }
 function fleteConcepto() { const c = newConcepto(); Object.assign(c, {clave: '78101802', unidad: 'E48', descripcion: 'Servicio de flete', objeto: '02', iva: '0.160000'}); return c; }
-/* Concepto de factura global (Guía de llenado): un ticket por concepto, cantidad 1, valor unitario = subtotal del ticket, «Venta» */
-function globalConcepto(c) {
-  const q = num(c.cantidad);
-  if (q > 0 && q !== 1) { c.vu = String(Math.round(q * num(c.vu) * 1e6) / 1e6); c.cantidad = '1'; }
-  if (!(q > 0)) c.cantidad = '1';
-  c.descripcion = 'Venta'; c.descSat = '';
-}
 function toggleGlobal(on) {
   const d = S.draft; d.global.on = on;
-  if (on) { Object.assign(d.receptor, {rfc: RFC_PG, nombre: 'PUBLICO EN GENERAL', regimen: '616', uso: 'S01', cp: d.lugarExp}); d.conceptos.forEach(c => { Object.assign(c, {clave: '01010101', unidad: 'ACT'}); globalConcepto(c); }); d.metodoPago = 'PUE'; if (d.formaPago === '99') d.formaPago = '01'; d.exportacion = '01'; d.saveCliente = false; }
+  if (on) { Object.assign(d.receptor, {rfc: RFC_PG, nombre: 'PUBLICO EN GENERAL', regimen: '616', uso: 'S01', cp: d.lugarExp}); d.metodoPago = 'PUE'; if (d.formaPago === '99') d.formaPago = '01'; d.exportacion = '01'; d.saveCliente = false; }
   else { Object.assign(d.receptor, {rfc: '', nombre: '', regimen: '', uso: 'G03', cp: ''}); d.conceptos.forEach(c => { if (c.clave === '01010101') c.clave = ''; }); d.saveCliente = true; }
 }
 const A2 = {
