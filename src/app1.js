@@ -327,7 +327,7 @@ function conceptoHTML(c, i, d) {
     ${F('Unidad', sel(p + '.unidad', CAT.unidad, c.unidad))}
     ${F('Cantidad', inp(p + '.cantidad', c.cantidad, 'inputmode="decimal" class="mono"'))}
     ${F('Descripción', inp(p + '.descripcion', c.descripcion), 'span3')}
-    ${F('No. identificación', inp(p + '.noIdent', c.noIdent, 'placeholder="SKU (opcional)"'))}
+    ${F('No. identificación', inp(p + '.noIdent', c.noIdent, d.global && d.global.on ? 'placeholder="Folio del ticket"' : 'placeholder="SKU (opcional)"'))}
     ${!isT ? F('Valor unitario', inp(p + '.vu', c.vu, 'inputmode="decimal" class="mono"')) + F('Descuento', inp(p + '.descuento', c.descuento, 'inputmode="decimal" class="mono" placeholder="0.00"')) + F('Objeto de impuesto', sel(p + '.objeto', CAT.objetoImp.slice(0, 5), c.objeto, true, undefined, 'data-r="1"'), 'span2') : ''}
   </div>
   ${!isT && ['02', '05'].includes(c.objeto) ? `<details class="taxes"${c.iepsCat || c.retIsr || c.retIva ? ' open' : ''}><summary>Impuestos de este concepto</summary><div class="grid4">

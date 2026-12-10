@@ -105,7 +105,8 @@ function cruzados(d, h, errs, warns, sec) {
   if (rt === 'M' && /^D(0[1-9]|10)$/.test(R.uso)) addErr(errs, `El uso ${R.uso} es una deducción personal y no aplica a una persona moral (RFC de 12 caracteres).`, sec, h, 'Uso_CFDI', 'cell', 'USO_PERSONA_FISICA');
   if (rt === 'PG') {
     const ch = []; if (R.regimen !== '616') { R.regimen = '616'; ch.push('régimen 616'); } if (R.uso !== 'S01') { R.uso = 'S01'; ch.push('uso S01'); } if (R.cp !== em.cp) { R.cp = em.cp; ch.push(`CP ${em.cp} del emisor`); }
-    if (!R.nombre) R.nombre = 'PUBLICO EN GENERAL';
+    if (d.tipo === 'I' && (!R.nombre || R.nombre.toUpperCase().trim() === 'PUBLICO EN GENERAL')) addErr(errs, 'Con RFC XAXX010101000 y nombre PUBLICO EN GENERAL el SAT exige la factura global, que no se carga de forma masiva. Emítela en Nueva factura, o si vendiste a una persona sin RFC, escribe su nombre.', sec, h, 'Nombre_Receptor', 'cell', 'CFDI40130');
+    else if (!R.nombre) R.nombre = 'PUBLICO EN GENERAL';
     if (ch.length) addWarn(warns, `Receptor XAXX010101000 (público en general): se forzó ${ch.join(', ')}.`, sec, h, 'Regimen_Receptor', 'PG_AJUSTE');
   }
   if (d.metodoPago === 'PPD' && d.formaPago !== '99') { addWarn(warns, `Método PPD con forma de pago ${d.formaPago}: se forzó la forma 99 (por definir). El pago real va en el complemento.`, sec, h, 'Forma_Pago', 'PPD_FORMA99'); d.formaPago = '99'; }
