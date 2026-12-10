@@ -28,7 +28,7 @@ La librería `phpcfdi/finkok` decidió **no** implementar `sign_stamp` porque im
 | 11 | **Comprobante distinto a lo capturado** (error de mapeo hacia el PAC) | Tras timbrar se comparan el UUID y el total del XML. Si no coinciden, se registra en la bitácora para cancelar con motivo 01. Primero se prueba todo en el sandbox. | Hecho |
 | 12 | **Mezclar comprobantes reales con de demostración** | Con CSD cargado, todo se timbra con el PAC (también la carga masiva). Lo que el PAC configurado no soporta (con Facturama: pagos, retenciones, Carta Porte e impuestos locales) queda bloqueado en lugar de emitirse en modo demostración. No se puede registrar un pago de una factura de demostración. | Hecho |
 | 13 | **Contraseñas débiles o fuerza bruta** | Supabase Auth aplica límites de intentos. Ver recomendaciones. | Configurar en Supabase |
-| 14 | **Datos personales** (RFC, nombres, domicilios fiscales; LFPDPPP) | Cada cuenta ve solo lo suyo. Aviso de privacidad en `privacidad.html` (enlazado en la página de acceso y en `autofactura.html`), con los encargados: Supabase, el PAC, Anthropic, mapas y GitHub. | Hecho (falta completar los datos del responsable y revisión legal) |
+| 14 | **Datos personales** (RFC, nombres, domicilios fiscales; LFPDPPP) | Cada cuenta ve solo lo suyo. Aviso de privacidad en `privacidad.html`, todavía sin enlazar (uso interno), con los encargados: Supabase, el PAC, Anthropic, mapas y GitHub. | Hecho (falta completar los datos del responsable y revisión legal) |
 | 15 | **Sesión robada que agota los timbres** | Límite de timbres por usuario, ambiente y día (secreto `FOLIA_LIMITE_TIMBRES_DIA`, 200 por omisión; `0` lo desactiva). Se revisa antes de llamar al PAC; si la base no responde, no se timbra. La carga masiva se detiene al llegar al tope. | Hecho |
 
 ## Recomendaciones (por prioridad)
@@ -46,7 +46,7 @@ La librería `phpcfdi/finkok` decidió **no** implementar `sign_stamp` porque im
    - Cambia las credenciales de la función si alguien deja el equipo.
    - Nunca pongas una llave `sk_…` de Facturapi en `folia.config.js` ni la compartas en capturas: si se expone, usa **Renovar** en el panel.
 4. **Límite de timbrado por usuario y día:** ya está en la función. Ajusta `FOLIA_LIMITE_TIMBRES_DIA` a tu volumen real (por ejemplo, el doble de tu día más alto).
-5. **Aviso de privacidad:** completa en `privacidad.html` los textos marcados (nombre, domicilio y correo del responsable, y el PAC contratado) y que lo revise un abogado antes de publicar.
+5. **Aviso de privacidad:** completa en `privacidad.html` los textos marcados (nombre, domicilio y correo del responsable, y el PAC contratado) que lo revise un abogado y enlázalo en la página de acceso y en `autofactura.html` antes de abrir Folia o el portal a terceros.
 6. **Respaldo:** activa los respaldos de Supabase y descarga periódicamente el respaldo JSON de cada cuenta.
 7. **Al eliminar un emisor** Folia retira su CSD del PAC (si ningún otro usuario de Folia lo usa) y exige respaldo, el RFC y la contraseña de la cuenta. No permite eliminar emisores con comprobantes con validez fiscal (CFF art. 30).
 8. **Si se compromete un CSD**, revócalo de inmediato en el portal del SAT y elimínalo del PAC (Facturama: `DELETE api-lite/csds/{rfc}`; Facturapi: `DELETE organizations/{id}/certificate`).
