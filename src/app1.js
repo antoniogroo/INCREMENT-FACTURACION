@@ -74,7 +74,10 @@ function openCatalog(onPick) {
 }
 
 /* ============ AUTENTICACIÓN ============ */
+// Registro abierto salvo que folia.config.js diga registro: false (uso interno: las cuentas se crean en Supabase)
+const registroAbierto = () => !(window.FOLIA_CONFIG && window.FOLIA_CONFIG.registro === false);
 function viewAuth(mode = 'login', msg = '') {
+  if (mode === 'signup' && !registroAbierto()) mode = 'login';
   $('#app').innerHTML = `<div class="auth">
   <section class="auth-intro">
     <div class="brand big"><span class="mark" aria-hidden="true">4.0</span><div><b>Folia</b><small>Facturación CFDI</small></div></div>
@@ -83,7 +86,7 @@ function viewAuth(mode = 'login', msg = '') {
     <ul class="ticks"><li>Impuestos y retenciones calculados por situación fiscal</li><li>Complementos de pago desde tus facturas PPD con saldo</li><li>Flota, operadores y rutas guardados para tus cartas porte</li></ul>
   </section>
   <section class="auth-card">
-    <div class="seg" role="tablist"><button class="${mode === 'login' ? 'on' : ''}" data-a="authMode" data-m="login">Iniciar sesión</button><button class="${mode === 'signup' ? 'on' : ''}" data-a="authMode" data-m="signup">Crear cuenta</button></div>
+    ${registroAbierto() ? `<div class="seg" role="tablist"><button class="${mode === 'login' ? 'on' : ''}" data-a="authMode" data-m="login">Iniciar sesión</button><button class="${mode === 'signup' ? 'on' : ''}" data-a="authMode" data-m="signup">Crear cuenta</button></div>` : '<h2 class="authh">Iniciar sesión</h2>'}
     <form id="authf" novalidate>
       ${mode === 'signup' ? `<div class="fld"><label for="a_nombre">Tu nombre</label><input id="a_nombre" autocomplete="name" required></div>` : ''}
       <div class="fld"><label for="a_email">Correo electrónico</label><input id="a_email" type="email" autocomplete="email" required></div>
@@ -91,6 +94,7 @@ function viewAuth(mode = 'login', msg = '') {
       <label class="check" for="a_keep"><input type="checkbox" id="a_keep" checked> Mantener mi sesión iniciada</label>
       <p class="ferr" id="aerr"${msg ? '' : ' hidden'}>${esc(msg)}</p>
       <button class="btn block">${mode === 'signup' ? 'Crear cuenta' : 'Entrar'}</button>
+      ${registroAbierto() ? '' : '<p class="muted small authnota">¿No tienes cuenta? Pídela al administrador de Folia.</p>'}
     </form>
     <div class="or"><span>o</span></div>
     <button class="btn ghost block" data-a="demo">Explorar con datos de ejemplo</button>
