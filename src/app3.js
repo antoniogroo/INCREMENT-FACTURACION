@@ -124,7 +124,7 @@ function editRecWith(coll, vals) { openForm('Producto o servicio', FIELDS[coll](
 function fleteConcepto() { const c = newConcepto(); Object.assign(c, {clave: '78101802', unidad: 'E48', descripcion: 'Servicio de flete', objeto: '02', iva: '0.160000'}); return c; }
 function toggleGlobal(on) {
   const d = S.draft; d.global.on = on;
-  if (on) { Object.assign(d.receptor, {rfc: RFC_PG, nombre: 'PUBLICO EN GENERAL', regimen: '616', uso: 'S01', cp: d.lugarExp}); d.conceptos.forEach(c => Object.assign(c, {clave: '01010101', unidad: 'ACT', descripcion: c.descripcion || 'Venta'})); d.saveCliente = false; }
+  if (on) { Object.assign(d.receptor, {rfc: RFC_PG, nombre: 'PUBLICO EN GENERAL', regimen: '616', uso: 'S01', cp: d.lugarExp}); d.metodoPago = 'PUE'; if (d.formaPago === '99') d.formaPago = '01'; d.exportacion = '01'; d.saveCliente = false; }
   else { Object.assign(d.receptor, {rfc: '', nombre: '', regimen: '', uso: 'G03', cp: ''}); d.conceptos.forEach(c => { if (c.clave === '01010101') c.clave = ''; }); d.saveCliente = true; }
 }
 const A2 = {

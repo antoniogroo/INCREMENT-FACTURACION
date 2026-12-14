@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Bs1VYHDwh/4QdHM4aWpfx+B4ryguid9k0ONq/k8RpXI='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob: https://www.facturapi.io; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-dQzRwwtAK5KpPySMPf/brCqbwht3PO8cuVPU11Jbp0k='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob: https://www.facturapi.io; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Facturación CFDI 4.0: ingresos, egresos, traslados, Carta Porte 3.1, complemento de pagos 2.0 y retenciones.">
@@ -1387,7 +1387,6 @@ function validar(d, em) {
     if (num(c.retIsr) === 0.10 && et === 'M') err(n + 'la retención de ISR del 10% aplica a personas físicas (honorarios/arrendamiento), no a personas morales.', 'LISR arts. 106 y 116', 'quitarRetIsr', 'Impuestos');
     if (num(c.retIsr) === 0.0125 && em.regimen !== '626') err(n + 'la retención de ISR del 1.25% aplica solo a emisores RESICO persona física.', 'LISR art. 113-J', 'quitarRetIsr', 'Impuestos');
   });
-  if (d.global.on && d.conceptos.some(c => c.clave !== '01010101' || c.unidad !== 'ACT')) err('En factura global usa clave 01010101 y unidad ACT en todos los conceptos.', 'Guía de llenado, factura global', 'globalClave', 'ClaveProdServ');
   if (d.tipo === 'I' && d.formaPago === '01' && k.total > 2000) warn('Pagos en efectivo mayores a $2,000 no son deducibles para tu cliente.', 'LISR art. 27 fr. III');
   if (d.tipo === 'I' && d.formaPago === '01' && d.conceptos.some(c => /^151015/.test(c.clave))) warn('La compra de combustible pagada en efectivo no es deducible.', 'LISR art. 27 fr. III');
   if (d.tipo !== 'T' && k.total <= 0) err('El total del comprobante debe ser mayor a cero.', 'Anexo 20, Total', null, 'Total');
@@ -2554,7 +2553,9 @@ const FIXES = {
   sinIva8: {l: 'Cambiar IVA 8% a 16%', run: d => { d.conceptos.forEach(c => { if (c.iva === '0.080000') c.iva = '0.160000'; }); if (d.preset === 'frontera') d.preset = 'normal'; }},
   quitarRetIsr: {l: 'Quitar la retención de ISR', run: d => { d.conceptos.forEach(c => { c.retIsr = ''; }); }},
   objeto02: {l: 'Aplicar IVA 16%', run: d => { d.conceptos.forEach(c => { if (c.objeto === '02' && !c.iva && !num(c.retIsr) && !num(c.retIva)) c.iva = '0.160000'; }); }},
-  globalClave: {l: 'Usar 01010101 y ACT', run: d => { d.conceptos.forEach(c => { c.clave = '01010101'; c.unidad = 'ACT'; }); }},
+  globalPUE: {l: 'Cambiar a PUE', run: d => { d.metodoPago = 'PUE'; if (d.formaPago === '99') d.formaPago = '01'; }},
+  globalExp: {l: 'Usar exportación 01', run: d => { d.exportacion = '01'; }},
+  activarGlobal: {l: 'Hacerla factura global', run: d => { if (d === S.draft) toggleGlobal(true); else d.global.on = true; }},
   relSust: {l: 'Relacionar con tipo 04', run: d => { const o = S.cfdis.find(x => x.id === d.sustituye); if (o) d.relacion = {tipo: '04', uuids: o.uuid}; }},
   f_rfc: {l: 'Corregir RFC', focus: 'b_receptor_rfc'}, f_nombre: {l: 'Corregir nombre', focus: 'b_receptor_nombre'}, f_cp: {l: 'Corregir CP', focus: 'b_receptor_cp'},
   f_tc: {l: 'Capturar tipo de cambio', focus: 'b_tipoCambio'}, f_rel: {l: 'Capturar UUID relacionado', focus: 'b_relacion_uuids'}, f_lugar: {l: 'Corregir lugar de expedición', focus: 'b_lugarExp'},
@@ -2936,7 +2937,7 @@ VIEWS.guia = () => `<header class="ph"><div><h1>Guía y fundamentos</h1><p class
     ['Efectivo', 'Pagos de más de $2,000 en efectivo y combustible pagado en efectivo no son deducibles para quien compra.', 'LISR art. 27 fr. III'],
     ['Carta Porte 3.1', 'Obligatoria para el traslado de bienes en tramos federales; requiere ruta, mercancías, vehículo, seguro y operador.', 'CFF art. 29; RMF 2026; Complemento Carta Porte 3.1'],
     ['Cancelación', 'Se cancela hasta la fecha límite de la declaración anual del ejercicio de emisión (PM 31 de marzo, PF 30 de abril) con motivo 01 a 04.', 'CFF art. 29-A, reforma 2026'],
-    ['Factura global', 'Solo a XAXX010101000, régimen 616, uso S01, clave 01010101 y unidad ACT, con periodicidad, mes y año.', 'Anexo 20; Guía de llenado'],
+    ['Factura global', 'Solo a XAXX010101000 con nombre PUBLICO EN GENERAL, régimen 616, uso S01, método PUE y exportación 01. Los conceptos pueden ser cualquier producto o servicio. Se emite a más tardar 24 horas después del cierre del periodo.', 'Anexo 20; Guía de llenado CFDI global; RMF regla 2.7.1.21'],
     ['CFDI de retenciones', 'Constancia con clave de retención, periodo, montos y tipo de pago de cada impuesto.', 'LISR; RMF 2026; Retenciones 2.0']
   ].map(r => `<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td class="small">${r[2]}</td></tr>`).join('')}</tbody></table></div>
   <p class="muted small">Las tasas y reglas se tomaron de la Ley de Ingresos 2026, la reforma fiscal 2026, la RMF 2026 (DOF 28/12/2025) y el Anexo 20 vigente. Confirma casos particulares con tu contador.</p></section>
@@ -3581,7 +3582,8 @@ function cruzados(d, h, errs, warns, sec) {
   if (rt === 'M' && /^D(0[1-9]|10)$/.test(R.uso)) addErr(errs, `El uso ${R.uso} es una deducción personal y no aplica a una persona moral (RFC de 12 caracteres).`, sec, h, 'Uso_CFDI', 'cell', 'USO_PERSONA_FISICA');
   if (rt === 'PG') {
     const ch = []; if (R.regimen !== '616') { R.regimen = '616'; ch.push('régimen 616'); } if (R.uso !== 'S01') { R.uso = 'S01'; ch.push('uso S01'); } if (R.cp !== em.cp) { R.cp = em.cp; ch.push(`CP ${em.cp} del emisor`); }
-    if (!R.nombre) R.nombre = 'PUBLICO EN GENERAL';
+    if (d.tipo === 'I' && (!R.nombre || R.nombre.toUpperCase().trim() === 'PUBLICO EN GENERAL')) addErr(errs, 'Con RFC XAXX010101000 y nombre PUBLICO EN GENERAL el SAT exige la factura global, que no se carga de forma masiva. Emítela en Nueva factura, o si vendiste a una persona sin RFC, escribe su nombre.', sec, h, 'Nombre_Receptor', 'cell', 'CFDI40130');
+    else if (!R.nombre) R.nombre = 'PUBLICO EN GENERAL';
     if (ch.length) addWarn(warns, `Receptor XAXX010101000 (público en general): se forzó ${ch.join(', ')}.`, sec, h, 'Regimen_Receptor', 'PG_AJUSTE');
   }
   if (d.metodoPago === 'PPD' && d.formaPago !== '99') { addWarn(warns, `Método PPD con forma de pago ${d.formaPago}: se forzó la forma 99 (por definir). El pago real va en el complemento.`, sec, h, 'Forma_Pago', 'PPD_FORMA99'); d.formaPago = '99'; }
@@ -3969,7 +3971,7 @@ function editRecWith(coll, vals) { openForm('Producto o servicio', FIELDS[coll](
 function fleteConcepto() { const c = newConcepto(); Object.assign(c, {clave: '78101802', unidad: 'E48', descripcion: 'Servicio de flete', objeto: '02', iva: '0.160000'}); return c; }
 function toggleGlobal(on) {
   const d = S.draft; d.global.on = on;
-  if (on) { Object.assign(d.receptor, {rfc: RFC_PG, nombre: 'PUBLICO EN GENERAL', regimen: '616', uso: 'S01', cp: d.lugarExp}); d.conceptos.forEach(c => Object.assign(c, {clave: '01010101', unidad: 'ACT', descripcion: c.descripcion || 'Venta'})); d.saveCliente = false; }
+  if (on) { Object.assign(d.receptor, {rfc: RFC_PG, nombre: 'PUBLICO EN GENERAL', regimen: '616', uso: 'S01', cp: d.lugarExp}); d.metodoPago = 'PUE'; if (d.formaPago === '99') d.formaPago = '01'; d.exportacion = '01'; d.saveCliente = false; }
   else { Object.assign(d.receptor, {rfc: '', nombre: '', regimen: '', uso: 'G03', cp: ''}); d.conceptos.forEach(c => { if (c.clave === '01010101') c.clave = ''; }); d.saveCliente = true; }
 }
 const A2 = {
@@ -5168,7 +5170,7 @@ xmlCFDI = function (d, em, k, extra = {}) {
 const PAC_RULE = new Set(['CFDI40158', 'USO_REGIMEN_REC', 'FORMA_PPD', 'FORMA_PUE']);
 function esRelajable(e) {
   if (['CFDI40158', 'CFDI40161', 'CFDI40159', 'CFDI40149', 'CFDI40105', 'FOLIO_INTERNO_DUPLICADO', 'CP143', 'CP144', 'CP145', 'CP146', 'CP147', 'CP107', 'CP109', 'CP184', 'CP155'].includes(e.code)) return true;
-  if (['regimenRec', 'usoRec', 'pgDatos', 'cpExp', 'forma99', 'formaReal', 'egresoPUE', 'usoS01', 'relSust', 'objeto02', 'sinIva8', 'quitarRetIsr', 'globalClave'].includes(e.fix) && !['CfdiRelacionado', 'TipoRelacion'].includes(e.attr)) return true;
+  if (['regimenRec', 'usoRec', 'pgDatos', 'cpExp', 'forma99', 'formaReal', 'egresoPUE', 'usoS01', 'relSust', 'objeto02', 'sinIva8', 'quitarRetIsr'].includes(e.fix) && !['CfdiRelacionado', 'TipoRelacion'].includes(e.attr)) return true;
   if (e.fix === 'f_rel' && e.attr === 'CfdiRelacionados') return true;
   return /01010101|objeto de impuesto debe ser 01|exportación definitiva|factura global solo se emite/.test(e.m);
 }
@@ -5524,8 +5526,25 @@ validar = function (d, em) {
     if (p === '05' && em.regimen !== '621') err('La periodicidad bimestral (05) en la factura global solo aplica al régimen 621 (Incorporación Fiscal).', 'Anexo 20, InformacionGlobal', null, 'Periodicidad', 'CFDI40132');
     if (p !== '05' && !/^(0[1-9]|1[0-2])$/.test(mes)) err('Con periodicidad distinta de bimestral, el mes de la factura global debe ser 01 a 12.', 'Anexo 20, InformacionGlobal', null, 'Meses', 'CFDI40134');
     if (p === '05' && !/^1[3-8]$/.test(mes)) err('Con periodicidad bimestral, el campo Meses debe ser 13 a 18 (bimestre).', 'Anexo 20, InformacionGlobal', null, 'Meses', 'CFDI40135');
-    if (!(an === y || an === y - 1)) err('El año de la factura global debe ser el ejercicio en curso o el anterior.', 'Anexo 20, InformacionGlobal', null, 'Año', 'CFDI40136');
+    // Año: la matriz de errores (25/03/2026) acepta el año de la fecha de emisión o hasta 5 ejercicios anteriores
+    const fe = String(d.fecha || nowLocal()), yf = +fe.slice(0, 4) || y;
+    if (!(an <= yf && an >= yf - 5)) err(`El año de la factura global debe ser ${yf} o hasta 5 ejercicios anteriores.`, 'Anexo 20, InformacionGlobal', null, 'Año', 'CFDI40136');
+    // Guía de llenado del CFDI global: método PUE y exportación 01
+    if (d.metodoPago !== 'PUE') err('En la factura global el método de pago siempre es PUE (pago en una sola exhibición).', 'Guía de llenado CFDI global, MetodoPago', 'globalPUE', 'MetodoPago');
+    if ((d.exportacion || '01') !== '01') err('En la factura global la exportación debe ser 01 (no aplica).', 'Guía de llenado CFDI global, Exportacion', 'globalExp', 'Exportacion');
+    // Conceptos: cualquier producto o servicio (decisión del negocio; la Guía de llenado sugiere 01010101/ACT/«Venta» por ticket)
+    // Regla 2.7.1.21 RMF: se emite a más tardar 24 horas después del cierre del periodo (aquí se revisa a nivel de mes o bimestre)
+    if (/^\d{4}$/.test(String(d.global.anio)) && /^(0[1-9]|1[0-8])$/.test(mes)) {
+      const m = +mes, ini = m <= 12 ? m : (m - 13) * 2 + 1, fin = m <= 12 ? m : ini + 1;
+      const desde = new Date(an, ini - 1, 1), cierre = new Date(an, fin, 1), emision = new Date(fe.length > 10 ? fe : fe + 'T00:00:00');
+      if (emision < desde) err('El periodo de la factura global todavía no empieza: revisa el mes y el año.', 'Anexo 20, InformacionGlobal', null, 'Meses');
+      else if (emision - cierre > 24 * 3600e3) v.W.push({m: 'La factura global se emite a más tardar 24 horas después del cierre del periodo. Este periodo ya cerró: emítela cuanto antes y revisa con tu contador.', ley: 'RMF 2026, regla 2.7.1.21', attr: 'Meses'});
+    }
   }
+  // Público en general sin factura global: el SAT exige InformacionGlobal (CFDI40130) y el nombre solo va con XAXX010101000 (CFDI40146)
+  const rfcR = String((d.receptor || {}).rfc || '').toUpperCase().trim(), nomR = String((d.receptor || {}).nombre || '').toUpperCase().trim();
+  if (d.tipo === 'I' && !(d.global && d.global.on) && rfcR === 'XAXX010101000' && nomR === 'PUBLICO EN GENERAL') err('Con RFC XAXX010101000 y nombre PUBLICO EN GENERAL el SAT exige la factura global. Actívala, o si vendiste a una persona sin RFC, escribe su nombre.', 'Anexo 20, InformacionGlobal', 'activarGlobal', 'InformacionGlobal', 'CFDI40130');
+  if (nomR === 'PUBLICO EN GENERAL' && rfcR && rfcR !== 'XAXX010101000') err('El nombre PUBLICO EN GENERAL solo se usa con el RFC XAXX010101000.', 'Anexo 20, Receptor', 'f_nombre', 'Nombre', 'CFDI40146');
   if (['I', 'E'].includes(d.tipo)) d.conceptos.forEach((c, i) => {
     if (['15101505', '15101514', '15101515'].includes(c.clave)) err(`Concepto ${i + 1}: la clave ${c.clave} (combustible) exige el Complemento Concepto de Hidrocarburos y Petrolíferos, que este sistema no genera.`, 'Anexo 20', null, 'ClaveProdServ', 'CFDI140228');
     const l = (v.k.lines || [])[i] || {tras: [], ret: []};
@@ -9172,7 +9191,7 @@ const AYUDA_KB = [
   {k: 'cancel cancelar motivo sustitu', q: '¿Cómo cancelo una factura?', a: 'Abre la factura en **Comprobantes** y pulsa **Cancelar**. Elige el motivo:\n- **01** Con errores y la sustituyes (primero emite la nueva).\n- **02** Con errores sin sustitución.\n- **03** No se llevó a cabo la operación.\n- **04** Operación nominativa en factura global.\nPlazo: a más tardar en la declaración anual del ejercicio en que se emitió.'},
   {k: 'uso cfdi g03 g01 s01 gastos', q: '¿Qué uso de CFDI pongo?', a: 'Lo decide tu **cliente**, según cómo deducirá el gasto. Los más comunes: **G03** Gastos en general, **G01** Adquisición de mercancías, **I04** Equipo de cómputo. Si el cliente no lo va a deducir o es público en general, usa **S01 · Sin efectos fiscales**.'},
   {k: 'regimen fiscal receptor cliente constancia 612 626 601', q: '¿Qué régimen fiscal tiene mi cliente?', a: 'Viene en su **Constancia de Situación Fiscal** (CSF). En CFDI 4.0 el **nombre**, **RFC**, **código postal** y **régimen** del cliente deben coincidir exactamente con esa constancia, o el PAC rechaza la factura. Pídele la CSF actualizada y guárdalo en **Clientes**.'},
-  {k: 'publico general xaxx generico global mostrador periodicidad bimestral', q: '¿Cómo facturo a público en general?', a: 'Usa el RFC genérico **XAXX010101000**, nombre **PUBLICO EN GENERAL**, régimen **616**, uso **S01** y tu propio código postal. Para juntar las ventas de mostrador usa la **factura global**: eliges periodicidad (diaria, semanal, quincenal o mensual) y el mes. La periodicidad **bimestral** solo aparece si tu régimen es **621** y entonces eliges el bimestre (13 enero-febrero … 18 noviembre-diciembre).'},
+  {k: 'publico general xaxx generico global mostrador periodicidad bimestral', q: '¿Cómo facturo a público en general?', a: 'Usa el RFC genérico **XAXX010101000**, nombre **PUBLICO EN GENERAL**, régimen **616**, uso **S01** y tu propio código postal. Para juntar las ventas de mostrador usa la **factura global**: eliges periodicidad (diaria, semanal, quincenal o mensual) y el mes. La periodicidad **bimestral** solo aparece si tu régimen es **621** y entonces eliges el bimestre (13 enero-febrero … 18 noviembre-diciembre). En la global puedes poner tus productos o servicios con su clave SAT, o un concepto por ticket con la clave **01010101**. El método es siempre **PUE** y la forma de pago es la del ticket de mayor monto. Se emite a más tardar **24 horas** después del cierre del periodo (regla 2.7.1.21). Si vendiste a una persona sin RFC y quiere su factura, usa XAXX010101000 con **su nombre** (no PUBLICO EN GENERAL) y sin factura global.'},
   {k: 'extranjero xexx exportacion', q: '¿Cómo facturo a un cliente extranjero?', a: 'RFC genérico **XEXX010101000**, régimen **616**, uso **S01**, tu código postal como domicilio, y captura el **país de residencia** y su **número de identificación fiscal**. Si es exportación de mercancías, puede requerir el complemento de comercio exterior.'},
   {k: 'csd certificado sello firma fiel efirma timbrar pac', q: '¿Qué es el CSD y para qué sirve?', a: 'El **Certificado de Sello Digital** es distinto a tu e.firma: sirve solo para sellar facturas. Se tramita gratis en el portal del SAT (con tu e.firma) y dura 4 años. Captura su número en **Perfil fiscal**; el programa te avisa cuando esté por vencer.'},
   {k: 'egreso nota credito devolucion descuento bonificacion', q: '¿Cómo hago una nota de crédito?', a: 'Es un **CFDI de egreso**. En Inicio elige "Devolución, descuento o bonificación". Relaciónalo con la factura original (tipo de relación **01 · Nota de crédito**) y usa el mismo método de pago de la factura original.'},

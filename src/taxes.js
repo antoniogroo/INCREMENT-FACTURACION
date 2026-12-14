@@ -70,7 +70,7 @@ xmlCFDI = function (d, em, k, extra = {}) {
 const PAC_RULE = new Set(['CFDI40158', 'USO_REGIMEN_REC', 'FORMA_PPD', 'FORMA_PUE']);
 function esRelajable(e) {
   if (['CFDI40158', 'CFDI40161', 'CFDI40159', 'CFDI40149', 'CFDI40105', 'FOLIO_INTERNO_DUPLICADO', 'CP143', 'CP144', 'CP145', 'CP146', 'CP147', 'CP107', 'CP109', 'CP184', 'CP155'].includes(e.code)) return true;
-  if (['regimenRec', 'usoRec', 'pgDatos', 'cpExp', 'forma99', 'formaReal', 'egresoPUE', 'usoS01', 'relSust', 'objeto02', 'sinIva8', 'quitarRetIsr', 'globalClave'].includes(e.fix) && !['CfdiRelacionado', 'TipoRelacion'].includes(e.attr)) return true;
+  if (['regimenRec', 'usoRec', 'pgDatos', 'cpExp', 'forma99', 'formaReal', 'egresoPUE', 'usoS01', 'relSust', 'objeto02', 'sinIva8', 'quitarRetIsr'].includes(e.fix) && !['CfdiRelacionado', 'TipoRelacion'].includes(e.attr)) return true;
   if (e.fix === 'f_rel' && e.attr === 'CfdiRelacionados') return true;
   return /01010101|objeto de impuesto debe ser 01|exportación definitiva|factura global solo se emite/.test(e.m);
 }
