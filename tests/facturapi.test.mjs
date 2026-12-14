@@ -165,6 +165,14 @@ await prueba('timbra en pruebas con la llave de prueba de la organización', asy
   assert.deepEqual(llamadas, ['GET organizations/org_1/apikeys/test sk_user', 'POST invoices sk_test', 'GET invoices/inv_1/xml sk_test']);
   assert.equal(filas.timbres[0].pac_id, 'inv_1');
 });
+await prueba('si el XML no baja, se reintenta y se responde sin XML, sin volver a timbrar', async () => {
+  const orig = deps.fetch; deps.esperar = false; llamadas.length = 0;
+  deps.fetch = async (url, opt) => url.endsWith('invoices/inv_1/xml') ? (llamadas.push('GET xml falla'), new Response('{}', {status: 503})) : orig(url, opt);
+  const r = await pedir({accion: 'timbrar', cfdi: base});
+  deps.fetch = orig; delete deps.esperar;
+  assert.equal(r.status, 200); assert.equal(r.j.xml, ''); assert.equal(r.j.id, 'inv_1');
+  assert.equal(llamadas.filter(l => l.startsWith('POST invoices')).length, 1); assert.equal(llamadas.filter(l => l === 'GET xml falla').length, 3);
+});
 await prueba('timbra una Carta Porte con Facturapi', async () => {
   const r = await pedir({accion: 'timbrar', cfdi: Object.assign({}, base, {CfdiType: 'T', CartaPorte: CP})}); assert.equal(r.status, 200);
   assert.equal((await pedir({accion: 'timbrar', cfdi: Object.assign({}, base, {CartaPorte: 'x'})})).status, 400);

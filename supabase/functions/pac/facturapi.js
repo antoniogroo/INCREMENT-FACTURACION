@@ -154,6 +154,15 @@ export function crearFacturapi({env, deps, ambiente, errorPac}) {
   // Un 401 casi siempre es la llave mal copiada o renovada: se dice qué secreto revisar
   const falla = async (r, pre) => Object.assign(new Error(pre + await errorPac(r) + (r.status === 401 ? ' Revisa el secreto FACTURAPI_USER_KEY en Supabase: copia de nuevo la llave de usuario (sk_user_…) del panel de Facturapi, sin espacios ni comillas.' : '')), {publico: true, status: 422});
   const cacheTest = new Map();
+  // Descarga del XML recién timbrado con reintentos. Si aun así falla, devuelve '' (el comprobante YA existe ante el SAT:
+  // nunca se lanza un error que invite a timbrar de nuevo).
+  async function xmlCon(k, ruta) {
+    for (let i = 0; i < 3; i++) {
+      try { const x = await llamar(k, ruta, {method: 'GET', json: false}); if (x.ok) return await x.text(); } catch (e) { /* red: se reintenta */ }
+      if (i < 2 && deps.esperar !== false) await new Promise(ok => setTimeout(ok, 700 * (i + 1)));
+    }
+    return '';
+  }
 
   async function organizacion(rfc, crear, nombre) {
     const fila = await deps.db.orgs.get('facturapi', rfc);
@@ -212,9 +221,7 @@ export function crearFacturapi({env, deps, ambiente, errorPac}) {
       const r = await llamar(k, 'invoices', {method: 'POST', body: JSON.stringify(aFacturapi(cfdi))});
       if (!r.ok) throw await falla(r, 'Facturapi rechazó el comprobante: ');
       const inv = await r.json();
-      const x = await llamar(k, `invoices/${encodeURIComponent(inv.id)}/xml`, {method: 'GET', json: false});
-      if (!x.ok) throw Object.assign(new Error('Se timbró, pero no se pudo descargar el XML. Búscalo en Facturapi con el folio ' + (inv.uuid || inv.id)), {publico: true, status: 502});
-      return {id: inv.id, uuid: inv.uuid || '', fecha: (inv.stamp && inv.stamp.date) || inv.date || '', xml: await x.text()};
+      return {id: inv.id, uuid: inv.uuid || '', fecha: (inv.stamp && inv.stamp.date) || inv.date || '', xml: await xmlCon(k, `invoices/${encodeURIComponent(inv.id)}/xml`)};
     },
 
     async orgEstado(rfc) {
@@ -241,10 +248,8 @@ export function crearFacturapi({env, deps, ambiente, errorPac}) {
       const r = await llamar(k, 'retentions', {method: 'POST', body: JSON.stringify(aRetencionFacturapi(ret))});
       if (!r.ok) throw await falla(r, 'Facturapi rechazó la constancia de retenciones: ');
       const rt = await r.json();
-      const x = await llamar(k, `retentions/${encodeURIComponent(rt.id)}/xml`, {method: 'GET', json: false});
-      if (!x.ok) throw Object.assign(new Error('Se timbró la constancia, pero no se pudo descargar el XML. Búscala en Facturapi con el folio ' + (rt.uuid || rt.id)), {publico: true, status: 502});
       // El prefijo "ret:" indica que se cancela en /retentions y no en /invoices
-      return {id: 'ret:' + rt.id, uuid: rt.uuid || '', fecha: (rt.stamp && rt.stamp.date) || rt.date || '', xml: await x.text()};
+      return {id: 'ret:' + rt.id, uuid: rt.uuid || '', fecha: (rt.stamp && rt.stamp.date) || rt.date || '', xml: await xmlCon(k, `retentions/${encodeURIComponent(rt.id)}/xml`)};
     },
 
     /* ---- Descarga masiva (requiere la e.firma en la organización y el servicio "Descarga masiva CFDI" de Facturapi) ---- */
