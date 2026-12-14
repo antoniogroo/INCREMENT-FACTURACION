@@ -99,6 +99,21 @@ await prueba('límite diario: si la base no responde, no se timbra', async () =>
   const r = await pedir({accion: 'timbrar', cfdi: {Issuer: {Rfc: 'EKU9003173C9'}, Items: [{}]}});
   deps.db.timbres.contarDesde = orig; assert.equal(r.status, 500);
 });
+await prueba('si el XML no baja, responde con éxito, sin XML y con el timbre registrado (no invita a timbrar de nuevo)', async () => {
+  const orig = deps.fetch, llamadas = []; deps.esperar = false;
+  deps.fetch = async (url, opt) => { llamadas.push(url); if (url.includes('cfdi/xml/issuedLite/')) return new Response('{}', {status: 500}); return orig(url, opt); };
+  const antes = filas.timbres.length, r = await pedir({accion: 'timbrar', cfdi: {Issuer: {Rfc: 'EKU9003173C9'}, Items: [{}]}});
+  deps.fetch = orig;
+  assert.equal(r.status, 200); assert.equal(r.j.xml, ''); assert.equal(r.j.uuid, 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE');
+  assert.equal(filas.timbres.length, antes + 1); assert.equal(llamadas.filter(u => u.includes('cfdi/xml/')).length, 3, 'reintenta 3 veces');
+  assert.equal(llamadas.filter(u => u.endsWith('api-lite/3/cfdis')).length, 1, 'timbra una sola vez');
+});
+await prueba('si la base no registra el timbre, igual responde con éxito', async () => {
+  const orig = deps.db.timbres.insert; deps.db.timbres.insert = async () => { throw new Error('db caída'); };
+  const r = await pedir({accion: 'timbrar', cfdi: {Issuer: {Rfc: 'EKU9003173C9'}, Items: [{}]}});
+  deps.db.timbres.insert = orig; delete deps.esperar;
+  assert.equal(r.status, 200); assert.ok(r.j.xml.length > 0);
+});
 await prueba('al eliminar el emisor se retira su CSD de Facturama', async () => {
   const r = await pedir({accion: 'csd_borrar', rfc: 'EKU9003173C9'}); assert.equal(r.status, 200); assert.equal(r.j.retirado, true); assert.equal(filas.csd.length, 0);
 });

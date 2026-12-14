@@ -86,6 +86,13 @@ export async function manejar(req, deps) {
     return respuesta(429, {error: `Llegaste al límite de ${max} timbres por día de tu cuenta. Se reinicia a la medianoche (hora del centro de México). Si necesitas más, pide al administrador que suba FOLIA_LIMITE_TIMBRES_DIA.`, limite: max}, ori);
   };
 
+  // El comprobante ya existe ante el SAT: si la base falla al registrarlo, se avisa en los registros pero se responde con
+  // éxito, para que nadie lo timbre otra vez. (Sin el registro, ese comprobante no se puede cancelar ni descargar desde Folia.)
+  const registrarTimbre = async (t, rfc) => {
+    try { await deps.db.timbres.insert({owner: user.id, rfc, ambiente, pac_id: t.id, uuid: t.uuid, estado: 'Vigente'}); }
+    catch (e) { console.error('pac', 'registro_timbre', t.uuid, e && e.name); }
+  };
+
   try {
     switch (body.accion) {
       case 'estado': {
@@ -182,7 +189,7 @@ export async function manejar(req, deps) {
         if (!propios.some(c => c.rfc === rfc)) return respuesta(403, {error: `No has cargado el CSD de ${rfc} en este ambiente. Cárgalo en Perfil fiscal.`}, ori);
         { const tope = await revisarLimite(); if (tope) return tope; }
         const t = await pac.timbrar(cfdi, rfc);
-        await deps.db.timbres.insert({owner: user.id, rfc, ambiente, pac_id: t.id, uuid: t.uuid, estado: 'Vigente'});
+        await registrarTimbre(t, rfc);
         return respuesta(200, {id: t.id, uuid: t.uuid, fecha: t.fecha, ambiente, proveedor: pac.nombre, xml: t.xml}, ori);
       }
 
@@ -195,7 +202,7 @@ export async function manejar(req, deps) {
         if (!propios.some(c => c.rfc === rfc)) return respuesta(403, {error: `No has cargado el CSD de ${rfc} en este ambiente. Cárgalo en Perfil fiscal.`}, ori);
         { const tope = await revisarLimite(); if (tope) return tope; }
         const t = await pac.retencion(ret, rfc);
-        await deps.db.timbres.insert({owner: user.id, rfc, ambiente, pac_id: t.id, uuid: t.uuid, estado: 'Vigente'});
+        await registrarTimbre(t, rfc);
         return respuesta(200, {id: t.id, uuid: t.uuid, fecha: t.fecha, ambiente, proveedor: pac.nombre, xml: t.xml}, ori);
       }
 
@@ -255,10 +262,13 @@ function crearFacturama({env, deps, ambiente}) {
       if (!r.ok) throw await falla(r, 'El PAC rechazó el comprobante: ');
       const res = await r.json();
       const id = res.Id, tfd = (res.Complement && res.Complement.TaxStamp) || {};
-      const x = await pac('cfdi/xml/issuedLite/' + encodeURIComponent(id), {method: 'GET'});
-      if (!x.ok) throw Object.assign(new Error('Se timbró, pero no se pudo descargar el XML. Búscalo en el PAC con el folio ' + (tfd.Uuid || id)), {publico: true, status: 502});
-      const xj = await x.json();
-      return {id, uuid: tfd.Uuid || '', fecha: tfd.Date || '', xml: new TextDecoder('utf-8').decode(b64aBytes(xj.Content || ''))};
+      // Ya está timbrado: si el XML no baja, se devuelve vacío (la página lo vuelve a pedir) en lugar de un error
+      let xml = '';
+      for (let i = 0; i < 3 && !xml; i++) {
+        try { const x = await pac('cfdi/xml/issuedLite/' + encodeURIComponent(id), {method: 'GET'}); if (x.ok) xml = new TextDecoder('utf-8').decode(b64aBytes((await x.json()).Content || '')); } catch (e) { /* se reintenta */ }
+        if (!xml && i < 2 && deps.esperar !== false) await new Promise(ok => setTimeout(ok, 700 * (i + 1)));
+      }
+      return {id, uuid: tfd.Uuid || '', fecha: tfd.Date || '', xml};
     },
     async borrarCsd(rfc) {
       const r = await pac('api-lite/csds/' + encodeURIComponent(rfc), {method: 'DELETE'});

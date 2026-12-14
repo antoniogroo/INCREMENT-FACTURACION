@@ -113,8 +113,28 @@ function timbradoHTML() {
     <div class="row wrap" style="margin-top:.6rem"><button class="btn ghost sm" data-a="csdAbrir">Actualizar CSD</button><span class="muted small">Los comprobantes de ${esc(em.rfc)} se timbran con ${esc(pacNombre())}${E.ambiente === 'pruebas' ? ' en su ambiente de pruebas (sin validez fiscal)' : ' y son válidos ante el SAT'}.</span></div>`
   : `<p>Para emitir facturas válidas carga el <b>certificado de sello digital (CSD)</b> de ${esc(em ? em.rfc : 'tu emisor')}: archivos <span class="mono">.cer</span> y <span class="mono">.key</span> y su contraseña. Se tramita gratis en el portal del SAT con tu e.firma.</p>
     <div class="row wrap" style="margin-top:.6rem"><button class="btn" data-a="csdAbrir">Cargar CSD</button><span class="muted small">Mientras no lo cargues, se emite en modo demostración.</span></div>`}
+  ${E.ambiente === 'produccion' && em ? avisoSinValidez(em) : ''}
   ${E.ambiente === 'pruebas' ? (E.proveedor === 'facturapi' ? '<p class="muted small" style="margin-top:.5rem">En el ambiente de pruebas de Facturapi puedes usar tu CSD real: las facturas no se envían al SAT ni consumen timbres.</p>' : '<p class="muted small" style="margin-top:.5rem">En el ambiente de pruebas solo se aceptan los RFC y CSD de prueba del SAT (por ejemplo EKU9003173C9, contraseña 12345678a).</p>') : ''}</section>`;
 }
+/* ---------- Antes de la primera factura real: quitar lo emitido en pruebas o en demostración ----------
+   No tienen validez fiscal, pero aparecen en Comprobantes, Cobros (y sus recordatorios), reportes y ocupan folios.
+   Solo se ofrece en producción. Antes de borrar se descarga un respaldo JSON. Los importados de otro sistema no se tocan. */
+const sinValidez = em => S.cfdis.filter(c => c.emisorId === em.id && !c.externo && (!c.pac || c.pac.ambiente !== 'produccion'));
+function avisoSinValidez(em) {
+  const n = sinValidez(em).length; if (!n) return '';
+  return `<div class="alert warn" style="margin-top:.8rem"><span>Tienes ${n} ${n === 1 ? 'comprobante' : 'comprobantes'} de pruebas o de demostración de ${esc(em.rfc)}. No tienen validez fiscal, pero aparecen en Comprobantes, Cobros y reportes, y ocupan folios. Quítalos antes de tu primera factura real.</span><button class="btn sm" data-a="sinValidezQuitar">Quitar ${n === 1 ? 'el comprobante' : `los ${n} comprobantes`}</button></div>`;
+}
+Object.assign(A, {
+  sinValidezQuitar: async () => {
+    const em = EM(), lista = em ? sinValidez(em) : []; if (!lista.length) return;
+    if (!confirm(`Se quitarán ${lista.length} comprobantes sin validez fiscal (pruebas del PAC y demostración) de ${em.rfc}.\n\nPrimero se descargará un respaldo. Los comprobantes de producción y los importados no se tocan. ¿Continuar?`)) return;
+    const blob = new Blob([JSON.stringify({tipo: 'respaldo-sin-validez', generado: nowLocal(), emisor: em.rfc, comprobantes: lista}, null, 1)], {type: 'application/json'});
+    const u = URL.createObjectURL(blob), a = Object.assign(document.createElement('a'), {href: u, download: `sin_validez_${em.rfc}_${nowLocal().slice(0, 10)}.json`});
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+    let n = 0; try { for (const c of lista) { await delRec('cfdi', c.id); n++; } } catch (e) { toast(`Se quitaron ${n} de ${lista.length}. Vuelve a intentarlo para terminar.`, 'warn'); render(); return; }
+    toast(`Listo: se quitaron ${n} comprobantes sin validez. Revisa el siguiente folio en Series y folios.`, 'ok'); render();
+  },
+});
 const _perfilPac = VIEWS.perfil;
 VIEWS.perfil = () => _perfilPac().replace(/<section class="block"><h2>Timbrado ante el SAT<\/h2>[\s\S]*?<\/section>/, () => timbradoHTML());
 
@@ -122,6 +142,19 @@ VIEWS.perfil = () => _perfilPac().replace(/<section class="block"><h2>Timbrado a
 const IMP_NOM = {'001': 'ISR', '002': 'IVA', '003': 'IEPS'};
 const conFacturapi = () => (PAC.estado || {}).proveedor === 'facturapi';
 const localesDe = d => (d.locales || []).filter(l => l && (num(l.pct) > 0 || isSet(l.importe)));
+/* Si el PAC timbró pero el XML no bajó, se pide otra vez. Nunca se vuelve a timbrar: el comprobante ya existe ante el SAT. */
+async function conXml(res, origen) {
+  for (let i = 0; i < 3 && !res.xml; i++) {
+    try { const r = await pacLlamar('descargar', {pacId: res.id, formato: 'xml'}); res.xml = new TextDecoder().decode(Uint8Array.from(atob(r.archivo || ''), ch => ch.charCodeAt(0))); }
+    catch (e) { await new Promise(ok => setTimeout(ok, 1500)); }
+  }
+  if (!res.xml) {
+    const panel = pacNombre() === 'el PAC' ? 'el panel del PAC' : 'el panel de ' + pacNombre();
+    bitaLog({fuente: 'timbrado', sev: 'error', origen, ref: res.uuid, code: 'XML_PENDIENTE', diag: `Se timbró con folio fiscal ${res.uuid}, pero no se pudo descargar el XML. No lo vuelvas a timbrar: descárgalo desde ${panel}.`});
+    throw new Error(`Se timbró con folio fiscal ${res.uuid}, pero no se pudo descargar el XML. NO lo vuelvas a timbrar: descárgalo desde ${panel}. Quedó registrado en la Bitácora.`);
+  }
+  return res;
+}
 function noSoportadoPac(d) {
   if (d.cp && !conFacturapi()) return 'La Carta Porte se timbra desde Folia solo con Facturapi. Con tu PAC actual emítela en su portal.';
   const L = localesDe(d);
@@ -212,7 +245,7 @@ emitirDraft = async function (d, o = {}) {
   await pacEstado();
   const modo = modoTimbrado(); if (modo === 'demo') return _emitirPac(d, o);
   const no = noSoportadoPac(d); if (no) throw new Error(no);
-  const res = await pacLlamar('timbrar', {cfdi: aFacturama(d, EM())});
+  const res = await conXml(await pacLlamar('timbrar', {cfdi: aFacturama(d, EM())}), `Editor · ${d.serie}${d.folio}`);
   const dif = revisarTimbrado(res.xml, d, res.uuid);
   if (dif.length) bitaLog({fuente: 'timbrado', sev: 'warn', origen: `Editor · ${d.serie}${d.folio}`, ref: res.uuid, code: 'DIFERENCIA_PAC', diag: dif.join(' ') + ' Revisa el comprobante y, si es necesario, cancélalo con motivo 01.'});
   const fecha = (res.xml.match(/FechaTimbrado="([^"]+)"/) || [])[1] || res.fecha || nowLocal();
@@ -252,7 +285,7 @@ emitirPago = async function (P, o = {}) {
   // Solo se pagan facturas con folio fiscal real del mismo ambiente (o importadas de otro sistema): el SAT rechaza las demás
   const malas = b.sel.filter(({c}) => !c.externo && (!c.pac || c.pac.ambiente !== amb)).map(({c}) => c.serie + c.folio);
   if (malas.length) throw new Error(`${malas.join(', ')} ${malas.length > 1 ? 'se emitieron' : 'se emitió'} ${amb === 'produccion' ? 'sin validez fiscal (demostración o pruebas)' : 'en modo demostración'}: su folio fiscal no existe ante el PAC y no puede llevar complemento de pago.`);
-  const res = await pacLlamar('timbrar', {cfdi: aPagoPac(b, em)});
+  const res = await conXml(await pacLlamar('timbrar', {cfdi: aPagoPac(b, em)}), `Pagos · ${b.d.serie}${b.d.folio}`);
   const dif = revisarTimbrado(res.xml, b.d, res.uuid);
   const x = new DOMParser().parseFromString(res.xml, 'application/xml'), pg = x.getElementsByTagNameNS('*', 'Pago')[0];
   if (!pg) dif.push('El XML timbrado no trae el complemento de pagos.');
@@ -279,7 +312,7 @@ if (typeof emitirRet === 'function') {
     await pacEstado();
     if (o.timbre || modoTimbrado() === 'demo') return _emitirRetPac(R, o);
     if (!conFacturapi()) throw new Error('La constancia de retenciones se timbra desde Folia solo con Facturapi. Con tu PAC actual emítela en su portal.');
-    const res = await pacLlamar('retencion', {ret: aRetencionPac(R, EM())});
+    const res = await conXml(await pacLlamar('retencion', {ret: aRetencionPac(R, EM())}), 'Retenciones');
     const x = new DOMParser().parseFromString(res.xml, 'application/xml'), tfd = x.getElementsByTagNameNS('*', 'TimbreFiscalDigital')[0];
     if (!tfd || (tfd.getAttribute('UUID') || '').toUpperCase() !== String(res.uuid).toUpperCase()) bitaLog({fuente: 'timbrado', sev: 'warn', origen: 'Retenciones', ref: res.uuid, code: 'DIFERENCIA_PAC', diag: 'El XML de la constancia no coincide con la respuesta del PAC.'});
     const fecha = (res.xml.match(/FechaTimbrado="([^"]+)"/) || [])[1] || res.fecha || nowLocal();
