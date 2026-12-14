@@ -4,7 +4,7 @@
    aparte, porque es la única que no se puede deshacer. Un botón que no esté en estas listas queda a la vista. */
 const ACC_PRINCIPAL = ['enviarCFDI', 'verPDF'];
 const ACC_MENU = ['duplicar', 'hacerRecurrente', 'notaCredito', 'sustituir', 'zipXML', 'copyXML'];
-const ACC_ORDEN = ['enviarCFDI', 'verPDF', 'dlPDF', 'dlXML', 'pagarDesde', 'recordarCobro'];
+const ACC_ORDEN = ['enviarCFDI', 'verPDF', 'dlPDF', 'dlPDFCP', 'dlXML', 'pagarDesde', 'recordarCobro'];
 function ordenarAcciones() {
   const f = $('#modal .mf'); if (!f || f.dataset.ord) return;
   const bs = [...f.querySelectorAll(':scope > button[data-a]')]; if (bs.length < 4) return;

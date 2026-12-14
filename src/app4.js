@@ -14,6 +14,7 @@ Object.assign(A, {
   cancelSust: () => { delete S.draft.sustituye; S.draft.relacion = {tipo: '', uuids: ''}; render(); },
   verPDF: el => verPDF(el.dataset.id),
   dlPDF: async el => { const c = S.cfdis.find(x => x.id === el.dataset.id); el.disabled = true; try { const b = await pdfBytes(c); await ofrecerArchivo(pdfName(c) + '.pdf', new Blob([b], {type: 'application/pdf'})); } catch (e) { toast('No se pudo generar el PDF: ' + e.message, 'bad'); } el.disabled = false; },
+  dlPDFCP: async el => { const c = S.cfdis.find(x => x.id === el.dataset.id); el.disabled = true; try { const b = await pdfBytes(c, true); await ofrecerArchivo(pdfName(c) + '_carta_porte.pdf', new Blob([b], {type: 'application/pdf'})); } catch (e) { toast('No se pudo generar el PDF: ' + e.message, 'bad'); } el.disabled = false; },
   tplXlsx: el => { const k = el.dataset.k; ofrecerArchivo(LAYOUTS[k].file + '.xlsx', makeXlsx(layoutSheets(k))); },
   tplCsv: el => { const k = el.dataset.k; ofrecerArchivo(LAYOUTS[k].file + '.csv', toCSV(layoutSheets(k)[0].rows)); },
   masEjemplo: el => { const k = el.dataset.k; S.mas.layout = k; S.mas.tab = 'carga'; loadTables(sampleTables(k), 'Datos de ejemplo'); applyMap(); S.view = 'masiva'; render(); window.scrollTo(0, 0); },
@@ -50,7 +51,7 @@ Object.assign(A, {
   },
   loteZip: async el => {
     const out = (S.mas.result || {}).out || []; if (!out.length) return; el.disabled = true; const files = [];
-    for (const o of out) { const n = pdfName(o.rec); if (el.dataset.k === 'xml') files.push({name: n + '.xml', data: o.rec.xml}); else { el.textContent = `Generando ${files.length + 1} de ${out.length}…`; files.push({name: n + '.pdf', data: await pdfBytes(o.rec)}); } }
+    for (const o of out) { const n = pdfName(o.rec); if (el.dataset.k === 'xml') files.push({name: n + '.xml', data: o.rec.xml}); else { el.textContent = `Generando ${files.length + 1} de ${out.length}…`; files.push({name: n + '.pdf', data: await pdfBytes(o.rec)}); if (tieneCP(o.rec)) files.push({name: n + '_carta_porte.pdf', data: await pdfBytes(o.rec, true)}); } }
     await ofrecerArchivo(`lote_${EM().rfc}_${nowLocal().slice(0, 10)}_${el.dataset.k}.zip`, makeZip(files)); el.disabled = false; el.textContent = el.dataset.k === 'xml' ? 'XML del lote (.zip)' : 'PDF del lote (.zip)';
   },
   netoLote: el => {

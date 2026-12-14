@@ -57,7 +57,7 @@ const A = {
   dlXML: el => { const c = S.cfdis.find(x => x.id === el.dataset.id); ofrecerArchivo(pdfName(c) + '.xml', new Blob([c.xml], {type: 'application/xml'})); },
   zipXML: async el => {
     const c = S.cfdis.find(x => x.id === el.dataset.id), n = pdfName(c); el.disabled = true;
-    try { const pdf = await pdfBytes(c); await ofrecerArchivo(n + '.zip', makeZip([{name: n + '.xml', data: c.xml}, {name: n + '.pdf', data: pdf}])); }
+    try { const files = [{name: n + '.xml', data: c.xml}, {name: n + '.pdf', data: await pdfBytes(c)}]; if (tieneCP(c)) files.push({name: n + '_carta_porte.pdf', data: await pdfBytes(c, true)}); await ofrecerArchivo(n + '.zip', makeZip(files)); }
     catch (e) { toast('No se pudo generar el PDF: ' + e.message, 'bad'); }
     el.disabled = false;
   },

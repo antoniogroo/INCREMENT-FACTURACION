@@ -46,10 +46,10 @@ Genera un secreto aleatorio para cifrar las llaves Live (guárdalo; si lo cambia
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 ```
 
-Carga los secretos (pega tu `sk_user_…` y el texto que generaste):
+Carga los secretos (pega tu `sk_user_…` y el texto que generaste; `FOLIA_CIFRADO` debe tener al menos 24 caracteres, no escribas el texto de ejemplo):
 
 ```bash
-supabase secrets set PAC_PROVEEDOR=facturapi PAC_AMBIENTE=pruebas FACTURAPI_USER_KEY=sk_user_xxx FOLIA_CIFRADO=texto_generado FOLIA_ORIGINS=https://antoniogroo.github.io
+supabase secrets set PAC_PROVEEDOR=facturapi PAC_AMBIENTE=pruebas FACTURAPI_USER_KEY=sk_user_xxx FOLIA_CIFRADO=PEGA_AQUI_EL_TEXTO_GENERADO FOLIA_ORIGINS=https://antoniogroo.github.io
 ```
 ```bash
 supabase functions deploy pac

@@ -129,7 +129,7 @@ export function aFacturapi(c) {
 /* ---------- Cifrado de la llave Live (AES-GCM con una llave derivada del secreto FOLIA_CIFRADO) ---------- */
 const enc = new TextEncoder(), dec = new TextDecoder();
 async function llaveAes(secreto) {
-  if (!secreto || String(secreto).length < 24) throw Object.assign(new Error('Falta el secreto FOLIA_CIFRADO (24 caracteres o más) en el servidor.'), {publico: true, status: 503});
+  if (!secreto || String(secreto).length < 24) throw Object.assign(new Error(secreto ? 'El secreto FOLIA_CIFRADO es muy corto (necesita 24 caracteres o más). Genera uno aleatorio y vuelve a guardarlo en Supabase: ver docs/facturacion-real.md, paso 3.' : 'Falta el secreto FOLIA_CIFRADO (24 caracteres o más) en el servidor. Ver docs/facturacion-real.md, paso 3.'), {publico: true, status: 503});
   const h = await crypto.subtle.digest('SHA-256', enc.encode(String(secreto)));
   return crypto.subtle.importKey('raw', h, 'AES-GCM', false, ['encrypt', 'decrypt']);
 }

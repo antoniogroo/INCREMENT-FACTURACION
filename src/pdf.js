@@ -185,6 +185,7 @@ const impName = c => ({'001': 'ISR', '002': 'IVA', '003': 'IEPS'})[c] || c;
 const m6 = v => { const n = num(v); const s = n.toFixed(6).replace(/0{1,4}$/, ''); return '$' + Number(s.split('.')[0]).toLocaleString('es-MX') + '.' + s.split('.')[1]; };
 function docTitle(m) {
   if (m.kind === 'ret') return 'CONSTANCIA DE RETENCIONES';
+  if (m.soloCP) return 'CARTA PORTE';
   const cp = m.cp ? ' · CARTA PORTE' : '';
   return ({I: 'FACTURA' + cp, E: m.relacionados.some(r => r.tipo === '01') ? 'NOTA DE CRÉDITO' : 'CFDI DE EGRESO', T: 'TRASLADO' + cp, P: 'RECIBO ELECTRÓNICO DE PAGO', N: 'RECIBO DE NÓMINA'})[m.tipo] || 'CFDI';
 }
@@ -265,6 +266,7 @@ function drawDoc(P, m, st0, imgs, qrm, qrcp) {
     P.rect(tx, y, R - tx, 18, {fill: pri}); P.text('TOTAL RETENIDO', tx + 6, y + 12.5, {size: 8.5, bold: true, color: '#ffffff'}); P.text(money(num(tt.MontoTotRet)), R - 6, y + 12.5, {size: 8.5, bold: true, color: '#ffffff', align: 'right'});
     y += 34;
   } else {
+    if (!m.soloCP) {
     bar('RECEPTOR');
     const R2 = m.receptor;
     cells([['Nombre o razón social', R2.nombre, 2], ['RFC', R2.rfc], ['Domicilio fiscal (CP)', R2.cp], ['Régimen fiscal', `${R2.regimen} - ${lbl(CAT.regimen, R2.regimen)}`, 2], ['Uso del CFDI', `${R2.uso} - ${lbl(CAT.uso, R2.uso)}`, 2], R2.residencia ? ['Residencia fiscal', R2.residencia] : null, R2.numRegId ? ['Núm. registro tributario', R2.numRegId] : null]);
@@ -305,7 +307,11 @@ function drawDoc(P, m, st0, imgs, qrm, qrcp) {
       const TL = {TotalRetencionesIVA: 'Retenciones IVA', TotalRetencionesISR: 'Retenciones ISR', TotalRetencionesIEPS: 'Retenciones IEPS', TotalTrasladosBaseIVA16: 'Base IVA 16%', TotalTrasladosImpuestoIVA16: 'IVA 16%', TotalTrasladosBaseIVA8: 'Base IVA 8%', TotalTrasladosImpuestoIVA8: 'IVA 8%', TotalTrasladosBaseIVA0: 'Base IVA 0%', TotalTrasladosImpuestoIVA0: 'IVA 0%', TotalTrasladosBaseIVAExento: 'Base IVA exento', MontoTotalPagos: 'Monto total de pagos'};
       cells(Object.entries(m.pagos.totales).map(([k, v]) => [TL[k] || k, money(num(v))]), 4);
     }
-    if (m.cp) {
+    }
+    if (!m.soloCP && !(m.tipo === 'I' || m.tipo === 'E') && imgs && imgs.stamp) { ensure(104); const im = imgs.stamp, sc = Math.min(96 / im.w, 96 / im.h); P.image(im, M, y, im.w * sc, im.h * sc, st.stampOpacity ?? 0.9); y += im.h * sc + 8; }
+  }
+
+  const cartaPorte = () => {
       const cp = m.cp;
       bar('COMPLEMENTO CARTA PORTE 3.1');
       cells([['IdCCP', cp.IdCCP, 2], ['Transporte internacional', cp.TranspInternac], ['Distancia total recorrida', f2(num(cp.TotalDistRec)) + ' km'], ['Peso bruto total', `${cp.merc.PesoBrutoTotal || ''} ${cp.merc.UnidadPeso || ''}`], ['Número total de mercancías', cp.merc.NumTotalMercancias]]);
@@ -315,11 +321,10 @@ function drawDoc(P, m, st0, imgs, qrm, qrcp) {
         cp.mercs.map(x => ({c: [x.BienesTransp, x.Descripcion, x.Cantidad, x.ClaveUnidad, x.PesoEnKg, x.MaterialPeligroso ? x.MaterialPeligroso + (x.CveMaterialPeligroso ? ` (${x.CveMaterialPeligroso}, ${x.Embalaje || ''})` : '') : 'No', x.ValorMercancia ? money(num(x.ValorMercancia)) : '']})));
       cells([['Permiso SCT', `${cp.auto.PermSCT} - ${lbl(CAT.permSCT, cp.auto.PermSCT)}`, 2], ['Número de permiso', cp.auto.NumPermisoSCT], ['Configuración vehicular', `${cp.veh.ConfigVehicular} - ${lbl(CAT.configVeh, cp.veh.ConfigVehicular)}`, 2], ['Peso bruto vehicular', (cp.veh.PesoBrutoVehicular || '') + ' t'], ['Placa', cp.veh.PlacaVM], ['Año modelo', cp.veh.AnioModeloVM], ['Aseguradora RC / póliza', `${cp.seg.AseguraRespCivil || ''} · ${cp.seg.PolizaRespCivil || ''}`], cp.rems.length ? ['Remolques', cp.rems.map(r => `${r.SubTipoRem} - ${lbl(CAT.subTipoRem, r.SubTipoRem)} · ${r.Placa}`).join('\n'), 3] : null]);
       table([{t: 'Tipo de figura', w: 70}, {t: 'RFC', w: 80}, {t: 'Nombre', w: 160}, {t: 'Número de licencia', w: 90}], cp.figs.map(f => ({c: [`${f.TipoFigura} - ${lbl(CAT.tipoFigura, f.TipoFigura)}`, f.RFCFigura, f.NombreFigura || '', f.NumLicencia || '']})));
-    }
-    if (!(m.tipo === 'I' || m.tipo === 'E') && imgs && imgs.stamp) { ensure(104); const im = imgs.stamp, sc = Math.min(96 / im.w, 96 / im.h); P.image(im, M, y, im.w * sc, im.h * sc, st.stampOpacity ?? 0.9); y += im.h * sc + 8; }
-  }
+  };
 
   /* Pie con QR y sellos */
+  const pie = () => {
   // Con Carta Porte van dos QR: el del CFDI y el del verificador de Carta Porte del SAT
   const nq = m.cp ? 2 : 1, qs = m.cp ? 80 : 92, fx = M + nq * (qs + 8) + 4, fw = R - fx;
   const sCFD = tfd.SelloCFD || m.sello || '', cad = `||1.1|${tfd.UUID || ''}|${tfd.FechaTimbrado || ''}|${tfd.RfcProvCertif || ''}|${sCFD}|${tfd.NoCertificadoSAT || ''}||`;
@@ -335,6 +340,11 @@ function drawDoc(P, m, st0, imgs, qrm, qrcp) {
   let fy = y; bl.forEach(([t, ls]) => { P.text(t + ':', fx, fy + 7, {size: 6.2, bold: true, color: mut}); fy += 9.5; ls.forEach(l => { P.text(l, fx, fy + 5.3, {size: 5.5, mono: true}); fy += 6.5; }); fy += 2; });
   y = Math.max(y + qs + (m.cp ? 12 : 0), fy) + 6;
   wrap(`RFC del proveedor de certificación: ${tfd.RfcProvCertif || ''}     No. de serie del certificado del SAT: ${tfd.NoCertificadoSAT || ''}     Fecha y hora de certificación: ${(tfd.FechaTimbrado || '').replace('T', ' ')}`, CW, 6.4).forEach(l => { P.text(l, M, y + 6, {size: 6.4, color: mut}); y += 8; });
+  };
+  /* Con Carta Porte: el PDF de la factura lleva el CFDI (con su pie de sellos) en la primera hoja y la Carta Porte
+     empieza en una hoja aparte; el PDF «solo Carta Porte» (m.soloCP) lleva encabezado, Carta Porte y sellos. */
+  if (m.cp && !m.soloCP) { pie(); newPage(false); cartaPorte(); }
+  else { if (m.cp) cartaPorte(); pie(); }
   const n = P.pages.length;
   for (let i = 0; i < n; i++) { P.setPage(i); P.line(M, 792 - 30, R, 792 - 30, ln, 0.5); P.text(`Este documento es una representación impresa de un CFDI ${m.kind === 'ret' ? 'de retenciones e información de pagos 2.0' : 'versión 4.0'}`, M, 792 - 20, {size: 6.4, color: mut}); P.text(`Página ${i + 1} de ${n}`, R, 792 - 20, {size: 6.4, color: mut, align: 'right'}); }
   P.title = `${title} ${m.serie}${m.folio}`;
@@ -345,23 +355,25 @@ async function pdfAssets(emisorId, override) {
   const st = override ? override.st : (em.pdf || {}), src = override ? override.imgs : (S.pdfimg[em.id] || {});
   return {st, imgs: {logo: await prepImg(src.logo), stamp: await prepImg(src.stamp)}};
 }
-async function renderRec(rec, P, override) {
+async function renderRec(rec, P, override, soloCP) {
   try { await psLoad(); } catch (e) { /* sin catálogo completo se usan las claves frecuentes */ }
   const m = modelCFDI(rec.xml); const a = await pdfAssets(rec.emisorId, override);
   // Marcas de agua según el estado real del comprobante (el XML por sí solo no lo dice)
-  m.marcas = [];
+  m.marcas = []; m.soloCP = !!(soloCP && m.cp);
   if (rec.pac && rec.pac.ambiente && rec.pac.ambiente !== 'produccion') m.marcas.push(['PRUEBAS DEL PAC · SIN VALIDEZ FISCAL', '#ececec']);
   if (rec.estado === 'Cancelado') m.marcas.push(['CANCELADO', '#f3d9d9']);
   const qrm = m.tfd && m.tfd.UUID ? await qrMatrix(qrURL(m)) : null;
   const qrcp = m.cp && m.tfd && m.tfd.UUID && m.cp.IdCCP ? await qrMatrix(qrURLCP(m)) : null;
   return drawDoc(P, m, a.st, a.imgs, qrm, qrcp);
 }
-async function pdfBytes(rec) { return (await renderRec(rec, new PdfPainter())).build(); }
+async function pdfBytes(rec, soloCP) { return (await renderRec(rec, new PdfPainter(), null, soloCP)).build(); }
+// Un CFDI con complemento Carta Porte se entrega en dos PDF: el de la factura (CFDI + Carta Porte en hoja aparte) y uno solo con la Carta Porte
+const tieneCP = rec => /:CartaPorte[\s>]/.test((rec && rec.xml) || '');
 const pdfName = rec => `${(S.emisores.find(e => e.id === rec.emisorId) || EM()).rfc}_${rec.serie || ''}${rec.folio || ''}_${rec.uuid.slice(0, 8)}`;
 async function verPDF(id) {
   const c = S.cfdis.find(x => x.id === id); if (!c) return;
   openModal(`<header class="mh"><div><h3>${esc(tipoNombre(c))} ${esc(c.serie)}${esc(c.folio)}</h3><p class="hsub">Representación impresa</p></div><button class="x" data-a="close" aria-label="Cerrar">${IC.x}</button></header><div class="pdfpages" id="pdfpages"><p class="muted">Generando vista previa…</p></div>
-  <footer class="mf"><button class="btn ghost" data-a="ver" data-id="${c.id}">Volver al detalle</button><button class="btn" data-a="dlPDF" data-id="${c.id}">Descargar PDF</button></footer>`, true);
+  <footer class="mf"><button class="btn ghost" data-a="ver" data-id="${c.id}">Volver al detalle</button><button class="btn" data-a="dlPDF" data-id="${c.id}">Descargar PDF</button>${tieneCP(c) ? `<button class="btn ghost" data-a="dlPDFCP" data-id="${c.id}">PDF solo Carta Porte</button>` : ''}</footer>`, true);
   const tok = S._pdfTok = Symbol('pdf');
   try { const P = await renderRec(c, new CanvasPainter(1.6)); const box = $('#pdfpages'); if (!box || S._pdfTok !== tok) return; box.innerHTML = ''; P.pages.forEach(cv => { cv.className = 'pdfpage'; box.appendChild(cv); }); }
   catch (e) { const box = $('#pdfpages'); if (box) box.innerHTML = `<p class="ferr">No se pudo generar la vista previa: ${esc(e.message)}</p>`; }
