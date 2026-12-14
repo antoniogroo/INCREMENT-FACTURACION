@@ -4,7 +4,7 @@
 function pasosInicio() {
   const em = EM(); if (!em) return [];
   return [
-    ['Registra tu certificado de sello digital (CSD)', 'Lo necesitas para timbrar con validez ante el SAT.', !!em.csdNo, 'perfil', 'emisores'],
+    ['Registra tu certificado de sello digital (CSD)', 'Lo necesitas para timbrar con validez ante el SAT.', typeof csdDe === 'function' && PAC.estado && PAC.estado.ok ? !!csdDe(em.rfc) : !!em.csdNo, 'perfil', 'certificados'],
     ['Carga tu Constancia de Situación Fiscal', 'Folia revisa que tu nombre, régimen y CP coincidan con el SAT antes de timbrar.', !!em.csf, 'perfil', 'emisores'],
     ['Agrega tu primer cliente', 'Su RFC, régimen y código postal se llenan solos en cada factura.', S.clientes.length > 0, 'clientes'],
     ['Agrega un producto o servicio', 'Con su clave SAT y precio, para no capturarlos cada vez.', S.productos.length > 0, 'productos'],

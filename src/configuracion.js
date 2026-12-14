@@ -119,6 +119,8 @@ function cfgEstado(k) {
     if (k === 'emisores') return n ? [`${n} ${n === 1 ? 'emisor' : 'emisores'} · en uso <span class="mono">${esc(em.rfc)}</span>`] : ['Falta agregar quién emite tus facturas', 'warn'];
     if (k === 'certificados') {
       if (!em) return ['Primero agrega un emisor', 'warn'];
+      const lp = typeof listoProduccion === 'function' ? listoProduccion(em) : null;
+      if (lp) return [esc(lp.texto), lp.tono];
       if (!em.csdNo) return ['Sin CSD registrado', 'warn'];
       const dias = em.csdVence ? Math.round((new Date(em.csdVence) - new Date()) / 864e5) : null;
       const modo = typeof modoTimbrado === 'function' ? {demo: 'modo demostración', pruebas: 'ambiente de pruebas', produccion: 'producción'}[modoTimbrado()] : '';
