@@ -16,13 +16,28 @@ const ORG_PASOS = {
   logo: {t: 'Sin logotipo (opcional)', ayuda: 'Súbelo en Configuración → Personalización para que aparezca en los PDF de Facturapi.', url: FAPI_PANEL, boton: 'Abrir el panel de Facturapi', opcional: true},
 };
 
+/* Resumen para Configuración, Inicio y el editor: ¿se puede facturar con validez con este emisor? null = no aplica */
+function listoProduccion(em) {
+  const E = PAC.estado; if (!pacCfg() || esDemo() || !E || !em) return null;
+  if (!E.ok) return {tono: 'bad', texto: 'Sin conexión con el servidor de timbrado'};
+  if (E.ambiente !== 'produccion') return null;
+  if (!csdDe(em.rfc)) return {tono: 'bad', texto: `Producción: falta cargar el CSD de ${em.rfc}`};
+  if (E.proveedor !== 'facturapi') return {tono: 'ok', texto: 'Producción: listo para facturar con validez'};
+  const k = em.rfc.toUpperCase(), o = PAC.orgs[k];
+  if (!o || (!o.datos && !o.error)) { orgConsultar(k); return {tono: 'warn', texto: 'Producción: revisando en Facturapi…'}; }
+  if (o.error) return {tono: 'warn', texto: 'Producción: no se pudo revisar en Facturapi'};
+  const pend = (o.datos.pendientes || []).map(p => ORG_PASOS[p.type] || {t: p.description || p.type}).filter(p => !p.opcional);
+  return pend.length ? {tono: 'bad', texto: 'Producción, pendiente en Facturapi: ' + pend.map(p => p.t).join(' · ')} : {tono: 'ok', texto: 'Producción: listo para facturar con validez'};
+}
+
 async function orgConsultar(rfc, forzar) {
   const k = String(rfc || '').toUpperCase(), o = PAC.orgs[k];
   if (!forzar && o && (o.cargando || Date.now() - o.ts < ORG_TTL)) return;
   PAC.orgs[k] = Object.assign({}, o, {cargando: true});
   try { const r = await pacLlamar('org_estado', {rfc: k}); PAC.orgs[k] = {datos: r, ts: Date.now()}; }
   catch (e) { PAC.orgs[k] = {error: e.message, ts: Date.now()}; }
-  if (S.view === 'perfil' && $('#modal').hidden) render();
+  if (['perfil', 'inicio'].includes(S.view) && $('#modal').hidden) render();
+  else if (['factura', 'cartaporte'].includes(S.view) && typeof updateSide === 'function') updateSide();
 }
 
 function orgAvisoHTML(em) {
@@ -45,6 +60,15 @@ function orgAvisoHTML(em) {
   if (prod) return `<div class="alert warn orgaviso"><span><b>Facturapi no timbrará con este RFC hasta completar:</b>${lista}${revisar}</span></div>`;
   return `<details class="small orgaviso"><summary>Para facturar con validez te falta: ${obligatorios.map(p => esc(p.t.toLowerCase())).join(', ')}</summary>${lista}<p class="muted">Y al pagar, activa el servicio API de facturación (Cuenta → Suscripción). ${revisar}</p></details>`;
 }
+
+/* Inicio: si estás en producción y no se puede facturar con validez, se dice qué falta */
+const _inicioOrg = VIEWS.inicio;
+VIEWS.inicio = () => {
+  const h = _inicioOrg(), lp = listoProduccion(EM());
+  if (!lp || lp.tono === 'ok' || /revisando/.test(lp.texto)) return h;
+  const av = `<div class="alert ${lp.tono === 'bad' ? 'bad' : 'warn'}" role="status"><span><b>Todavía no puedes facturar con validez.</b> ${esc(lp.texto)}.</span><button class="btn sm" data-a="go" data-v="perfil" data-t="certificados">Revisar</button></div>`;
+  const i = h.indexOf('</header>'); return i < 0 ? av + h : h.slice(0, i + 9) + av + h.slice(i + 9);
+};
 
 /* Se inserta en la tarjeta de cada emisor, antes de sus botones */
 const _perfilOrg = VIEWS.perfil;
