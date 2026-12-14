@@ -188,13 +188,10 @@ function docTitle(m) {
   const cp = m.cp ? ' · CARTA PORTE' : '';
   return ({I: 'FACTURA' + cp, E: m.relacionados.some(r => r.tipo === '01') ? 'NOTA DE CRÉDITO' : 'CFDI DE EGRESO', T: 'TRASLADO' + cp, P: 'RECIBO ELECTRÓNICO DE PAGO', N: 'RECIBO DE NÓMINA'})[m.tipo] || 'CFDI';
 }
-/* Descripción del concepto en el PDF: el nombre oficial de la clave SAT y, debajo, la descripción de lo que se vende.
-   Si son iguales (el usuario no escribió una propia) se muestra una sola. */
-function descPdf(c) {
-  const sat = typeof satNombre === 'function' ? satNombre(c.clave) : '', d = String(c.desc || '');
-  const igual = (a, b) => normQ(a) === normQ(b);
-  return sat && !igual(sat, d) ? `Descripción SAT: ${sat}\n${d}` : d;
-}
+/* Descripciones del concepto en el PDF, en columnas separadas: «Producto/Servicio» (nombre oficial de la clave en el
+   catálogo del SAT) y «Descripción» (lo que se vende, la del XML). Sin nombre en el catálogo (p. ej. 01010101) lleva «—». */
+const descSatPdf = c => (typeof satNombre === 'function' ? satNombre(c.clave) : '') || '—';
+const descPdf = c => String(c.desc || '');
 function drawDoc(P, m, st0, imgs, qrm, qrcp) {
   const st = Object.assign({}, PDF_DEF, st0 || {}), card = st.card || {};
   const M = 28, W = 612, R = W - M, CW = W - 2 * M, BOTTOM = 792 - 40;
@@ -279,8 +276,8 @@ function drawDoc(P, m, st0, imgs, qrm, qrcp) {
     m.relacionados.forEach(g => { bar('CFDI RELACIONADOS'); cells([['Tipo de relación', `${g.tipo} - ${lbl(CAT.tipoRelacion, g.tipo)}`, 3], ['Folios fiscales relacionados', g.uuids.join('\n'), 3]]); });
     bar('CONCEPTOS');
     const tl = t => `${impName(t.imp)} · ${t.factor}${t.factor === 'Exento' ? '' : ' ' + t.tasa} · Base ${t.factor === 'Cuota' ? num(t.base) : money(t.base)}${t.factor === 'Exento' ? '' : ' · Importe ' + money(t.importe)}`;
-    table([{t: 'Clave prod./serv.', w: 52}, {t: 'Cantidad', w: 38, a: 'r'}, {t: 'Clave unidad', w: 34}, {t: 'Unidad', w: 46}, {t: 'Descripción', w: 150}, {t: 'Valor unitario', w: 60, a: 'r'}, {t: 'Importe', w: 58, a: 'r'}, {t: 'Descuento', w: 44, a: 'r'}, {t: 'Objeto imp.', w: 36}],
-      m.conceptos.map(c => ({c: [c.clave, c.cantidad, c.claveUnidad, c.unidad, descPdf(c) + (c.noIdent ? `\nNo. identificación: ${c.noIdent}` : ''), m6(c.vu), money(c.importe), c.descuento ? money(c.descuento) : '', c.objeto],
+    table([{t: 'Clave prod./serv.', w: 46}, {t: 'Producto/Servicio', w: 96}, {t: 'Descripción', w: 124}, {t: 'Cantidad', w: 36, a: 'r'}, {t: 'Clave unidad', w: 30}, {t: 'Unidad', w: 40}, {t: 'Valor unitario', w: 56, a: 'r'}, {t: 'Importe', w: 56, a: 'r'}, {t: 'Descuento', w: 42, a: 'r'}, {t: 'Objeto imp.', w: 30}],
+      m.conceptos.map(c => ({c: [c.clave, descSatPdf(c), descPdf(c) + (c.noIdent ? `\nNo. identificación: ${c.noIdent}` : ''), c.cantidad, c.claveUnidad, c.unidad, m6(c.vu), money(c.importe), c.descuento ? money(c.descuento) : '', c.objeto],
         sub: [...c.tras.map(t => 'Traslado · ' + tl(t)), ...c.ret.map(t => 'Retención · ' + tl(t))]})));
     if (m.tipo === 'I' || m.tipo === 'E') {
       const lines = [['Subtotal', m.subtotal]]; if (m.descuento) lines.push(['Descuento', -m.descuento]);
