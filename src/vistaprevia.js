@@ -5,14 +5,13 @@
 
 function recBorrador(d) {
   const em = EM(), k = calcDoc(d), dd = clone(d); dd.fecha = dd.fecha || nowLocal();
-  return {emisorId: em.id, xml: xmlCFDI(dd, em, k, {}), serie: d.serie, folio: d.folio, uuid: 'VISTA-PREVIA'};
+  return {emisorId: em.id, xml: xmlCFDI(dd, em, k, {}), serie: d.serie, folio: d.folio, uuid: 'VISTA-PREVIA', fondo: marcaAgua};
 }
-/* Marca de agua diagonal en cada página, con el mismo API en pantalla (CanvasPainter) y en PDF (PdfPainter) */
+/* Marca de agua diagonal, con el mismo API en pantalla (CanvasPainter) y en PDF (PdfPainter).
+   drawDoc la llama al abrir cada página, antes de dibujar el contenido, para que quede por debajo del texto. */
 function marcaAgua(P) {
-  // En pantalla, semitransparente para no tapar el texto; en el PDF, un tono muy claro
-  const color = P instanceof CanvasPainter ? 'rgba(180, 35, 24, 0.16)' : '#f8e1de';
-  P.pages.forEach((_, i) => { P.setPage(i); P.rtext('VISTA PREVIA', 306, 380, 40, {size: 64, bold: true, color}); P.rtext('SIN VALIDEZ FISCAL', 330, 450, 40, {size: 30, bold: true, color}); });
-  return P;
+  const color = P instanceof CanvasPainter ? 'rgba(180, 35, 24, 0.12)' : '#fae8e6';
+  P.rtext('VISTA PREVIA', 306, 380, 40, {size: 64, bold: true, color}); P.rtext('SIN VALIDEZ FISCAL', 330, 450, 40, {size: 30, bold: true, color});
 }
 async function vistaPreviaFactura() {
   const d = S.draft; if (!d) return;
@@ -23,7 +22,7 @@ async function vistaPreviaFactura() {
   <footer class="mf"><button class="btn ghost" data-a="close">Seguir editando</button><button class="btn ghost" data-a="prevDescargar">Descargar vista previa</button>${v.E.length ? '' : '<button class="btn" data-a="review">Revisar y emitir</button>'}</footer>`, true);
   const tok = S._pdfTok = Symbol('prev');
   try {
-    const P = marcaAgua(await renderRec(recBorrador(d), new CanvasPainter(1.6))); const box = $('#pdfpages'); if (!box || S._pdfTok !== tok) return;
+    const P = await renderRec(recBorrador(d), new CanvasPainter(1.6)); const box = $('#pdfpages'); if (!box || S._pdfTok !== tok) return;
     box.innerHTML = ''; P.pages.forEach(cv => { cv.className = 'pdfpage'; box.appendChild(cv); });
   } catch (e) { const box = $('#pdfpages'); if (box) box.innerHTML = `<p class="ferr">No se pudo generar la vista previa: ${esc(e.message)}. Revisa que el borrador tenga al menos un concepto.</p>`; }
 }
@@ -31,7 +30,7 @@ A.vistaPrevia = () => vistaPreviaFactura();
 A.prevDescargar = async el => {
   const d = S.draft; if (!d) return; el.disabled = true;
   try {
-    const P = marcaAgua(await renderRec(recBorrador(d), new PdfPainter()));
+    const P = await renderRec(recBorrador(d), new PdfPainter());
     await ofrecerArchivo(`VISTA_PREVIA_${d.serie || ''}${d.folio || ''}.pdf`, new Blob([P.build()], {type: 'application/pdf'}));
   } catch (e) { toast('No se pudo descargar la vista previa: ' + e.message, 'bad'); }
   finally { el.disabled = false; }
@@ -52,7 +51,7 @@ let _prevT = null, _prevCv = null;
 async function prevVivoDibujar() {
   const box = $('#prevvivo .prevthumb'); if (!box || !S.draft) return;
   try {
-    const P = marcaAgua(await renderRec(recBorrador(S.draft), new CanvasPainter(1)));
+    const P = await renderRec(recBorrador(S.draft), new CanvasPainter(1));
     const cv = P.pages[0]; if (!cv) return; cv.className = 'prevcv';
     _prevCv = cv; const b = $('#prevvivo .prevthumb'); if (b) { b.textContent = ''; b.append(cv); }
     const n = $('#prevvivo .prevpags'); if (n) n.textContent = P.pages.length > 1 ? `Página 1 de ${P.pages.length}` : '';

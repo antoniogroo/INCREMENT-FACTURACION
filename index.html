@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-FL/ohoDd3aJdAHQzYWnvNg8wolJHits9ghhNAc1mao4='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob: https://www.facturapi.io; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-mMiD5Hp7NhDHWhUsC72crNlMffiJi1gedkpfThuD/CY='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob: https://www.facturapi.io; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Facturación CFDI 4.0: ingresos, egresos, traslados, Carta Porte 3.1, complemento de pagos 2.0 y retenciones.">
@@ -1744,6 +1744,7 @@ function drawDoc(P, m, st0, imgs, qrm, qrcp) {
   const newPage = first => {
     P.page(); if (demo) P.rtext('SIN VALIDEZ FISCAL · DEMOSTRACIÓN', W / 2, 430, 35, {size: 30, bold: true, color: '#ededed'});
     (m.marcas || []).forEach(([t, c], i) => P.rtext(t, W / 2, 300 + i * 260, 35, {size: t.length > 12 ? 28 : 64, bold: true, color: c}));
+    if (m.fondo) m.fondo(P); // fondo propio (p. ej. la marca de la vista previa), siempre debajo del contenido
     y = M;
     if (!first) { P.text(m.emisor.nombre, M, y + 9, {size: 8, bold: true}); P.text(`${title} ${m.serie}${m.folio}`, R, y + 9, {size: 8, bold: true, align: 'right', color: pri}); P.text('Folio fiscal: ' + (tfd.UUID || ''), R, y + 19, {size: 6.5, align: 'right', color: mut}); P.line(M, y + 24, R, y + 24, pri, 1); y += 32; }
   };
@@ -1900,7 +1901,7 @@ async function renderRec(rec, P, override, soloCP) {
   try { await psLoad(); } catch (e) { /* sin catálogo completo se usan las claves frecuentes */ }
   const m = modelCFDI(rec.xml); const a = await pdfAssets(rec.emisorId, override);
   // Marcas de agua según el estado real del comprobante (el XML por sí solo no lo dice)
-  m.marcas = []; m.soloCP = !!(soloCP && m.cp);
+  m.marcas = []; m.soloCP = !!(soloCP && m.cp); m.fondo = rec.fondo || null;
   if (rec.pac && rec.pac.ambiente && rec.pac.ambiente !== 'produccion') m.marcas.push(['PRUEBAS DEL PAC · SIN VALIDEZ FISCAL', '#ececec']);
   if (rec.estado === 'Cancelado') m.marcas.push(['CANCELADO', '#f3d9d9']);
   const qrm = m.tfd && m.tfd.UUID ? await qrMatrix(qrURL(m)) : null;
@@ -7352,14 +7353,13 @@ validar = function (d, em) {
 
 function recBorrador(d) {
   const em = EM(), k = calcDoc(d), dd = clone(d); dd.fecha = dd.fecha || nowLocal();
-  return {emisorId: em.id, xml: xmlCFDI(dd, em, k, {}), serie: d.serie, folio: d.folio, uuid: 'VISTA-PREVIA'};
+  return {emisorId: em.id, xml: xmlCFDI(dd, em, k, {}), serie: d.serie, folio: d.folio, uuid: 'VISTA-PREVIA', fondo: marcaAgua};
 }
-/* Marca de agua diagonal en cada página, con el mismo API en pantalla (CanvasPainter) y en PDF (PdfPainter) */
+/* Marca de agua diagonal, con el mismo API en pantalla (CanvasPainter) y en PDF (PdfPainter).
+   drawDoc la llama al abrir cada página, antes de dibujar el contenido, para que quede por debajo del texto. */
 function marcaAgua(P) {
-  // En pantalla, semitransparente para no tapar el texto; en el PDF, un tono muy claro
-  const color = P instanceof CanvasPainter ? 'rgba(180, 35, 24, 0.16)' : '#f8e1de';
-  P.pages.forEach((_, i) => { P.setPage(i); P.rtext('VISTA PREVIA', 306, 380, 40, {size: 64, bold: true, color}); P.rtext('SIN VALIDEZ FISCAL', 330, 450, 40, {size: 30, bold: true, color}); });
-  return P;
+  const color = P instanceof CanvasPainter ? 'rgba(180, 35, 24, 0.12)' : '#fae8e6';
+  P.rtext('VISTA PREVIA', 306, 380, 40, {size: 64, bold: true, color}); P.rtext('SIN VALIDEZ FISCAL', 330, 450, 40, {size: 30, bold: true, color});
 }
 async function vistaPreviaFactura() {
   const d = S.draft; if (!d) return;
@@ -7370,7 +7370,7 @@ async function vistaPreviaFactura() {
   <footer class="mf"><button class="btn ghost" data-a="close">Seguir editando</button><button class="btn ghost" data-a="prevDescargar">Descargar vista previa</button>${v.E.length ? '' : '<button class="btn" data-a="review">Revisar y emitir</button>'}</footer>`, true);
   const tok = S._pdfTok = Symbol('prev');
   try {
-    const P = marcaAgua(await renderRec(recBorrador(d), new CanvasPainter(1.6))); const box = $('#pdfpages'); if (!box || S._pdfTok !== tok) return;
+    const P = await renderRec(recBorrador(d), new CanvasPainter(1.6)); const box = $('#pdfpages'); if (!box || S._pdfTok !== tok) return;
     box.innerHTML = ''; P.pages.forEach(cv => { cv.className = 'pdfpage'; box.appendChild(cv); });
   } catch (e) { const box = $('#pdfpages'); if (box) box.innerHTML = `<p class="ferr">No se pudo generar la vista previa: ${esc(e.message)}. Revisa que el borrador tenga al menos un concepto.</p>`; }
 }
@@ -7378,7 +7378,7 @@ A.vistaPrevia = () => vistaPreviaFactura();
 A.prevDescargar = async el => {
   const d = S.draft; if (!d) return; el.disabled = true;
   try {
-    const P = marcaAgua(await renderRec(recBorrador(d), new PdfPainter()));
+    const P = await renderRec(recBorrador(d), new PdfPainter());
     await ofrecerArchivo(`VISTA_PREVIA_${d.serie || ''}${d.folio || ''}.pdf`, new Blob([P.build()], {type: 'application/pdf'}));
   } catch (e) { toast('No se pudo descargar la vista previa: ' + e.message, 'bad'); }
   finally { el.disabled = false; }
@@ -7399,7 +7399,7 @@ let _prevT = null, _prevCv = null;
 async function prevVivoDibujar() {
   const box = $('#prevvivo .prevthumb'); if (!box || !S.draft) return;
   try {
-    const P = marcaAgua(await renderRec(recBorrador(S.draft), new CanvasPainter(1)));
+    const P = await renderRec(recBorrador(S.draft), new CanvasPainter(1));
     const cv = P.pages[0]; if (!cv) return; cv.className = 'prevcv';
     _prevCv = cv; const b = $('#prevvivo .prevthumb'); if (b) { b.textContent = ''; b.append(cv); }
     const n = $('#prevvivo .prevpags'); if (n) n.textContent = P.pages.length > 1 ? `Página 1 de ${P.pages.length}` : '';
