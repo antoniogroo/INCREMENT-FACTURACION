@@ -187,10 +187,15 @@ function aplicarBorrador(b) {
 /* ---------- 6. Portal de autofacturación ---------- */
 S.solicitudes = null; S.portal = null;
 let portalCarga = 0;
+/* Un portal por empresa: el enlace, el nombre y las solicitudes son de la empresa activa (?emisor=) */
+const portalQ = () => '?emisor=' + encodeURIComponent((EM() || {}).id || '');
 async function cargarSolicitudes(forzar) {
-  if (!apiCfg() || !S.acct || (!forzar && Date.now() - portalCarga < 60e3)) return; portalCarga = Date.now();
+  if (!apiCfg() || !S.acct || !EM()) return;
+  const emId = EM().id; if (S.portalEm !== emId) { S.portalEm = emId; S.portal = null; S.solicitudes = null; S.portalErr = ''; forzar = true; }
+  if (!forzar && Date.now() - portalCarga < 60e3) return; portalCarga = Date.now();
   try {
-    const [p, l] = await Promise.all([apiFetch('/portal'), apiFetch('/portal/solicitudes')]);
+    const [p, l] = await Promise.all([apiFetch('/portal' + portalQ()), apiFetch('/portal/solicitudes' + portalQ())]);
+    if (S.portalEm !== emId) return;   // cambiaron de empresa mientras cargaba
     const antes = JSON.stringify([S.portal, S.solicitudes]); S.portal = p; S.solicitudes = l;
     if (JSON.stringify([S.portal, S.solicitudes]) !== antes && ['inicio', 'autofactura'].includes(S.view) && $('#modal').hidden) render();
   } catch (e) { S.portalErr = e.message; }
@@ -201,10 +206,13 @@ VIEWS.autofactura = () => {
   if (!apiCfg()) return head + `<div class="note" style="max-width:64ch">Comparte un enlace para que tus clientes de mostrador o de tienda en línea capturen sus datos fiscales y su número de ticket. Tú recibes la solicitud aquí y emites con un clic.<br><br>Necesita el servidor: configura la <b>Opción B</b> (FastAPI) en <code>folia.config.js</code>.</div>`;
   cargarSolicitudes();
   const ls = S.solicitudes || [], P = S.portal;
-  return head + `<section class="card" style="max-width:52rem"><h2>Tu enlace</h2>
+  const emN = esc((EM() || {}).nombre || '');
+  return head + `<section class="card" style="max-width:52rem"><h2>Tu enlace${S.emisores.length > 1 ? ' · ' + emN : ''}</h2>${S.emisores.length > 1 ? '<p class="muted small">Cada empresa tiene su propio enlace y recibe solo sus solicitudes.</p>' : ''}
   ${P && P.codigo ? `<p class="muted small">Compártelo en tus tickets, tu sitio web o por WhatsApp.</p><div class="inline"><input readonly value="${esc(portalLink(P.codigo))}" class="mono" id="plink"><button class="btn ghost" data-a="portalCopiar">Copiar</button></div>
   <p class="small"><button class="link" data-a="portalActivar">Cambiar el nombre que ven tus clientes</button> · Se muestra como: <b>${esc(P.nombre)}</b></p>`
-  : `<p class="muted">Aún no tienes portal. Al activarlo se crea un enlace público con el nombre de tu empresa.</p><button class="btn" data-a="portalActivar">Activar portal</button>`}</section>
+  : P && P.heredado ? `<p>Tienes un enlace creado antes de separar la información por empresa, que se muestra como <b>${esc(P.heredado.nombre)}</b>. ¿Es de ${emN}?</p>
+  <div class="row wrap"><button class="btn" data-a="portalAdoptar">Sí, usarlo para ${emN}</button><button class="btn ghost" data-a="portalActivar">No, crear uno nuevo</button></div><p class="muted small">Al usarlo se conserva el mismo enlace y sus solicitudes pendientes pasan a ${emN}.</p>`
+  : `<p class="muted">Aún no tienes portal${S.emisores.length > 1 ? ' para esta empresa' : ''}. Al activarlo se crea un enlace público con el nombre de tu empresa.</p><button class="btn" data-a="portalActivar">Activar portal</button>`}</section>
   <section class="block"><div class="bh"><h2>Solicitudes pendientes</h2><button class="link" data-a="portalRefrescar">Actualizar</button></div>
   ${S.portalErr && !S.solicitudes ? `<p class="ferr">${esc(S.portalErr)}</p>` : ''}
   ${ls.length ? `<div class="tw"><table><thead><tr><th>Recibida</th><th>Cliente</th><th>Ticket</th><th class="n">Total</th><th></th></tr></thead><tbody>
@@ -232,7 +240,7 @@ VIEWS.inicio = () => {
 /* ---------- Menú, emisión y acciones ---------- */
 NAV.splice(NAV.findIndex(n => n[0] === 'masiva'), 0, ['recurrentes', 'Recurrentes'], ['autofactura', 'Autofacturación']);
 const _logoutMej = logout;
-logout = function () { S.recurrentes = []; S.solicitudes = null; S.portal = null; S.rfcSat = null; portalCarga = 0; return _logoutMej.apply(this, arguments); };
+logout = function () { S.recurrentes = []; S.solicitudes = null; S.portal = null; S.portalEm = null; S.rfcSat = null; portalCarga = 0; return _logoutMej.apply(this, arguments); };
 
 const _emitirMej = emitirDraft;
 emitirDraft = async function (d, o = {}) {
@@ -266,9 +274,14 @@ Object.assign(A, {
   portalActivar: () => {
     const em = EM();
     openForm('Portal de autofacturación', [{k: 'nombre', l: 'Nombre que verán tus clientes', req: 1, wide: 1}], {nombre: (S.portal && S.portal.nombre) || em.nombre}, async o => {
-      try { S.portal = await apiFetch('/portal', {method: 'PUT', body: JSON.stringify({nombre: o.nombre})}); toast('Portal listo. Comparte tu enlace.', 'ok'); }
+      try { S.portal = await apiFetch('/portal', {method: 'PUT', body: JSON.stringify({nombre: o.nombre, emisor: em.id})}); toast('Portal listo. Comparte tu enlace.', 'ok'); }
       catch (e) { return {error: e.message}; }
-    });
+    }, S.emisores.length > 1 ? `Es el portal de ${esc(em.nombre)}. Las solicitudes que lleguen por este enlace solo se verán en esta empresa.` : '');
+  },
+  portalAdoptar: async el => {
+    const em = EM(), h = S.portal && S.portal.heredado; if (!em || !h) return; el.disabled = true;
+    try { S.portal = await apiFetch('/portal', {method: 'PUT', body: JSON.stringify({nombre: h.nombre, emisor: em.id, adoptar: true})}); await cargarSolicitudes(true); render(); toast(`El enlace ahora es de ${em.nombre}.`, 'ok'); }
+    catch (e) { el.disabled = false; toast(e.message, 'bad'); }
   },
   solDescartar: async el => { if (!confirm('¿Descartar esta solicitud?')) return; try { await apiFetch('/portal/solicitudes/' + encodeURIComponent(el.dataset.id), {method: 'DELETE'}); await cargarSolicitudes(true); render(); } catch (e) { toast(e.message, 'bad'); } },
   solFacturar: el => {
