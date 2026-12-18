@@ -125,6 +125,21 @@ En **Más opciones → Bóveda de XML** se reúnen CFDI emitidos y recibidos par
 - **Reportes:** listado con columnas elegibles, conceptos, IVA por mes con criterio de flujo (PUE por emisión, PPD por complemento de pago), por RFC (base para la DIOT), PPD pendientes y complementos de pago. Excel o CSV, con hoja de filtros y plantillas guardadas en la cuenta.
 - **Para activarlo:** vuelve a ejecutar `backend/supabase/schema.sql` (crea `folia_fiel`) y vuelve a desplegar la función `pac`.
 
+## Estatus real en el SAT (Vigente, Cancelado, En proceso)
+
+«Verificar en SAT», «Volver a consultar» y «Sincronizar estatus SAT» consultan el servicio público del SAT
+(`ConsultaCFDIService`, el mismo del verificador en línea) a través de la función `pac`, acción `sat_estatus`
+(`supabase/functions/pac/consultasat.js`). No usa credenciales ni consume timbres.
+
+- Se consultan en el SAT los CFDI timbrados en **producción** y los **importados de XML**. Los de demostración, los del
+  ambiente de pruebas del PAC (no existen en el SAT) y las constancias de retenciones siguen con el simulador local.
+- Lo que responde el SAT se aplica en Folia: si dice **Cancelado**, el CFDI se cancela (libera saldos y bloquea pagos);
+  si dice **En proceso** o **Solicitud rechazada**, se actualiza la solicitud. Una cancelación que el SAT todavía reporta
+  vigente no se revierte (el SAT tarda en reflejarla): queda un aviso en la bitácora.
+- Al cancelar con el PAC, el estado inicial lo da la respuesta del PAC (cancelado o pendiente de aceptación) y enseguida
+  se confirma en el SAT.
+- Después de actualizar el código hay que volver a desplegar la función: `supabase functions deploy pac`.
+
 ## Notas técnicas
 
 - La página arma un solo formato (`aFacturama` en `src/timbrado.js`). Con Facturapi, la función lo traduce en `supabase/functions/pac/facturapi.js` (`aFacturapi`), siguiendo la especificación OpenAPI oficial de Facturapi: organizaciones (`POST /v2/organizations`, `PUT …/legal`, `PUT …/certificate`, `GET …/apikeys/test`, `PUT …/apikeys/live`), facturas (`POST /v2/invoices`, `GET /v2/invoices/{id}/xml`) y cancelación (`DELETE /v2/invoices/{id}?motive=&substitution=`).

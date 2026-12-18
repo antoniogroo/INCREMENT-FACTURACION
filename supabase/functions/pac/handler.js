@@ -8,6 +8,7 @@
    · Un usuario solo puede timbrar con un RFC cuyo CSD él mismo cargó (tabla folia_csd, escrita solo por esta función).
      Así nadie puede usar el CSD de otro cliente guardado en la misma cuenta del PAC.
    · Solo puede cancelar CFDI que él timbró (tabla folia_timbres).
+   · Acción sat_estatus: consulta el estatus real en el servicio público del SAT (consultasat.js), sin credenciales.
    · Límites de tamaño, validación de formato, CORS solo para el origen de la aplicación y errores sin datos internos.
    · Límite de timbres por usuario y día (secreto FOLIA_LIMITE_TIMBRES_DIA, 200 por omisión; 0 lo desactiva), contado en
      folia_timbres por ambiente y por día de la Ciudad de México. Acota el daño si alguien roba una sesión.
@@ -18,6 +19,7 @@
    deps = {env, fetch, getUser(jwt), db: {csd: {list, upsert}, timbres: {insert, get, update}, orgs: {get, upsert}}, leerCertificado} */
 
 import {crearFacturapi} from './facturapi.js';
+import {expresionSat, consultarSat, SAT_MAX_CONSULTAS} from './consultasat.js';
 
 const RFC_RE = /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/;
 const MOTIVOS = ['01', '02', '03', '04'];
@@ -71,6 +73,21 @@ export async function manejar(req, deps) {
   if (!user || !user.id) return respuesta(401, {error: 'Tu sesión expiró. Vuelve a iniciar sesión.'}, ori);
 
   let body; try { body = await req.json(); } catch (e) { return respuesta(400, {error: 'Solicitud no válida'}, ori); }
+
+  // Estatus real en el SAT (ConsultaCFDIService). No usa el PAC ni sus credenciales, así que funciona aunque el timbrado
+  // no esté configurado. Se consulta de uno en uno (el SAT limita las ráfagas) y cada comprobante trae su propio resultado.
+  if (body && body.accion === 'sat_estatus') {
+    const qs = Array.isArray(body.consultas) ? body.consultas : [];
+    if (!qs.length || qs.length > SAT_MAX_CONSULTAS) return respuesta(400, {error: `Envía entre 1 y ${SAT_MAX_CONSULTAS} comprobantes por consulta.`}, ori);
+    const resultados = [];
+    for (const q of qs) {
+      const expr = expresionSat(q), id = String((q && q.id) || '').toUpperCase().slice(0, 36);
+      if (!expr) { resultados.push({id, error: 'Datos de consulta no válidos (RFC, total, UUID o sello).'}); continue; }
+      try { resultados.push(Object.assign({id, expr, ts: new Date().toISOString()}, await consultarSat(deps.fetch, expr))); }
+      catch (e) { resultados.push({id, error: e && e.publico ? e.message : 'No se pudo consultar el SAT.'}); }
+    }
+    return respuesta(200, {resultados}, ori);
+  }
   const ambiente = (env.PAC_AMBIENTE || env.FACTURAMA_AMBIENTE) === 'produccion' ? 'produccion' : 'pruebas';
   const nombrePac = String(env.PAC_PROVEEDOR || 'facturama').toLowerCase();
   const pac = nombrePac === 'facturapi' ? crearFacturapi({env, deps, ambiente, errorPac}) : crearFacturama({env, deps, ambiente});
