@@ -1,0 +1,67 @@
+# Actualiza Supabase sin usar la terminal: aplica backend/supabase/schema.sql y despliega las funciones
+# "servicios" y "pac". Corre solo al fusionar en main cambios de Supabase, o a mano desde
+# GitHub → Actions → "Actualizar Supabase" → Run workflow.
+# Necesita un solo secreto del repositorio: SUPABASE_ACCESS_TOKEN (Supabase → Account → Access Tokens).
+# Los secretos de las funciones (FOLIA_CIFRADO, claves del PAC, ANTHROPIC_API_KEY…) no se tocan.
+name: Actualizar Supabase
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/supabase/schema.sql'
+      - 'supabase/functions/**'
+      - '.github/workflows/supabase.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: supabase
+  cancel-in-progress: false
+
+env:
+  SUPABASE_PROJECT_REF: hcfvcuwqbjpjbbtrdhde   # el mismo proyecto de folia.config.js
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Revisar el secreto
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::error::Falta el secreto SUPABASE_ACCESS_TOKEN. Agrégalo en Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+
+      # 1. Primero la base de datos (el script se puede ejecutar varias veces sin dañar nada)
+      - name: Aplicar schema.sql
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          jq -n --rawfile q backend/supabase/schema.sql '{query: $q}' > /tmp/consulta.json
+          code=$(curl -sS -o /tmp/respuesta.txt -w '%{http_code}' -X POST \
+            "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' \
+            --data @/tmp/consulta.json)
+          if [ "$code" -lt 200 ] || [ "$code" -ge 300 ]; then
+            echo "::error::Supabase respondió $code al aplicar schema.sql"; cat /tmp/respuesta.txt; exit 1
+          fi
+          echo "schema.sql aplicado ($code)"
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      # 2. Después las funciones
+      - name: Desplegar la función servicios
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: supabase functions deploy servicios --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt --use-api
+
+      - name: Desplegar la función pac
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: supabase functions deploy pac --project-ref "$SUPABASE_PROJECT_REF" --use-api

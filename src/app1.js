@@ -2,13 +2,31 @@
 const S = { acct: null, user: null, emisores: [], clientes: [], productos: [], cfdis: [], vehiculos: [], operadores: [], ubicaciones: [], catImport: [], pdfimg: {}, mapeos: [], view: 'inicio', draft: null, ret: null, pago: null, f: {q: '', tipo: '', estado: ''} };
 const COLL = {emisor: 'emisores', cliente: 'clientes', producto: 'productos', cfdi: 'cfdis', vehiculo: 'vehiculos', operador: 'operadores', ubicacion: 'ubicaciones'};
 const docId = (coll, id) => `${S.acct}~${coll}~${id}`;
+/* ============ DATOS POR EMPRESA ============
+   Clientes, productos, vehículos, operadores, ubicaciones (rutas) y mapeos de Excel pertenecen a una empresa (emisor):
+   cada registro guarda `emisorId`. S.clientes, S.productos… muestran solo los de la empresa activa; TODO_EMP tiene todos.
+   Al asignar S.clientes = lista se reemplaza la lista completa (lo hacen login y logout). Los comprobantes y las facturas
+   recurrentes ya se filtraban por emisorId. La migración de registros anteriores está en empresas.js. */
+const POR_EMPRESA = {cliente: 'clientes', producto: 'productos', vehiculo: 'vehiculos', operador: 'operadores', ubicacion: 'ubicaciones', mapeo: 'mapeos'};
+const TODO_EMP = {}, MEMO_EMP = {}; let VER_EMP = 0;
+const emActivoId = () => { const e = S.user && S.emisores.length ? EM() : null; return e ? e.id : ''; };
+Object.entries(POR_EMPRESA).forEach(([coll, k]) => {
+  TODO_EMP[coll] = Array.isArray(S[k]) ? S[k] : [];
+  Object.defineProperty(S, k, {
+    configurable: true, enumerable: true,
+    get() { const id = emActivoId(), key = id + '|' + VER_EMP, m = MEMO_EMP[coll]; if (m && m.key === key) return m.v; const v = id ? TODO_EMP[coll].filter(x => x.emisorId === id) : []; MEMO_EMP[coll] = {key, v}; return v; },
+    set(v) { TODO_EMP[coll] = Array.isArray(v) ? v : []; VER_EMP++; }
+  });
+});
 async function saveRec(coll, obj) {
   obj.id = obj.id || sid(); obj.acct = S.acct; obj.coll = coll; obj.mod = Date.now();
-  const arr = S[COLL[coll]], i = arr.findIndex(x => x.id === obj.id);
+  if (TODO_EMP[coll]) obj.emisorId = obj.emisorId || emActivoId();
+  const arr = TODO_EMP[coll] || S[COLL[coll]], i = arr.findIndex(x => x.id === obj.id);
   if (i >= 0) arr[i] = obj; else arr.push(obj);
+  VER_EMP++;
   await Store.put(docId(coll, obj.id), obj); return obj;
 }
-async function delRec(coll, id) { S[COLL[coll]] = S[COLL[coll]].filter(x => x.id !== id); await Store.del(docId(coll, id)); }
+async function delRec(coll, id) { if (TODO_EMP[coll]) { TODO_EMP[coll] = TODO_EMP[coll].filter(x => x.id !== id); VER_EMP++; } else S[COLL[coll]] = S[COLL[coll]].filter(x => x.id !== id); await Store.del(docId(coll, id)); }
 async function saveUser() { await Store.put(S.acct, S.user); }
 const EM = () => S.emisores.find(e => e.id === S.user.activeEmisor) || S.emisores[0] || null;
 
@@ -149,6 +167,7 @@ async function login(id, u, keep) {
   const chunks = await Store.list(id, 'catalogo'); S.catImport = chunks.sort((a, b) => a.n - b.n).flatMap(c => c.items || []);
   S.view = S.emisores.length ? 'inicio' : 'perfil';
   if (!S.user.activeEmisor && S.emisores[0]) S.user.activeEmisor = S.emisores[0].id;
+  if (typeof empresaMigrar === 'function') await empresaMigrar().catch(e => console.warn('[Folia] Asignación por empresa:', e));
   render();
 }
 function logout() { session.set(null); if (Store.adapter && Store.adapter !== Store.primary) { try { localStorage.removeItem('cfdi26:__demo'); } catch (e) { /* sin localStorage */ } } else if (AuthHooks && AuthHooks.signOut) { Promise.resolve().then(() => AuthHooks.signOut()).catch(() => {}); } Store.usarPrincipal(); Object.assign(S, {acct: null, user: null, emisores: [], clientes: [], productos: [], cfdis: [], vehiculos: [], operadores: [], ubicaciones: [], catImport: [], pdfimg: {}, mapeos: [], draft: null, ret: null, pago: null}); S.mas = Object.assign(S.mas, {step: 'upload', tables: [], rows: {}, dry: null, xi: {items: []}}); viewAuth(); }

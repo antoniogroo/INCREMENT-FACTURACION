@@ -31,14 +31,16 @@ async function claude(params: Record<string, unknown>) {
 const sinError = <T>({ data, error }: { data: T; error: unknown }) => { if (error) throw error; return data; };
 const db = {
   portal: {
-    get: async (owner: string) => sinError(await admin.from("folia_portales").select("codigo, nombre").eq("owner", owner).maybeSingle()),
-    porCodigo: async (codigo: string) => sinError(await admin.from("folia_portales").select("owner, nombre").eq("codigo", codigo).maybeSingle()),
-    upsert: async (row: Record<string, unknown>) => sinError(await admin.from("folia_portales").upsert(row, { onConflict: "owner" })),
+    get: async (owner: string, emisor: string) => sinError(await admin.from("folia_portales").select("codigo, nombre").eq("owner", owner).eq("emisor", emisor).maybeSingle()),
+    porCodigo: async (codigo: string) => sinError(await admin.from("folia_portales").select("owner, emisor, nombre").eq("codigo", codigo).maybeSingle()),
+    upsert: async (row: Record<string, unknown>) => sinError(await admin.from("folia_portales").upsert(row, { onConflict: "owner,emisor" })),
+    adoptar: async (owner: string, emisor: string) => sinError(await admin.from("folia_portales").update({ emisor }).eq("owner", owner).eq("emisor", "")),
   },
   sol: {
-    list: async (owner: string) => sinError(await admin.from("folia_solicitudes").select("id, data, creada").eq("owner", owner).order("creada", { ascending: false })),
-    count: async (owner: string) => { const { count, error } = await admin.from("folia_solicitudes").select("id", { count: "exact", head: true }).eq("owner", owner); if (error) throw error; return count ?? 0; },
-    existeTicket: async (owner: string, ticket: string) => !!sinError(await admin.from("folia_solicitudes").select("id").eq("owner", owner).eq("ticket", ticket).maybeSingle()),
+    list: async (owner: string, emisor: string) => sinError(await admin.from("folia_solicitudes").select("id, data, creada").eq("owner", owner).eq("emisor", emisor).order("creada", { ascending: false })),
+    count: async (owner: string, emisor: string) => { const { count, error } = await admin.from("folia_solicitudes").select("id", { count: "exact", head: true }).eq("owner", owner).eq("emisor", emisor); if (error) throw error; return count ?? 0; },
+    existeTicket: async (owner: string, emisor: string, ticket: string) => !!sinError(await admin.from("folia_solicitudes").select("id").eq("owner", owner).eq("emisor", emisor).eq("ticket", ticket).maybeSingle()),
+    adoptar: async (owner: string, emisor: string) => sinError(await admin.from("folia_solicitudes").update({ emisor }).eq("owner", owner).eq("emisor", "")),
     insert: async (row: Record<string, unknown>) => sinError(await admin.from("folia_solicitudes").insert(row)),
     del: async (owner: string, id: string) => sinError(await admin.from("folia_solicitudes").delete().eq("owner", owner).eq("id", id)),
   },

@@ -21,9 +21,13 @@ const deps = {
     return new Response('{}', {status: 500});
   },
   db: {
-    portal: {get: async o => T.portales.find(p => p.owner === o) || null, porCodigo: async c => T.portales.find(p => p.codigo === c) || null, upsert: async r => { T.portales = T.portales.filter(p => p.owner !== r.owner).concat([r]); }},
-    sol: {list: async o => T.sol.filter(s => s.owner === o), count: async o => T.sol.filter(s => s.owner === o).length, existeTicket: async (o, t) => T.sol.some(s => s.owner === o && s.ticket === t),
-      insert: async r => T.sol.push(Object.assign({creada: '2026-12-01T10:00:00'}, r)), del: async (o, id) => { T.sol = T.sol.filter(s => !(s.owner === o && s.id === id)); }},
+    portal: {get: async (o, e) => T.portales.find(p => p.owner === o && (p.emisor || '') === e) || null, porCodigo: async c => T.portales.find(p => p.codigo === c) || null,
+      upsert: async r => { T.portales = T.portales.filter(p => !(p.owner === r.owner && (p.emisor || '') === r.emisor)).concat([r]); },
+      adoptar: async (o, e) => { T.portales.forEach(p => { if (p.owner === o && (p.emisor || '') === '') p.emisor = e; }); }},
+    sol: {list: async (o, e) => T.sol.filter(s => s.owner === o && (s.emisor || '') === e), count: async (o, e) => T.sol.filter(s => s.owner === o && (s.emisor || '') === e).length,
+      existeTicket: async (o, e, t) => T.sol.some(s => s.owner === o && (s.emisor || '') === e && s.ticket === t),
+      insert: async r => T.sol.push(Object.assign({creada: '2026-12-01T10:00:00'}, r)), del: async (o, id) => { T.sol = T.sol.filter(s => !(s.owner === o && s.id === id)); },
+      adoptar: async (o, e) => { T.sol.forEach(s => { if (s.owner === o && (s.emisor || '') === '') s.emisor = e; }); }},
     ia: {usar: async (o, dia) => (T.uso[o + dia] = (T.uso[o + dia] || 0) + 1)},
   },
 };
@@ -54,6 +58,23 @@ await prueba('portal: se crea, recibe solicitudes públicas y solo el dueño las
   assert.equal((await pedir('GET', '/portal/solicitudes', null, {jwt: 'tokB'})).j.length, 0, 'otro usuario no ve solicitudes ajenas');
   await pedir('DELETE', '/portal/solicitudes/' + l.j[0].id, null, {jwt: 'tokB'}); assert.equal(T.sol.length, 1, 'otro usuario no borra lo ajeno');
   assert.equal((await pedir('DELETE', '/portal/solicitudes/' + l.j[0].id)).status, 204); assert.equal(T.sol.length, 0);
+});
+await prueba('portal por empresa: cada emisor tiene su enlace y sus solicitudes; el anterior se hereda', async () => {
+  T.portales = []; T.sol = [];
+  const viejo = await pedir('PUT', '/portal', {nombre: 'Portal de antes'});
+  const sol = {ticket: 'V-1', total: 100, rfc: 'XIA190128J61', nombre: 'XENON INDUSTRIAL ARTICLES', regimen: '601', cp: '76343', uso: 'G03', email: '', forma: '01'};
+  assert.equal((await pedir('POST', `/portal/${viejo.j.codigo}/solicitudes`, sol, {jwt: ''})).status, 201);
+  const g1 = await pedir('GET', '/portal?emisor=em1'); assert.equal(g1.j.codigo, undefined); assert.deepEqual(g1.j.heredado, {codigo: viejo.j.codigo, nombre: 'Portal de antes'});
+  const a = await pedir('PUT', '/portal', {nombre: 'Empresa Uno', emisor: 'em1', adoptar: true}); assert.equal(a.j.codigo, viejo.j.codigo, 'conserva el enlace');
+  assert.equal((await pedir('GET', '/portal/solicitudes?emisor=em1')).j.length, 1, 'se lleva sus solicitudes');
+  const b = await pedir('PUT', '/portal', {nombre: 'Empresa Dos', emisor: 'em2'}); assert.notEqual(b.j.codigo, a.j.codigo);
+  assert.equal((await pedir('GET', '/portal?emisor=em2')).j.heredado, undefined, 'el anterior ya tiene dueño');
+  assert.equal((await pedir('POST', `/portal/${b.j.codigo}/solicitudes`, sol, {jwt: ''})).status, 201, 'mismo ticket en otra empresa');
+  assert.equal((await pedir('GET', '/portal/solicitudes?emisor=em2')).j.length, 1);
+  assert.equal((await pedir('GET', '/portal/solicitudes?emisor=em1')).j.length, 1, 'no se mezclan');
+  assert.deepEqual((await pedir('GET', '/portal/' + b.j.codigo, null, {jwt: ''})).j, {nombre: 'Empresa Dos'});
+  assert.equal((await pedir('GET', '/portal?emisor=../x')).status, 422);
+  T.portales = []; T.sol = [];
 });
 await prueba('asistente: Claude Opus 5.5, esfuerzo bajo, contexto acotado y respuesta en texto', async () => {
   llamadas.length = 0;

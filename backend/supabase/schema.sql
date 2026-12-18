@@ -120,6 +120,21 @@ create table if not exists public.folia_ia_uso (
   n     integer not null default 0,
   primary key (owner, dia)
 );
+-- Un portal por empresa (emisor de la página). emisor '' es el portal de antes de separar por empresa;
+-- desde Autofacturación se le pasa a una empresa conservando su enlace. Seguro de ejecutar más de una vez.
+alter table public.folia_portales add column if not exists emisor text not null default '';
+do $$ begin
+  if not exists (select 1 from information_schema.key_column_usage where table_schema = 'public' and table_name = 'folia_portales'
+                 and constraint_name = 'folia_portales_pkey' and column_name = 'emisor') then
+    alter table public.folia_portales drop constraint if exists folia_portales_pkey;
+    alter table public.folia_portales add primary key (owner, emisor);
+  end if;
+end $$;
+alter table public.folia_solicitudes add column if not exists emisor text not null default '';
+alter table public.folia_solicitudes drop constraint if exists folia_solicitudes_owner_ticket_key;
+create unique index if not exists folia_solicitudes_owner_emisor_ticket on public.folia_solicitudes (owner, emisor, ticket);
+drop index if exists public.folia_solicitudes_owner;
+create index if not exists folia_solicitudes_owner_emisor on public.folia_solicitudes (owner, emisor, creada desc);
 alter table public.folia_portales enable row level security;
 alter table public.folia_solicitudes enable row level security;
 alter table public.folia_ia_uso enable row level security;

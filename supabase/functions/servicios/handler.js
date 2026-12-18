@@ -9,6 +9,9 @@
        POST /ia/mercancias {items} | {pdf,nombre} Carta Porte: conceptos y peso estimado
        POST /mapas/ruta {puntos}                  kilómetros (Google Routes si hay GOOGLE_MAPS_API_KEY; si no, OpenStreetMap)
        GET|PUT /portal, GET /portal/solicitudes, DELETE /portal/solicitudes/{id}
+         Un portal por empresa: ?emisor=ID en los GET y {emisor} en el PUT. Sin emisor se usa el portal anterior
+         (emisor ''), el de antes de separar por empresa. GET /portal?emisor=ID avisa con `heredado` si ese portal
+         existe, y PUT /portal {emisor, adoptar: true} se lo pasa a la empresa con el mismo enlace y sus solicitudes.
      Públicas (autofactura.html, sin sesión):
        GET /portal/{codigo}, POST /portal/{codigo}/solicitudes
 
@@ -16,7 +19,7 @@
    por usuario (FOLIA_IA_DIARIO, 100 por omisión) para acotar el gasto. CORS solo para FOLIA_ORIGINS.
 
    deps = {env, fetch, getUser(jwt), claude(params) → respuesta de Messages API, dormir(ms),
-           db: {portal: {get, porCodigo, upsert}, sol: {list, count, existeTicket, insert, del}, ia: {usar(owner, dia) → n}}} */
+           db: {portal: {get(owner, emisor), porCodigo, upsert, adoptar(owner, emisor)}, sol: {list(owner, emisor), count(owner, emisor), existeTicket(owner, emisor, ticket), insert, del, adoptar(owner, emisor)}, ia: {usar(owner, dia) → n}}} */
 
 export const IA_INSTRUCCIONES = `Eres el asistente de ayuda de Folia, un programa mexicano de facturación electrónica CFDI 4.0 (ingreso, egreso, traslado, Carta Porte 3.1, complemento de pagos 2.0 y retenciones 2.0).
 Responde en español de México, en lenguaje sencillo para alguien que no es contador, en pocas líneas (máximo unas 120 palabras salvo que pidan detalle). Usa listas cortas cuando haya pasos.
@@ -53,6 +56,8 @@ const MERC_INSTRUCCIONES = "Eres un experto en logística de autotransporte en M
 
 const RFC_RE = /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/;
 const MAX_PENDIENTES = 500;
+/* Id de la empresa (emisor) en la página; '' = portal anterior a separar por empresa */
+const emisorDe = v => { const e = String(v == null ? '' : v).trim(); if (e && !/^[A-Za-z0-9_-]{1,64}$/.test(e)) throw error(422, 'Empresa no válida.'); return e; };
 const geoCache = new Map();
 
 /* Secretos pegados con espacios, saltos de línea o comillas (frecuente al copiar en Windows): se limpian */
@@ -136,7 +141,7 @@ export async function manejar(req, deps) {
   if (+(req.headers.get('content-length') || 0) > 30_000_000) return resp(413, {detail: 'Solicitud demasiado grande'}, ori);
 
   // La ruta después de /servicios (Supabase entrega /functions/v1/servicios/… o /servicios/…)
-  const ruta = new URL(req.url).pathname.replace(/^.*?\/servicios(?=\/|$)/, '') || '/';
+  const ruta = new URL(req.url).pathname.replace(/^.*?\/servicios(?=\/|$)/, '') || '/', qs = new URL(req.url).searchParams;
   const leer = async () => { try { return await req.json(); } catch (e) { throw error(400, 'Solicitud no válida'); } };
   const usuario = async () => {
     const jwt = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
@@ -160,9 +165,10 @@ export async function manejar(req, deps) {
       if (!m[2] && M === 'GET') return resp(200, {nombre: p.nombre}, ori);
       if (m[2] && M === 'POST') {
         const d = solicitudValida(await leer());
-        if (await deps.db.sol.count(p.owner) >= MAX_PENDIENTES) throw error(429, 'El negocio tiene muchas solicitudes pendientes. Inténtalo más tarde.');
-        if (await deps.db.sol.existeTicket(p.owner, d.ticket)) throw error(409, 'Ya recibimos una solicitud para ese ticket.');
-        await deps.db.sol.insert({id: codigoNuevo() + codigoNuevo(), owner: p.owner, ticket: d.ticket, data: d});
+        const em = p.emisor || '';
+        if (await deps.db.sol.count(p.owner, em) >= MAX_PENDIENTES) throw error(429, 'El negocio tiene muchas solicitudes pendientes. Inténtalo más tarde.');
+        if (await deps.db.sol.existeTicket(p.owner, em, d.ticket)) throw error(409, 'Ya recibimos una solicitud para ese ticket.');
+        await deps.db.sol.insert({id: codigoNuevo() + codigoNuevo(), owner: p.owner, emisor: em, ticket: d.ticket, data: d});
         return resp(201, {ok: true}, ori);
       }
       throw error(405, 'Método no permitido');
@@ -171,15 +177,23 @@ export async function manejar(req, deps) {
     /* ---- Todo lo demás requiere sesión ---- */
     const u = await usuario();
 
-    if (ruta === '/portal' && M === 'GET') { const p = await deps.db.portal.get(u.id); return resp(200, p ? {codigo: p.codigo, nombre: p.nombre} : {}, ori); }
+    if (ruta === '/portal' && M === 'GET') {
+      const em = emisorDe(qs.get('emisor')), p = await deps.db.portal.get(u.id, em), out = p ? {codigo: p.codigo, nombre: p.nombre} : {};
+      if (!p && em) { const h = await deps.db.portal.get(u.id, ''); if (h) out.heredado = {codigo: h.codigo, nombre: h.nombre}; }
+      return resp(200, out, ori);
+    }
     if (ruta === '/portal' && M === 'PUT') {
-      const b = await leer(), nombre = String(b.nombre || '').trim();
+      const b = await leer(), nombre = String(b.nombre || '').trim(), em = emisorDe(b.emisor);
       if (!nombre || nombre.length > 254) throw error(422, 'Escribe el nombre que verán tus clientes.');
-      const prev = await deps.db.portal.get(u.id), codigo = prev ? prev.codigo : codigoNuevo();
-      await deps.db.portal.upsert({owner: u.id, codigo, nombre});
+      let prev = await deps.db.portal.get(u.id, em);
+      if (!prev && em && b.adoptar === true && await deps.db.portal.get(u.id, '')) {
+        await deps.db.portal.adoptar(u.id, em); await deps.db.sol.adoptar(u.id, em); prev = await deps.db.portal.get(u.id, em);
+      }
+      const codigo = prev ? prev.codigo : codigoNuevo();
+      await deps.db.portal.upsert({owner: u.id, emisor: em, codigo, nombre});
       return resp(200, {codigo, nombre}, ori);
     }
-    if (ruta === '/portal/solicitudes' && M === 'GET') return resp(200, (await deps.db.sol.list(u.id)).map(r => Object.assign({}, r.data, {id: r.id, creada: r.creada})), ori);
+    if (ruta === '/portal/solicitudes' && M === 'GET') return resp(200, (await deps.db.sol.list(u.id, emisorDe(qs.get('emisor')))).map(r => Object.assign({}, r.data, {id: r.id, creada: r.creada})), ori);
     m = ruta.match(/^\/portal\/solicitudes\/([A-Za-z0-9_-]{1,64})$/);
     if (m && M === 'DELETE') { await deps.db.sol.del(u.id, m[1]); return resp(204, {}, ori); }
 
