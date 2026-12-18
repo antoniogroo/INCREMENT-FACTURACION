@@ -112,7 +112,7 @@ const A = {
   clearCat: async () => { for (let i = 0; i < (S.user.catChunks || 0); i++) await Store.del(docId('catalogo', 'c' + i)); S.catImport = []; S.user.catChunks = 0; await saveUser(); render(); toast('Catálogo importado eliminado.'); },
   addEm: () => editEm(), editEm: el => editEm(el.dataset.id),
   useEm: async el => { S.user.activeEmisor = el.dataset.id; await saveUser(); S.draft = null; render(); toast('Emisor cambiado.'); },
-  backup: () => { const data = {cuenta: {email: S.user.email, nombre: S.user.nombre}, emisores: S.emisores, clientes: S.clientes, productos: S.productos, comprobantes: S.cfdis, vehiculos: S.vehiculos, operadores: S.operadores, ubicaciones: S.ubicaciones, exportado: nowLocal()}; ofrecerArchivo(`respaldo_folia_${nowLocal().slice(0, 10)}.json`, JSON.stringify(data, null, 2)); },
+  backup: () => { const data = {cuenta: {email: S.user.email, nombre: S.user.nombre}, emisores: S.emisores, clientes: TODO_EMP.cliente, productos: TODO_EMP.producto, comprobantes: S.cfdis, vehiculos: TODO_EMP.vehiculo, operadores: TODO_EMP.operador, ubicaciones: TODO_EMP.ubicacion, mapeos: TODO_EMP.mapeo, exportado: nowLocal()}; ofrecerArchivo(`respaldo_folia_${nowLocal().slice(0, 10)}.json`, JSON.stringify(data, null, 2)); },
   exportCSV: () => {
     const em = EM(); const rows = S.cfdis.filter(c => c.emisorId === em.id).sort((a, b) => a.fecha.localeCompare(b.fecha));
     const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;

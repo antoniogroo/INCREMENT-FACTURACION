@@ -17,6 +17,7 @@ function analizarBaja(em) {
     pruebas: cf.filter(c => c.pac && c.pac.ambiente !== 'produccion'),
     demo: cf.filter(c => !c.pac && !c.externo),
     rec: S.recurrentes.filter(r => r.emisorId === em.id),
+    cat: Object.keys(POR_EMPRESA).flatMap(coll => (TODO_EMP[coll] || []).filter(r => r.emisorId === em.id).map(r => ({coll, r}))),
     imgs: Object.keys((S.pdfimg || {})[em.id] || {}),
     activo: !!EM() && EM().id === em.id,
     borrador: !!EM() && EM().id === em.id && !!(S.borrador && (S.borrador.draft || S.borrador.pago || S.borrador.ret)),
@@ -28,7 +29,7 @@ function analizarBaja(em) {
 let BAJA = null;   // estado del formulario mientras está abierto
 function respaldoEmisor(em) {
   const a = analizarBaja(em), F = (S.folReg || {})[em.id] || null;
-  const data = {tipo: 'respaldo-emisor', generado: nowLocal(), emisor: em, comprobantes: a.cf, recurrentes: a.rec, folios: F, imagenesPdf: (S.pdfimg || {})[em.id] || {}};
+  const data = {tipo: 'respaldo-emisor', generado: nowLocal(), emisor: em, comprobantes: a.cf, recurrentes: a.rec, catalogos: Object.fromEntries(Object.entries(POR_EMPRESA).map(([coll, k]) => [k, a.cat.filter(x => x.coll === coll).map(x => x.r)])), folios: F, imagenesPdf: (S.pdfimg || {})[em.id] || {}};
   const blob = new Blob([JSON.stringify(data, null, 1)], {type: 'application/json'});
   const u = URL.createObjectURL(blob), link = Object.assign(document.createElement('a'), {href: u, download: `respaldo_${em.rfc}_${nowLocal().slice(0, 10)}.json`});
   document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
@@ -50,6 +51,7 @@ function abrirBaja(id) {
     [cuenta(a.pruebas.length, 'comprobante de pruebas del PAC', 'comprobantes de pruebas del PAC'), a.pruebas.length],
     [cuenta(a.externos.length, 'XML importado de otro sistema', 'XML importados de otro sistema'), a.externos.length],
     [cuenta(a.rec.length, 'factura recurrente programada', 'facturas recurrentes programadas'), a.rec.length],
+    [cuenta(a.cat.length, 'registro de sus clientes, productos, flota y rutas', 'registros de sus clientes, productos, flota y rutas'), a.cat.length],
     ['Logo y sello del PDF', a.imgs.length],
     ['Series y folios de este emisor', 1],
     ['El borrador que tienes abierto', a.borrador],
@@ -60,13 +62,13 @@ function abrirBaja(id) {
   if (a.csd) avisos.push(['csd', `Se retirará el CSD de ${em.rfc} del PAC. Para volver a timbrar con este RFC tendrás que cargarlo otra vez.`]);
   if (a.mismoRfc.length) avisos.push(['dup', `Otro emisor de tu cuenta usa el mismo RFC (${em.rfc}): su CSD en el PAC se conserva.`]);
   if (a.activo) avisos.push(['act', S.emisores.length > 1 ? 'Es el emisor que estás usando: Folia cambiará al siguiente de la lista.' : 'Es tu único emisor: no podrás facturar hasta agregar otro.']);
-  const conDatos = a.cf.length || a.rec.length;
+  const conDatos = a.cf.length || a.rec.length || a.cat.length;
   const pideClave = !esDemo();
   openModal(`${cab}
     <p>Se borrará de forma <b>permanente</b>:</p>
     <ul class="small">${filas.map(f => `<li>${esc(f[0])}</li>`).join('')}</ul>
     ${a.cf.length ? '' : '<p class="muted small">No tiene comprobantes.</p>'}
-    <p class="muted small">Tus clientes, productos y demás emisores no cambian.</p>
+    <p class="muted small">Los demás emisores y sus clientes, productos, flota y rutas no cambian.</p>
     ${conDatos ? `<div class="row wrap" style="margin:.6rem 0"><button class="btn ghost" data-a="bajaRespaldo">1. Descargar respaldo de este emisor</button><span class="small" id="baja_resp">${chip('Pendiente', 'warn')}</span></div>` : ''}
     ${avisos.map(([k, t]) => `<label class="check"><input type="checkbox" data-baja="${k}"> ${esc(t)}</label>`).join('')}
     <div class="grid2">
@@ -91,6 +93,7 @@ async function ejecutarBaja(em, a) {
   // 2. Datos del emisor (el emisor se borra al final)
   for (const c of a.cf) await delRec('cfdi', c.id);
   for (const r of a.rec) await delRec('recurrente', r.id);
+  for (const {coll, r} of a.cat) await delRec(coll, r.id);
   for (const slot of a.imgs) await Store.del(docId('pdfimg', em.id + '_' + slot)).catch(() => {});
   if (S.pdfimg) delete S.pdfimg[em.id];
   if (S.bovPor) delete S.bovPor[em.id];

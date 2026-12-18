@@ -66,6 +66,12 @@ El motor se elige solo:
 
 Al asistente solo se le envía la pantalla actual, el régimen del emisor y los avisos de validación; nunca RFC, nombres ni importes de clientes.
 
+## Datos por empresa
+
+Cada empresa (emisor) tiene sus propios clientes, productos, vehículos, operadores, ubicaciones (rutas) y mapeos de Excel; al cambiar de emisor en el menú solo se ven los suyos. Los comprobantes, cobros, series y facturas recurrentes ya estaban separados por emisor.
+- Cada registro guarda `emisorId` (`src/app1.js`, `POR_EMPRESA`). Para que dos empresas compartan un cliente o un vehículo, usa **Copiar a otra empresa** en la lista.
+- Los registros guardados antes de este cambio se asignan solos (`src/empresas.js`): con una sola empresa, a ella; con varias, a la empresa que los usó en sus comprobantes (si los usaron varias, cada una recibe su copia). Los que no aparecen en ningún comprobante se quedan pendientes y Folia muestra un aviso para elegir su empresa.
+
 ## Captura de impuestos
 
 1. **Conceptos:** clave SAT, descripción, cantidad y precio (sin impuestos).
