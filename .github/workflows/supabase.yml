@@ -59,9 +59,9 @@ jobs:
       - name: Desplegar la función servicios
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: supabase functions deploy servicios --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt --use-api
+        run: supabase functions deploy servicios --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt --use-api --yes
 
       - name: Desplegar la función pac
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: supabase functions deploy pac --project-ref "$SUPABASE_PROJECT_REF" --use-api
+        run: supabase functions deploy pac --project-ref "$SUPABASE_PROJECT_REF" --use-api --yes
