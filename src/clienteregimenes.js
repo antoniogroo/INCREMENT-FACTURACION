@@ -62,7 +62,7 @@ A.regCliente = el => {
   d.receptor.regimen = r;
   const vale = u => { const x = CAT.uso.find(y => y[0] === u); return x && x[2].includes(r); };
   if (!vale(d.receptor.uso)) {
-    const alt = [c && c.uso, typeof usoPredet === 'function' ? usoPredet() : '', 'G03', 'S01'].find(vale) || (CAT.uso.find(u => u[2].includes(r) && !['CP01', 'CN01'].includes(u[0])) || [''])[0];
+    const alt = [c && c.uso, 'G03', 'S01'].find(vale) || (CAT.uso.find(u => u[2].includes(r) && !['CP01', 'CN01'].includes(u[0])) || [''])[0];
     if (alt) { d.receptor.uso = alt; toast(`El uso del CFDI cambió a ${alt} porque es válido para el régimen ${r}.`); }
   }
   render();
