@@ -57,6 +57,7 @@ function fieldHTML(f, v) {
   const L = `<label for="${id}">${esc(f.l)}${f.req ? ' <b class="req">*</b>' : ''}</label>`;
   let inp;
   if (f.t === 'select') inp = `<select id="${id}" name="${f.k}"${req}>${opts(f.o, v ?? '', f.code !== false, f.empty ?? 'Selecciona…')}</select>`;
+  else if (f.t === 'multi') { const sel = Array.isArray(v) ? v : []; return `<fieldset class="fld${f.wide ? ' wide' : ''}" id="${id}"><legend>${esc(f.l)}</legend><div class="multichk">${f.o.map(x => `<label class="check"><input type="checkbox" value="${esc(x[0])}"${sel.includes(x[0]) ? ' checked' : ''}> ${esc(x[0])} · ${esc(x[1])}</label>`).join('')}</div>${f.hint ? `<small>${esc(f.hint)}</small>` : ''}</fieldset>`; }
   else if (f.t === 'check') return `<label class="check" for="${id}"><input type="checkbox" id="${id}" name="${f.k}"${v ? ' checked' : ''}> ${esc(f.l)}</label>`;
   else if (f.t === 'prodserv') inp = `<div class="inline"><input id="${id}" name="${f.k}" value="${esc(v ?? '')}" inputmode="numeric" maxlength="8" class="mono"${req}><button type="button" class="btn ghost sm" data-a="pickCatForm" data-target="${id}">Buscar</button></div>`;
   else inp = `<input id="${id}" name="${f.k}" type="${f.t || 'text'}" value="${esc(v ?? '')}"${f.ph ? ` placeholder="${esc(f.ph)}"` : ''}${f.up ? ' class="mono up"' : ''}${f.step ? ` step="${f.step}"` : ''}${req}>`;
@@ -68,7 +69,7 @@ function openForm(title, fields, vals, onSave, note = '') {
   <p class="ferr" id="gferr" hidden></p><footer class="mf"><button type="button" class="btn ghost" data-a="close">Cancelar</button><button class="btn">Guardar</button></footer></form>`);
   $('#gform').addEventListener('submit', async ev => {
     ev.preventDefault(); const o = {...vals};
-    fields.forEach(f => { const el = $('#ff_' + f.k); o[f.k] = f.t === 'check' ? el.checked : (f.up ? el.value.trim().toUpperCase() : el.value.trim()); });
+    fields.forEach(f => { const el = $('#ff_' + f.k); o[f.k] = f.t === 'multi' ? [...el.querySelectorAll('input:checked')].map(i => i.value) : f.t === 'check' ? el.checked : (f.up ? el.value.trim().toUpperCase() : el.value.trim()); });
     const miss = fields.filter(f => f.req && !o[f.k]);
     if (miss.length) { const e = $('#gferr'); e.hidden = false; e.textContent = 'Completa: ' + miss.map(f => f.l).join(', ') + '.'; return; }
     const r = await onSave(o); if (r && r.error) { const e = $('#gferr'); e.hidden = false; e.textContent = r.error; return; }
@@ -448,7 +449,9 @@ async function emitirDraft(d, o = {}) {
   if (d.sustituye) { const o = S.cfdis.find(x => x.id === d.sustituye); if (o && o.estado !== 'Cancelado') { o.estado = 'Cancelado'; o.cancel = {motivo: '01', sust: uuid, fecha: nowLocal(), auto: true}; if (o.tipo === 'I') o.saldo = 0; await saveRec('cfdi', o); rec.sustituyo = o.serie + o.folio; } }
   if (d.saveCliente && d.tipo !== 'T' && !d.global.on && !['PG', 'EXT'].includes(rfcTipo(d.receptor.rfc)) && !o.silent) {
     const ex = S.clientes.find(c => c.rfc === d.receptor.rfc.toUpperCase());
-    await saveRec('cliente', Object.assign(ex || {}, {rfc: d.receptor.rfc.toUpperCase(), nombre: d.receptor.nombre.toUpperCase(), regimen: d.receptor.regimen, cp: d.receptor.cp, uso: d.receptor.uso, preset: d.preset}));
+    // Si el cliente tiene varios regímenes y se facturó con uno de los otros, se conservan su régimen y uso predeterminados
+    const otro = ex && typeof clienteRegs === 'function' && d.receptor.regimen !== ex.regimen && clienteRegs(ex).includes(d.receptor.regimen);
+    await saveRec('cliente', Object.assign(ex || {}, {rfc: d.receptor.rfc.toUpperCase(), nombre: d.receptor.nombre.toUpperCase(), regimen: otro ? ex.regimen : d.receptor.regimen, cp: d.receptor.cp, uso: otro ? ex.uso : d.receptor.uso, preset: d.preset}));
   }
   // Nota de crédito (01), devolución (03) o anticipo (07): resta su total del saldo de las facturas relacionadas.
   // Si relaciona varias, se reparte en orden hasta cubrir el saldo de cada una (antes se restaba el total completo a cada factura).

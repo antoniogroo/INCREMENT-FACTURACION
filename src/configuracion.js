@@ -5,7 +5,7 @@
      · Perfil fiscal: emisores y Constancia de Situación Fiscal.
      · Certificados y timbrado: CSD y conexión con el PAC.
      · Logo y diseño del PDF.
-     · Preferencias: tema, menú y pantalla al entrar.
+     · Preferencias: tema, menú, pantalla al entrar y datos predeterminados de la factura (predeterminados.js).
      · Datos y respaldo.
    Al entrar se ve un cuadro por sección con su estado; al abrir uno se despliegan sus opciones.
    La vista sigue llamándose 'perfil' internamente para que los enlaces y avisos existentes lleguen aquí. */
@@ -15,7 +15,7 @@ const CFG_SECC = [
   ['emisores', 'Perfil fiscal', 'Emisores y Constancia de Situación Fiscal'],
   ['certificados', 'Certificados y timbrado', 'CSD y conexión con el PAC'],
   ['pdf', 'Logo y diseño del PDF', 'Logotipo, colores y sello'],
-  ['preferencias', 'Preferencias', 'Tema, menú y pantalla al entrar'],
+  ['preferencias', 'Preferencias', 'Tema, menú, pantalla al entrar y datos predeterminados de la factura'],
   ['datos', 'Datos y respaldo', 'Respaldo y cierre de sesión'],
 ];
 /* Otros módulos agregan contenido a una sección: CFG_EXTRA.emisores.push(() => html) */
@@ -132,7 +132,7 @@ function cfgEstado(k) {
       const pr = (em.pdf || {}).primary, pal = typeof PDF_PALETTES !== 'undefined' && PDF_PALETTES.find(p => p[0] === (pr || PDF_DEF.primary));
       return [!em.pdf ? 'Diseño predeterminado' : pal ? `Paleta ${esc(pal[2])}` : 'Colores personalizados'];
     }
-    if (k === 'preferencias') return [`${T[temaActual()] || 'Tema claro'} · al entrar: ${INI[S.user.prefInicio || 'inicio'] || 'Inicio'}`];
+    if (k === 'preferencias') { const pd = em && em.predet; return [`${T[temaActual()] || 'Tema claro'} · al entrar: ${INI[S.user.prefInicio || 'inicio'] || 'Inicio'}${em ? ` · factura: ${pd ? `${esc(pd.moneda)}, ${esc(pd.metodoPago)}, forma ${esc(pd.formaPago)}` : 'datos de fábrica'}` : ''}`]; }
     if (k === 'datos') return [Store.adapter !== Store.primary ? 'Guardados solo en este navegador' : Store.mode === 'db' ? 'Base de datos privada de tu cuenta' : `Guardados en ${esc(Store.label)}`];
   } catch (e) { /* el estado es informativo */ }
   return [''];
