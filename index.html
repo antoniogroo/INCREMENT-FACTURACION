@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-qk7jOsSIR29TeYMToF/gQAyDT3flcjXlO3CJ2ViAlkE='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob: https://www.facturapi.io; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-bP04pNCMTtwvToMae09l9MOwxf3HGNh7fwa4Whx0Mio='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob: https://www.facturapi.io; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Facturación CFDI 4.0: ingresos, egresos, traslados, Carta Porte 3.1, complemento de pagos 2.0 y retenciones.">
@@ -769,6 +769,11 @@ body:has(.eside) .ayfab{display:none}
 .btn.peligro:hover{background:var(--bad-bg)}
 .impbtbl{max-height:16rem;overflow:auto;margin:.6rem 0}
 .empty .row{margin-top:.6rem}
+/* Varios regímenes por cliente */
+fieldset.fld{border:1px solid var(--line);border-radius:8px;padding:.5rem .8rem .7rem;margin:0}
+.multichk{display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:.15rem .8rem;max-height:12rem;overflow:auto}
+.multichk .check{font-size:var(--t3)}
+.regpick{gap:.35rem;align-items:center;margin-top:.45rem}
 </style>
 </head>
 <body>
@@ -2095,6 +2100,7 @@ function fieldHTML(f, v) {
   const L = `<label for="${id}">${esc(f.l)}${f.req ? ' <b class="req">*</b>' : ''}</label>`;
   let inp;
   if (f.t === 'select') inp = `<select id="${id}" name="${f.k}"${req}>${opts(f.o, v ?? '', f.code !== false, f.empty ?? 'Selecciona…')}</select>`;
+  else if (f.t === 'multi') { const sel = Array.isArray(v) ? v : []; return `<fieldset class="fld${f.wide ? ' wide' : ''}" id="${id}"><legend>${esc(f.l)}</legend><div class="multichk">${f.o.map(x => `<label class="check"><input type="checkbox" value="${esc(x[0])}"${sel.includes(x[0]) ? ' checked' : ''}> ${esc(x[0])} · ${esc(x[1])}</label>`).join('')}</div>${f.hint ? `<small>${esc(f.hint)}</small>` : ''}</fieldset>`; }
   else if (f.t === 'check') return `<label class="check" for="${id}"><input type="checkbox" id="${id}" name="${f.k}"${v ? ' checked' : ''}> ${esc(f.l)}</label>`;
   else if (f.t === 'prodserv') inp = `<div class="inline"><input id="${id}" name="${f.k}" value="${esc(v ?? '')}" inputmode="numeric" maxlength="8" class="mono"${req}><button type="button" class="btn ghost sm" data-a="pickCatForm" data-target="${id}">Buscar</button></div>`;
   else inp = `<input id="${id}" name="${f.k}" type="${f.t || 'text'}" value="${esc(v ?? '')}"${f.ph ? ` placeholder="${esc(f.ph)}"` : ''}${f.up ? ' class="mono up"' : ''}${f.step ? ` step="${f.step}"` : ''}${req}>`;
@@ -2106,7 +2112,7 @@ function openForm(title, fields, vals, onSave, note = '') {
   <p class="ferr" id="gferr" hidden></p><footer class="mf"><button type="button" class="btn ghost" data-a="close">Cancelar</button><button class="btn">Guardar</button></footer></form>`);
   $('#gform').addEventListener('submit', async ev => {
     ev.preventDefault(); const o = {...vals};
-    fields.forEach(f => { const el = $('#ff_' + f.k); o[f.k] = f.t === 'check' ? el.checked : (f.up ? el.value.trim().toUpperCase() : el.value.trim()); });
+    fields.forEach(f => { const el = $('#ff_' + f.k); o[f.k] = f.t === 'multi' ? [...el.querySelectorAll('input:checked')].map(i => i.value) : f.t === 'check' ? el.checked : (f.up ? el.value.trim().toUpperCase() : el.value.trim()); });
     const miss = fields.filter(f => f.req && !o[f.k]);
     if (miss.length) { const e = $('#gferr'); e.hidden = false; e.textContent = 'Completa: ' + miss.map(f => f.l).join(', ') + '.'; return; }
     const r = await onSave(o); if (r && r.error) { const e = $('#gferr'); e.hidden = false; e.textContent = r.error; return; }
@@ -2486,7 +2492,9 @@ async function emitirDraft(d, o = {}) {
   if (d.sustituye) { const o = S.cfdis.find(x => x.id === d.sustituye); if (o && o.estado !== 'Cancelado') { o.estado = 'Cancelado'; o.cancel = {motivo: '01', sust: uuid, fecha: nowLocal(), auto: true}; if (o.tipo === 'I') o.saldo = 0; await saveRec('cfdi', o); rec.sustituyo = o.serie + o.folio; } }
   if (d.saveCliente && d.tipo !== 'T' && !d.global.on && !['PG', 'EXT'].includes(rfcTipo(d.receptor.rfc)) && !o.silent) {
     const ex = S.clientes.find(c => c.rfc === d.receptor.rfc.toUpperCase());
-    await saveRec('cliente', Object.assign(ex || {}, {rfc: d.receptor.rfc.toUpperCase(), nombre: d.receptor.nombre.toUpperCase(), regimen: d.receptor.regimen, cp: d.receptor.cp, uso: d.receptor.uso, preset: d.preset}));
+    // Si el cliente tiene varios regímenes y se facturó con uno de los otros, se conservan su régimen y uso predeterminados
+    const otro = ex && typeof clienteRegs === 'function' && d.receptor.regimen !== ex.regimen && clienteRegs(ex).includes(d.receptor.regimen);
+    await saveRec('cliente', Object.assign(ex || {}, {rfc: d.receptor.rfc.toUpperCase(), nombre: d.receptor.nombre.toUpperCase(), regimen: otro ? ex.regimen : d.receptor.regimen, cp: d.receptor.cp, uso: otro ? ex.uso : d.receptor.uso, preset: d.preset}));
   }
   // Nota de crédito (01), devolución (03) o anticipo (07): resta su total del saldo de las facturas relacionadas.
   // Si relaciona varias, se reparte en orden hasta cubrir el saldo de cada una (antes se restaba el total completo a cada factura).
@@ -9872,6 +9880,85 @@ async function predetGuardar(f) {
   render(); toast(`Datos predeterminados guardados para ${em.nombre}.`, 'ok');
 }
 document.addEventListener('submit', e => { const f = e.target.closest && e.target.closest('form[data-predet]'); if (!f) return; e.preventDefault(); predetGuardar(f); });
+/* ============ CLIENTES CON MÁS DE UN RÉGIMEN FISCAL ============
+   Un cliente puede tener varios regímenes en su Constancia (por ejemplo 612 y 606). En su ficha:
+     · «Régimen fiscal» es el predeterminado: con él se llena la factura al elegir al cliente.
+     · «Otros regímenes» guarda los demás (cliente.regimenes = ['606', …]).
+   En la factura, junto a Régimen fiscal aparecen botones con los regímenes del cliente para cambiar con un clic; si el uso
+   del CFDI no es válido para el régimen elegido, se cambia por uno que sí lo sea. Al guardar la factura, usar uno de los
+   otros regímenes no cambia el predeterminado del cliente (ver emitirDraft en app1.js). */
+
+const clienteRegs = c => { if (!c) return []; const o = [c.regimen].concat(Array.isArray(c.regimenes) ? c.regimenes : []).filter(Boolean); return o.filter((r, i) => o.indexOf(r) === i); };
+const clienteDeDraft = d => d && d.receptor && d.receptor.rfc ? S.clientes.find(c => c.rfc === d.receptor.rfc.toUpperCase()) : null;
+
+/* ---- Ficha del cliente ---- */
+const _fieldsCliReg = FIELDS.cliente;
+FIELDS.cliente = () => {
+  const f = _fieldsCliReg(), i = f.findIndex(x => x.k === 'regimen');
+  if (i >= 0) {
+    f[i] = Object.assign({}, f[i], {l: 'Régimen fiscal predeterminado'});
+    f.splice(i + 1, 0, {k: 'regimenes', l: 'Otros regímenes del cliente (si tiene más de uno)', t: 'multi', o: CAT.regimen, wide: 1, hint: 'Marca los demás regímenes de su Constancia. Al facturar podrás elegir cuál usar; el predeterminado se pone solo.'});
+  }
+  return f;
+};
+const _checkRecCliReg = checkRec;
+checkRec = function (coll, o) {
+  const e = _checkRecCliReg(coll, o); if (e || coll !== 'cliente') return e;
+  const t = rfcTipo(o.rfc);
+  o.regimenes = (Array.isArray(o.regimenes) ? o.regimenes : []).filter(r => r && r !== o.regimen);
+  const malo = o.regimenes.find(r => { const x = CAT.regimen.find(y => y[0] === r); return x && (t === 'F' || t === 'M') && !x[2].includes(t); });
+  if (malo) return {error: `El régimen ${malo} no corresponde a una persona ${t === 'F' ? 'física' : 'moral'}.`};
+  return null;
+};
+
+/* Tabla de clientes: muestra cuántos regímenes más tiene */
+const _vistaClientesReg = VIEWS.clientes;
+VIEWS.clientes = () => {
+  const h = _vistaClientesReg();
+  return h.replace(/<tr>(<td class="mono">([A-ZÑ&0-9]{12,13})<\/td><td[^>]*>[^<]*<\/td><td[^>]*>)([^<]*)<\/td>/g, (m, pre, rfc, reg) => {
+    const c = S.clientes.find(x => x.rfc === rfc), n = clienteRegs(c).length - 1;
+    return n > 0 ? `<tr>${pre}${reg}<br><small class="muted">+ ${n} ${n === 1 ? 'régimen más' : 'regímenes más'}: ${esc(clienteRegs(c).slice(1).join(', '))}</small></td>` : m;
+  });
+};
+
+/* ---- Factura: botones para elegir el régimen del cliente ---- */
+function regBotonesHTML(d) {
+  const c = clienteDeDraft(d), regs = clienteRegs(c);
+  if (!c || regs.length < 2 || d.tipo === 'T' || d.global.on) return '';
+  return `<div class="row wrap regpick" role="group" aria-label="Regímenes de este cliente"><small class="muted">Regímenes de este cliente:</small>${regs.map((r, i) => `<button type="button" class="btn sm${r === d.receptor.regimen ? '' : ' ghost'}" data-a="regCliente" data-r="${esc(r)}" aria-pressed="${r === d.receptor.regimen}" title="${esc(lbl(CAT.regimen, r))}">${esc(r)}${i === 0 ? ' · predeterminado' : ''}</button>`).join('')}</div>`;
+}
+['factura', 'cartaporte'].forEach(v => {
+  const f = VIEWS[v]; if (!f) return;
+  VIEWS[v] = () => {
+    const h = f(); if (!S.draft) return h;
+    const extra = regBotonesHTML(S.draft); if (!extra) return h;
+    const i = h.indexOf('id="b_receptor_regimen"'); if (i < 0) return h;
+    const j = h.indexOf('</select>', i); if (j < 0) return h;
+    const k = j + '</select>'.length;
+    return h.slice(0, k) + extra + h.slice(k);
+  };
+});
+A.regCliente = el => {
+  const d = S.draft; if (!d) return;
+  const r = el.dataset.r, c = clienteDeDraft(d);
+  d.receptor.regimen = r;
+  const vale = u => { const x = CAT.uso.find(y => y[0] === u); return x && x[2].includes(r); };
+  if (!vale(d.receptor.uso)) {
+    const alt = [c && c.uso, typeof usoPredet === 'function' ? usoPredet() : '', 'G03', 'S01'].find(vale) || (CAT.uso.find(u => u[2].includes(r) && !['CP01', 'CN01'].includes(u[0])) || [''])[0];
+    if (alt) { d.receptor.uso = alt; toast(`El uso del CFDI cambió a ${alt} porque es válido para el régimen ${r}.`); }
+  }
+  render();
+};
+
+/* En la ficha solo se muestran los regímenes que corresponden al tipo de RFC (persona física o moral) */
+function regFiltrarFicha() {
+  const box = $('#ff_regimenes'), rfc = $('#ff_rfc'); if (!box || !rfc) return;
+  const t = rfcTipo(rfc.value.trim().toUpperCase());
+  box.querySelectorAll('label.check').forEach(l => { const i = l.querySelector('input'), x = CAT.regimen.find(y => y[0] === i.value); l.hidden = !!(x && (t === 'F' || t === 'M') && !x[2].includes(t) && !i.checked); });
+}
+document.addEventListener('input', e => { if (e.target && e.target.id === 'ff_rfc') regFiltrarFicha(); });
+const _editRecCliReg = editRec;
+editRec = function (coll, id, title) { _editRecCliReg(coll, id, title); if (coll === 'cliente') regFiltrarFicha(); };
 /* ============ CONSTANCIA DE SITUACIÓN FISCAL (CSF) ============
    El usuario carga el PDF de su constancia (la que descarga del portal del SAT). Se lee en el navegador con pdf.js
    (sin IA y sin enviarla a ningún servidor) y se guardan en el emisor solo los datos: RFC, idCIF, nombre o razón
