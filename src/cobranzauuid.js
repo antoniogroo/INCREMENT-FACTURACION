@@ -49,9 +49,12 @@ function cobranzaPorUuid(emId) {
       }
     } else if (x.tipo === 'E') {
       const fs = facturasDeNota(x).filter(u => esFactura.has(u)); if (!fs.length) continue;
-      const libres = [];
-      fs.forEach(u => { const n = (porUuid.get(u).notas || []).find(n => upU(n.uuid) === upU(x.uuid)); if (n) push(notasExp, u, {uuid: upU(x.uuid), monto: num(n.monto)}); else libres.push(u); });
-      if (libres.length) notasPend.push({e: x, fs: libres, usado: fs.filter(u => !libres.includes(u)).reduce((a, u) => a + (notasExp.get(u) || []).filter(n => n.uuid === upU(x.uuid)).reduce((b, n) => b + n.monto, 0), 0)});
+      const libres = [], asignados = fs.map(u => [u, (porUuid.get(u).notas || []).find(n => upU(n.uuid) === upU(x.uuid))]);
+      // Si los montos ya asignados suman más que la nota (versiones anteriores restaban el total completo a cada
+      // factura relacionada), se descartan y la nota se vuelve a repartir.
+      const excede = asignados.reduce((a, [u, n]) => a + (n ? aMoneda(num(n.monto), porUuid.get(u), x) : 0), 0) > num(x.total) + 0.01;
+      asignados.forEach(([u, n]) => { if (n && !excede) push(notasExp, u, {uuid: upU(x.uuid), monto: num(n.monto)}); else libres.push(u); });
+      if (libres.length) notasPend.push({e: x, fs: libres, usado: fs.filter(u => !libres.includes(u)).reduce((a, u) => a + (notasExp.get(u) || []).filter(n => n.uuid === upU(x.uuid)).reduce((b, n) => b + aMoneda(n.monto, porUuid.get(u), x), 0), 0)});
     }
   }
 

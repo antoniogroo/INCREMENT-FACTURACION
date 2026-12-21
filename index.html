@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-/Hqa0OrWGDPJSoEub5yX5CsFJbbNA0OLtXYpAa15TjA='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob: https://www.facturapi.io; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-gZRzHPSNwQL12gtCChNIEE0DDW2pDODGJki5QdOSics='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob: https://www.facturapi.io; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Facturación CFDI 4.0: ingresos, egresos, traslados, Carta Porte 3.1, complemento de pagos 2.0 y retenciones.">
@@ -2488,8 +2488,18 @@ async function emitirDraft(d, o = {}) {
     const ex = S.clientes.find(c => c.rfc === d.receptor.rfc.toUpperCase());
     await saveRec('cliente', Object.assign(ex || {}, {rfc: d.receptor.rfc.toUpperCase(), nombre: d.receptor.nombre.toUpperCase(), regimen: d.receptor.regimen, cp: d.receptor.cp, uso: d.receptor.uso, preset: d.preset}));
   }
-  if (d.relacion.tipo === '01' || d.relacion.tipo === '03' || d.relacion.tipo === '07') {
-    for (const u of d.relacion.uuids.split(/[\s,]+/).filter(Boolean)) { const f = S.cfdis.find(c => c.uuid === u.toUpperCase()); if (f && f.metodo === 'PPD' && f.saldo > 0) { f.saldo = r2(Math.max(0, f.saldo - k.total)); f.notas = (f.notas || []).concat([{uuid, monto: k.total}]); await saveRec('cfdi', f); } }
+  // Nota de crédito (01), devolución (03) o anticipo (07): resta su total del saldo de las facturas relacionadas.
+  // Si relaciona varias, se reparte en orden hasta cubrir el saldo de cada una (antes se restaba el total completo a cada factura).
+  if (d.tipo === 'E' && ['01', '03', '07'].includes(d.relacion.tipo)) {
+    const us = [...new Set(d.relacion.uuids.split(/[\s,|]+/).filter(Boolean).map(u => u.toUpperCase()))];
+    const fs = us.map(u => S.cfdis.find(c => c.uuid === u && c.emisorId === em.id && c.tipo === 'I' && c.metodo === 'PPD' && c.estado !== 'Cancelado')).filter(Boolean);
+    let resto = k.total;
+    for (const f of fs) {
+      if (resto <= 0.009 || !(f.saldo > 0.009)) continue;
+      const enF = typeof aMoneda === 'function' ? aMoneda(resto, rec, f) : resto, monto = fs.length === 1 ? enF : r2(Math.min(enF, f.saldo));
+      f.saldo = r2(Math.max(0, f.saldo - monto)); f.notas = (f.notas || []).concat([{uuid, monto}]); await saveRec('cfdi', f);
+      resto = r2(resto - (typeof aMoneda === 'function' ? aMoneda(monto, f, rec) : monto));
+    }
   }
   return rec;
 }
@@ -3422,16 +3432,16 @@ async function emitirLote(onProg) {
 /* ---- Importador de XML externos (facturas PPD y sus complementos de pago) ---- */
 function viewXml() {
   const X = S.mas.xi, em = EM();
-  const inv = X.items.filter(i => i.kind === 'I'), pays = X.items.filter(i => i.kind === 'P');
+  const inv = X.items.filter(i => i.kind === 'I'), pays = X.items.filter(i => i.kind === 'P'), ncs = X.items.filter(i => i.kind === 'E');
   return `<section class="card"><h2><span class="n">1</span>Sube los XML</h2>
-  <p class="muted small">Facturas PPD emitidas por ${esc(em.rfc)} en otro sistema o en el portal del SAT. Si también subes sus complementos de pago, reconstruimos el saldo insoluto y la última parcialidad.</p>
-  <label class="drop" id="dzxml" for="xmlfiles"><b>Arrastra aquí tus archivos .xml</b><span>Puedes soltar muchos a la vez, incluidos complementos de pago.</span><input type="file" id="xmlfiles" accept=".xml" multiple data-a2="xmlFiles" hidden></label>
+  <p class="muted small">Facturas PPD emitidas por ${esc(em.rfc)} en otro sistema o en el portal del SAT. Si también subes sus complementos de pago y notas de crédito (relación 01, 03 o 07), reconstruimos el saldo insoluto: cada nota resta del saldo de la factura que relaciona.</p>
+  <label class="drop" id="dzxml" for="xmlfiles"><b>Arrastra aquí tus archivos .xml</b><span>Puedes soltar muchos a la vez, incluidos complementos de pago y notas de crédito.</span><input type="file" id="xmlfiles" accept=".xml" multiple data-a2="xmlFiles" hidden></label>
   <div class="row wrap"><button class="btn ghost sm" data-a="xmlEjemplo">Cargar XML de ejemplo</button><button class="btn sm" data-a="simXml">Simular carga masiva de XMLs (50 archivos)</button>${X.items.length ? '<button class="btn ghost sm" data-a="xmlLimpiar">Quitar todos</button>' : ''}</div></section>
   ${X.items.length ? `<section class="card"><h2><span class="n">2</span>Revisa antes de importar</h2>
   <div class="tw"><table><thead><tr><th></th><th>Archivo</th><th>Tipo</th><th>Folio</th><th>Receptor</th><th class="n">Total</th><th>Pagos detectados</th><th class="n">Saldo insoluto</th><th>Estado</th></tr></thead><tbody>
-  ${inv.concat(pays).concat(X.items.filter(i => !['I', 'P'].includes(i.kind))).map(i => `<tr><td>${i.kind === 'I' && i.ok ? `<input type="checkbox" data-xinc="${i.id}" ${i.include ? 'checked' : ''} aria-label="Importar ${esc(i.name)}">` : ''}</td><td class="small">${esc(i.name)}</td><td>${i.kind === 'I' ? 'Factura PPD' : i.kind === 'P' ? 'Complemento de pago' : esc(i.kind || '—')}</td><td class="mono small">${esc(i.folio || '')}<br>${esc((i.uuid || '').slice(0, 8))}</td><td class="small">${esc(i.receptor || '')}</td><td class="n">${i.total !== undefined ? money(i.total, i.moneda) : ''}</td><td class="small">${i.kind === 'I' ? (i.pagos.length ? i.pagos.map(p => `Parc. ${p.parc}: ${money(p.monto)}`).join('<br>') : 'Ninguno') : i.kind === 'P' ? esc(i.det || '') : ''}</td><td class="n">${i.kind === 'I' && i.ok ? `<input class="mono num" data-xsaldo="${i.id}" value="${f2(i.saldo)}" aria-label="Saldo insoluto">` : ''}</td><td>${i.ok ? chip(i.kind === 'P' ? 'Se aplicará' : i.warn ? 'Lista con aviso' : 'Lista', i.warn ? 'warn' : 'ok') : chip(i.msg || 'Omitida', i.kind === 'I' || i.kind === 'P' ? 'bad' : '')}${i.sat ? '<br>' + satMini(i.sat) : ''}${i.reg ? '<br><small class="muted">Folio registrado</small>' : ''}</td></tr>`).join('')}
+  ${inv.concat(pays).concat(ncs).concat(X.items.filter(i => !['I', 'P', 'E'].includes(i.kind))).map(i => `<tr><td>${i.kind === 'I' && i.ok ? `<input type="checkbox" data-xinc="${i.id}" ${i.include ? 'checked' : ''} aria-label="Importar ${esc(i.name)}">` : ''}</td><td class="small">${esc(i.name)}</td><td>${i.kind === 'I' ? 'Factura PPD' : i.kind === 'P' ? 'Complemento de pago' : i.kind === 'E' ? 'Nota de crédito' : esc(i.kind || '—')}</td><td class="mono small">${esc(i.folio || '')}<br>${esc((i.uuid || '').slice(0, 8))}</td><td class="small">${esc(i.receptor || '')}</td><td class="n">${i.total !== undefined ? money(i.total, i.moneda) : ''}</td><td class="small">${i.kind === 'I' ? (i.pagos.length || (i.notasLote || []).length ? i.pagos.map(p => `Parc. ${p.parc}: ${money(p.monto)}`).concat((i.notasLote || []).map(n => `Nota de crédito ${esc(n.folio)}: ${money(n.monto)}`)).join('<br>') : 'Ninguno') : i.kind === 'P' || i.kind === 'E' ? esc(i.det || '') : ''}</td><td class="n">${i.kind === 'I' && i.ok ? `<input class="mono num" data-xsaldo="${i.id}" value="${f2(i.saldo)}" aria-label="Saldo insoluto">` : ''}</td><td>${i.ok ? chip(i.kind === 'P' || (i.kind === 'E' && !i.warn) ? 'Se aplicará' : i.warn ? 'Lista con aviso' : 'Lista', i.warn ? 'warn' : 'ok') : chip(i.msg || 'Omitida', ['I', 'P', 'E'].includes(i.kind) ? 'bad' : '')}${i.sat ? '<br>' + satMini(i.sat) : ''}${i.reg ? '<br><small class="muted">Folio registrado</small>' : ''}</td></tr>`).join('')}
   </tbody></table></div>
-  <footer class="mf"><button class="btn" data-a="xmlImport" ${inv.some(i => i.ok && i.include) || pays.some(p => p.ok) ? '' : 'disabled'}>Importar ${inv.filter(i => i.ok && i.include).length} facturas</button></footer></section>` : ''}`;
+  <footer class="mf"><button class="btn" data-a="xmlImport" ${inv.some(i => i.ok && i.include) || pays.some(p => p.ok) || ncs.some(e => e.ok) ? '' : 'disabled'}>Importar ${inv.filter(i => i.ok && i.include).length} facturas${ncs.some(e => e.ok) ? ` y ${ncs.filter(e => e.ok).length} notas de crédito` : ''}</button></footer></section>` : ''}`;
 }
 async function xmlProcess(files) {
   const em = EM(), X = S.mas.xi;
@@ -3445,6 +3455,11 @@ async function xmlProcess(files) {
       else if (m.emisor.rfc !== em.rfc) { it.ok = false; it.msg = `Es de ${m.emisor.rfc}`; }
       else if (m.tipo === 'I') { it.total = m.total; if (m.metodoPago !== 'PPD') { it.ok = false; it.msg = 'Es PUE'; } else if (S.cfdis.some(c => c.uuid === it.uuid)) { it.ok = false; it.msg = 'Ya existe'; } else it.ok = true; }
       else if (m.tipo === 'P') { const n = m.pagos ? m.pagos.pagos.reduce((a, p) => a + p.doctos.length, 0) : 0; it.det = `${n} documento(s) · ${money(m.pagos ? num(m.pagos.totales.MontoTotalPagos) : 0)}`; it.ok = !S.cfdis.some(c => c.uuid === it.uuid); if (!it.ok) it.msg = 'Ya existe'; }
+      else if (m.tipo === 'E') {
+        // Nota de crédito, devolución o aplicación de anticipo: se importa para que reste del saldo de sus facturas
+        it.total = m.total; it.rel = [...new Set((m.relacionados || []).filter(r => ['01', '03', '07'].includes(r.tipo)).flatMap(r => r.uuids.map(u => String(u).toUpperCase())))];
+        if (!it.rel.length) { it.ok = false; it.msg = 'Sin factura relacionada'; } else if (S.cfdis.some(c => c.uuid === it.uuid)) { it.ok = false; it.msg = 'Ya existe'; } else it.ok = true;
+      }
       else { it.ok = false; it.msg = 'No es PPD'; }
     } catch (e) { it.ok = false; it.kind = 'Error'; it.msg = e.message; }
     if (!X.items.some(x => x.uuid && x.uuid === it.uuid)) X.items.push(it);
@@ -3454,17 +3469,33 @@ async function xmlProcess(files) {
 function xmlRecalc() {
   const X = S.mas.xi, pagos = {};
   X.items.filter(i => i.kind === 'P' && i.m && i.m.pagos).forEach(p => p.m.pagos.pagos.forEach(pg => pg.doctos.forEach(d => { const u = String(d.IdDocumento).toUpperCase(); (pagos[u] = pagos[u] || []).push({uuid: p.uuid, monto: num(d.ImpPagado), parc: num(d.NumParcialidad), saldo: num(d.ImpSaldoInsoluto), fecha: pg.FechaPago}); })));
-  X.items.filter(i => i.kind === 'I').forEach(i => { i.pagos = (pagos[i.uuid] || []).sort((a, b) => a.parc - b.parc); if (!i.saldoManual) i.saldo = i.pagos.length ? i.pagos[i.pagos.length - 1].saldo : i.total; });
+  X.items.filter(i => i.kind === 'I').forEach(i => { i.pagos = (pagos[i.uuid] || []).sort((a, b) => a.parc - b.parc); i.notasLote = []; if (!i.saldoManual) i.saldo = i.pagos.length ? i.pagos[i.pagos.length - 1].saldo : i.total; });
+  // Notas de crédito: restan del saldo de las facturas que relacionan (del lote o ya registradas en Folia)
+  const em = EM();
+  X.items.filter(i => i.kind === 'E' && i.ok).forEach(e => {
+    let resto = num(e.total); const dest = [];
+    e.rel.forEach(u => {
+      const inv = X.items.find(i => i.kind === 'I' && i.ok && i.include && i.uuid === u), ex = !inv && S.cfdis.find(c => c.uuid === u && c.emisorId === em.id && c.tipo === 'I');
+      if (inv) {
+        const monto = e.rel.length === 1 ? resto : r2(Math.max(0, Math.min(resto, num(inv.saldo))));
+        if (!inv.saldoManual) inv.saldo = r2(Math.max(0, num(inv.saldo) - monto));
+        inv.notasLote.push({folio: e.folio, monto}); resto = r2(resto - monto); dest.push(inv.folio || inv.uuid.slice(0, 8));
+      } else if (ex) dest.push(((ex.serie || '') + (ex.folio || '')) || u.slice(0, 8));
+    });
+    e.warn = !dest.length;
+    e.det = dest.length ? `${money(e.total, e.moneda)} · se aplica a ${dest.join(', ')}` : `${money(e.total, e.moneda)} · su factura aún no está en Folia; se aplicará cuando la importes`;
+  });
 }
+const relacionDeModelo = m => { const r = (m.relacionados || []).find(r => ['01', '03', '07'].includes(r.tipo)) || (m.relacionados || [])[0]; return r ? {tipo: r.tipo, uuids: r.uuids.map(u => String(u).toUpperCase()).join(' ')} : {tipo: '', uuids: ''}; };
 function recFromModel(m, xml, extra = {}) {
-  const em = EM(), d = newDraft('I');
+  const em = EM(), d = newDraft(m.tipo === 'E' ? 'E' : 'I');
   Object.assign(d, {serie: m.serie, folio: m.folio, moneda: m.moneda, tipoCambio: m.tipoCambio, formaPago: m.formaPago, metodoPago: m.metodoPago, exportacion: m.exportacion || '01', lugarExp: m.lugar, condiciones: m.condiciones, preset: 'normal'});
   Object.assign(d.receptor, {rfc: m.receptor.rfc, nombre: m.receptor.nombre, regimen: m.receptor.regimen, cp: m.receptor.cp, uso: m.receptor.uso, residencia: m.receptor.residencia, numRegId: m.receptor.numRegId});
   d.conceptos = m.conceptos.map(c => { const iv = c.tras.find(t => t.imp === '002'), ie = c.tras.find(t => t.imp === '003'); return Object.assign(newConcepto(), {clave: c.clave, unidad: c.claveUnidad, cantidad: c.cantidad, descripcion: c.desc, noIdent: c.noIdent, vu: c.vu, descuento: c.descuento ? String(c.descuento) : '', objeto: c.objeto || '02', iva: iv ? (iv.factor === 'Exento' ? 'Exento' : iv.tasa) : '', retIsr: (c.ret.find(t => t.imp === '001') || {}).tasa || '', retIva: (c.ret.find(t => t.imp === '002') || {}).tasa || '', iepsCat: ie ? 'otro' : '', iepsFactor: ie ? ie.factor : '', iepsValor: ie ? ie.tasa : ''}); });
   const T = {}, Rt = {};
   m.conceptos.forEach(c => { c.tras.forEach(t => { const k = t.imp + '|' + t.factor + '|' + t.tasa; T[k] = T[k] || {imp: t.imp, factor: t.factor, tasa: t.tasa, base: 0, importe: 0}; T[k].base += t.base; T[k].importe += t.importe; }); c.ret.forEach(t => { Rt[t.imp] = Rt[t.imp] || {imp: t.imp, tasa: t.tasa, base: 0, importe: 0}; Rt[t.imp].base += t.base; Rt[t.imp].importe += t.importe; }); });
   return Object.assign({emisorId: em.id, tipo: m.tipo, serie: m.serie, folio: m.folio, fecha: m.fecha, uuid: String(m.tfd.UUID).toUpperCase(), estado: 'Vigente', receptor: {...m.receptor}, moneda: m.moneda, tc: num(m.tipoCambio) || 1, total: m.total, subtotal: m.subtotal, metodo: m.metodoPago, forma: m.formaPago, cp: !!m.cp, saldo: 0, pagos: [],
-    imp: {tras: Object.values(T).map(t => ({...t, base: r2(t.base), importe: r2(t.importe)})), ret: Object.values(Rt).map(t => ({...t, base: r2(t.base), importe: r2(t.importe)})), total: m.total}, relacion: {tipo: '', uuids: ''}, draft: d, xml, externo: true}, extra);
+    imp: {tras: Object.values(T).map(t => ({...t, base: r2(t.base), importe: r2(t.importe)})), ret: Object.values(Rt).map(t => ({...t, base: r2(t.base), importe: r2(t.importe)})), total: m.total}, relacion: relacionDeModelo(m), draft: d, xml, externo: true}, extra);
 }
 function xmlEjemplos() {
   const em = EM(), mk = (serie, folio, rec, conceptos, fecha) => {
@@ -3505,7 +3536,9 @@ async function xmlImportar() {
     }
     await saveRec('cfdi', {emisorId: em.id, tipo: 'P', serie: m.serie, folio: m.folio, fecha: m.fecha, uuid: p.uuid, estado: 'Vigente', receptor: {...m.receptor}, moneda: m.pagos.pagos[0] ? m.pagos.pagos[0].MonedaP : 'MXN', total: 0, montoPago: num(m.pagos.totales.MontoTotalPagos), pagosDe, xml: p.xml, externo: true, sat: p.sat || null}); np++;
   }
-  X.items = []; return {ni, np};
+  let ne = 0;
+  for (const e of X.items.filter(i => i.kind === 'E' && i.ok)) { await saveRec('cfdi', recFromModel(e.m, e.xml, {sat: e.sat || null, saldo: 0, pagos: []})); ne++; }
+  X.items = []; return {ni, np, ne};
 }
 
 VIEWS.masiva = () => {
@@ -3805,7 +3838,8 @@ async function xmlProcess(files, o = {}) {
       if (m.cp && m.cp.ubic) m.cp.ubic.forEach((u, i) => { const dm = u.dom || {}; const pr = geoProblemas({cp: dm.CodigoPostal, pais: dm.Pais, estado: dm.Estado, municipio: dm.Municipio, localidad: dm.Localidad, colonia: dm.Colonia}); if (pr.length) wrn(it, GEO_CODE[pr[0].attr] || 'CP147', `Carta Porte, ${u.TipoUbicacion || 'ubicación'} ${u.IDUbicacion || i + 1} (CP ${dm.CodigoPostal}): ${pr.map(p => p.m).join('; ')}. El XML ya está timbrado: corrige las claves en la Carta Porte sustituta.`, {fuente: 'xml'}); });
       if (m.kind === 'ret') fail(it, 'RETENCIONES_NO_APLICA', 'Es un CFDI de retenciones: no genera saldo PPD ni complementos de pago.' + regNote(it));
       else if (m.tipo === 'I' && m.metodoPago !== 'PPD') fail(it, 'NO_PPD', 'El XML cargado corresponde a una factura tipo PUE; solo se permiten facturas PPD para generar complementos de pago.' + regNote(it));
-      else if (!['I', 'P'].includes(m.tipo)) fail(it, 'TIPO_NO_SOPORTADO', `Comprobante tipo ${m.tipo}: el importador solo integra facturas PPD (I) y complementos de pago (P).` + regNote(it));
+      else if (m.tipo === 'E' && !(it.rel = [...new Set((m.relacionados || []).filter(r => ['01', '03', '07'].includes(r.tipo)).flatMap(r => r.uuids.map(u => String(u).toUpperCase())))]).length) fail(it, 'NOTA_SIN_RELACION', 'Es un CFDI de egreso sin CfdiRelacionados 01 (nota de crédito), 03 (devolución) o 07 (anticipo): no se sabe a qué factura restarle el saldo.' + regNote(it));
+      else if (!['I', 'P', 'E'].includes(m.tipo)) fail(it, 'TIPO_NO_SOPORTADO', `Comprobante tipo ${m.tipo}: el importador solo integra facturas PPD (I), complementos de pago (P) y notas de crédito (E).` + regNote(it));
       else {
         const R = m.receptor, rg = CAT.regimen.find(r => r[0] === R.regimen), uso = CAT.uso.find(u => u[0] === R.uso), rt = rfcTipo(R.rfc);
         if (!rg) wrn(it, 'CATALOGO_REGIMEN', `El régimen ${R.regimen} del receptor no está en c_RegimenFiscal.`);
@@ -4178,7 +4212,7 @@ Object.assign(A, {
   },
   xmlEjemplo: async () => { await xmlProcess(xmlEjemplos()); render(); },
   xmlLimpiar: () => { S.mas.xi.items = []; render(); },
-  xmlImport: async el => { el.disabled = true; const r = await xmlImportar(); render(); toast(`Importamos ${r.ni} facturas PPD${r.np ? ` y ${r.np} complementos de pago` : ''}. Ya puedes registrarles pagos o notas de crédito.`, 'ok'); },
+  xmlImport: async el => { el.disabled = true; const r = await xmlImportar(); render(); toast(`Importamos ${r.ni} facturas PPD${r.np ? `, ${r.np} complementos de pago` : ''}${r.ne ? ` y ${r.ne} notas de crédito (ya restadas del saldo de sus facturas)` : ''}. Ya puedes registrarles pagos o notas de crédito.`, 'ok'); },
   pdfPal: el => { const E = pdfEdit(); E.st.primary = el.dataset.p; E.st.secondary = el.dataset.s; E.dirty = true; render(); },
   pdfQuitar: el => { const E = pdfEdit(); delete E.imgs[el.dataset.slot]; E.dirty = true; render(); },
   pdfDemo: () => { const E = pdfEdit(); E.imgs.logo = muestraImg('logo'); E.imgs.stamp = muestraImg('stamp'); const c = E.st.card || (E.st.card = {}); if (!c.direccion) Object.assign(c, {direccion: 'Av. Constitución 400 Pte., Centro, Monterrey, N.L.', telefono: '81 8000 0000', email: 'facturacion@empresa.mx', web: 'www.empresa.mx', leyenda: 'Gracias por su preferencia'}); E.dirty = true; render(); },
@@ -4234,7 +4268,7 @@ document.addEventListener('change', e => {
     s.fields.forEach(f => { const c = [f.k, ...f.al].map(normH); const h = t.headers.find(h => !used.has(h) && c.includes(normH(h))); if (h) { cols[f.k] = h; used.add(h); } });
     S.mas.map[sec] = {sheet: ti, cols, fixed: {}}; render(); }
   else if (el.dataset.mapcol) { const [sec, k] = el.dataset.mapcol.split('|'); S.mas.map[sec].cols[k] = el.value; render(); }
-  else if (el.dataset.xinc) { const it = S.mas.xi.items.find(x => x.id === el.dataset.xinc); if (it) it.include = el.checked; render(); }
+  else if (el.dataset.xinc) { const it = S.mas.xi.items.find(x => x.id === el.dataset.xinc); if (it) it.include = el.checked; xmlRecalc(); render(); }
 });
 document.addEventListener('keydown', e => {
   const mod = e.ctrlKey || e.metaKey;
@@ -6967,15 +7001,20 @@ function encabezadosDe(c) {
 
 /* ---- Cartera por cobrar a una fecha de corte ---- */
 function carteraCxc(facturas, corte) {
+  const porUuid = new Map(S.cfdis.filter(x => x.uuid).map(x => [String(x.uuid).toUpperCase(), x]));
+  const fechaDe = n => String((porUuid.get(String(n.uuid || '').toUpperCase()) || {}).fecha || '').slice(0, 10);
   return facturas.map(c => {
     const v = typeof vencimiento === 'function' ? vencimiento(c) : {fecha: c.fecha.slice(0, 10), dias: 0};
     // Saldo a la fecha de corte: el saldo de hoy más lo que se cobró después del corte
     const pagosHasta = (c.pagos || []).filter(p => !p.fecha || String(p.fecha).slice(0, 10) <= corte);
     const despues = sumaR2((c.pagos || []).filter(p => p.fecha && String(p.fecha).slice(0, 10) > corte), p => p.monto);
-    const notas = sumaR2(c.notas || [], n => n.monto);
-    const saldo = c.estado === 'Cancelado' ? 0 : r2(c.saldo + despues), dv = diasEntre(v.fecha, corte), tc = num(c.tc) || 1;
+    // Notas de crédito (egresos relacionados 01, 03 o 07): las posteriores al corte se suman de vuelta, igual que los pagos
+    const notasHasta = (c.notas || []).filter(n => !fechaDe(n) || fechaDe(n) <= corte).map(n => Object.assign({}, n, {fecha: fechaDe(n), nc: porUuid.get(String(n.uuid || '').toUpperCase()) || null}));
+    const notasDespues = sumaR2((c.notas || []).filter(n => fechaDe(n) && fechaDe(n) > corte), n => n.monto);
+    const notas = sumaR2(notasHasta, n => n.monto);
+    const saldo = c.estado === 'Cancelado' ? 0 : r2(c.saldo + despues + notasDespues), dv = diasEntre(v.fecha, corte), tc = num(c.tc) || 1;
     return {c, h: encabezadosDe(c), vence: v.fecha, diasCredito: v.dias, diasVencidos: saldo > 0.009 ? Math.max(0, dv) : 0, diasEmision: diasEntre(c.fecha.slice(0, 10), corte), rango: saldo > 0.009 ? cxcRango(dv) : -1,
-      pagado: sumaR2(pagosHasta, p => p.monto), notas, saldo, saldoMxn: r2(saldo * (c.moneda === 'MXN' ? 1 : tc)), ultimoPago: pagosHasta.length ? String(pagosHasta[pagosHasta.length - 1].fecha || '').slice(0, 10) : '', parcialidades: (c.pagos || []).length};
+      pagado: sumaR2(pagosHasta, p => p.monto), notas, notasHasta, saldo, saldoMxn: r2(saldo * (c.moneda === 'MXN' ? 1 : tc)), ultimoPago: pagosHasta.length ? String(pagosHasta[pagosHasta.length - 1].fecha || '').slice(0, 10) : '', parcialidades: (c.pagos || []).length};
   });
 }
 
@@ -7017,7 +7056,7 @@ function libroCxc(facturas, opc = {}) {
     [],
     ['Por moneda', 'Saldo en su moneda', 'Saldo MXN equivalente', 'Facturas'], ...monedas.map(mo => { const x = abiertas.filter(f => f.c.moneda === mo); return [mo, sumaR2(x, f => f.saldo), sumaR2(x, f => f.saldoMxn), x.length]; }),
     [],
-    ['La fecha de vencimiento es la de emisión más los días de crédito del cliente (30 si no los tiene capturados). Los pagos son los complementos registrados en Folia.']
+    ['La fecha de vencimiento es la de emisión más los días de crédito del cliente (30 si no los tiene capturados). Los pagos son los complementos registrados en Folia. Las notas de crédito (egresos con relación 01, 03 o 07 hacia la factura) restan del saldo y se detallan en su hoja.']
   ];
   const r1 = 4, rA = 14, rM = rA + CXC_RANGOS.length + 3;
   const pct = new Set([[7, 1], [12, 1]].concat(CXC_RANGOS.map((_, i) => [rA + 1 + i, 2]), [[rA + 1 + CXC_RANGOS.length, 2]]).map(([r, c]) => r + ':' + c));
@@ -7067,9 +7106,18 @@ function libroCxc(facturas, opc = {}) {
   pagos.sort((a, b) => a === HP ? -1 : b === HP ? 1 : String(b[0]).localeCompare(String(a[0])));
   const hojaPagos = {name: 'Pagos recibidos', filter: true, textCols: [2, 3], moneyCols: [11, 12, 13], rows: pagos, widths: [12, 38, 7, 8, 24, 8, 12, 38, 15, 32, 10, 14, 14, 14, 12]};
 
+  const HN = ['Fecha de la nota', 'UUID de la nota', 'Serie', 'Folio', 'Tipo de relación', 'Factura', 'UUID de la factura', 'RFC', 'Cliente', 'Moneda de la factura', 'Importe aplicado', 'Total de la nota', 'Moneda de la nota', 'Estatus de la nota', 'Saldo de la factura'];
+  const notasR = [HN];
+  filas.forEach(f => f.notasHasta.forEach(n => {
+    const nc = n.nc || {}, rel = nc.relacion || {};
+    notasR.push([n.fecha, String(n.uuid || '').toUpperCase(), nc.serie || '', nc.folio || '', rel.tipo ? `${rel.tipo} ${lbl(CAT.tipoRelacion, rel.tipo)}` : '', f.h.serie + f.h.folio, f.h.uuid, f.h.receptorRfc, f.h.receptorNombre, f.c.moneda, num(n.monto), num(nc.total), nc.moneda || '', nc.estado || '', f.saldo]);
+  }));
+  notasR.sort((a, b) => a === HN ? -1 : b === HN ? 1 : String(b[0]).localeCompare(String(a[0])));
+  const hojaNotas = {name: 'Notas de crédito', filter: true, textCols: [2, 3], moneyCols: [10, 11, 14], rows: notasR, widths: [12, 38, 7, 8, 34, 12, 38, 15, 32, 8, 14, 14, 8, 12, 14]};
+
   const hojaCriterios = {name: 'Criterios', header: false, rows: [['Criterio', 'Valor'], ['Emisor', `${em.rfc} · ${em.nombre}`], ['Fecha de corte', corte], ['Facturas incluidas', opc.descripcion || 'Facturas PPD'], ['Generado', nowLocal().replace('T', ' ')],
-    ['Rangos', 'Días vencidos contados desde la fecha de vencimiento: ' + CXC_RANGOS.join(', ')], ['Conceptos', 'Se leen del XML timbrado de cada factura; si el XML no se puede leer, de la captura en Folia (columna Fuente).']], headRows: [0], widths: [22, 90]};
-  return [hojaResumen, hojaClientes, hojaFacturas, hojaConceptos, hojaPagos, hojaCriterios];
+    ['Rangos', 'Días vencidos contados desde la fecha de vencimiento: ' + CXC_RANGOS.join(', ')], ['Notas de crédito', 'Egresos vigentes con CfdiRelacionados 01, 03 o 07 hacia la factura. Si una nota relaciona varias facturas se reparte en orden hasta cubrir el saldo de cada una. Las fechadas después del corte no restan.'], ['Conceptos', 'Se leen del XML timbrado de cada factura; si el XML no se puede leer, de la captura en Folia (columna Fuente).']], headRows: [0], widths: [22, 90]};
+  return [hojaResumen, hojaClientes, hojaFacturas, hojaConceptos, hojaPagos, hojaNotas, hojaCriterios];
 }
 
 /* ---- Libro de comprobantes con todos los encabezados (vista Comprobantes) ---- */
@@ -7119,7 +7167,7 @@ VIEWS.pagos = () => {
   const h = _pagosCxc(), em = EM(); if (!em) return h;
   const O = S.cxcOpc, corte = O.corte || hoyISO();
   const panel = `<section class="block cxcrep"><div class="bh"><h2>Reporte de cuentas por cobrar</h2></div>
-    <p class="muted small">Excel con resumen (saldo, % vencido, DSO, concentración), antigüedad por cliente en rangos de 30 días según la fecha de vencimiento, detalle por factura con todos los encabezados del CFDI, conceptos de cada factura y pagos recibidos.</p>
+    <p class="muted small">Excel con resumen (saldo, % vencido, DSO, concentración), antigüedad por cliente en rangos de 30 días según la fecha de vencimiento, detalle por factura con todos los encabezados del CFDI, conceptos de cada factura, pagos recibidos y notas de crédito aplicadas.</p>
     <div class="grid3">
       ${F('Fecha de corte', `<input id="cxc_corte" type="date" data-cxc="corte" value="${esc(corte)}" max="${esc(hoyISO())}">`)}
       ${F('Facturas', `<select id="cxc_alc" data-cxc="alcance">${opts([['vista', 'Las que muestra la tabla (con tus filtros)'], ['pend', 'Todas las que tienen saldo'], ['todas', 'Todas las PPD, incluso pagadas']], O.alcance, false)}</select>`)}
@@ -7217,9 +7265,12 @@ function cobranzaPorUuid(emId) {
       }
     } else if (x.tipo === 'E') {
       const fs = facturasDeNota(x).filter(u => esFactura.has(u)); if (!fs.length) continue;
-      const libres = [];
-      fs.forEach(u => { const n = (porUuid.get(u).notas || []).find(n => upU(n.uuid) === upU(x.uuid)); if (n) push(notasExp, u, {uuid: upU(x.uuid), monto: num(n.monto)}); else libres.push(u); });
-      if (libres.length) notasPend.push({e: x, fs: libres, usado: fs.filter(u => !libres.includes(u)).reduce((a, u) => a + (notasExp.get(u) || []).filter(n => n.uuid === upU(x.uuid)).reduce((b, n) => b + n.monto, 0), 0)});
+      const libres = [], asignados = fs.map(u => [u, (porUuid.get(u).notas || []).find(n => upU(n.uuid) === upU(x.uuid))]);
+      // Si los montos ya asignados suman más que la nota (versiones anteriores restaban el total completo a cada
+      // factura relacionada), se descartan y la nota se vuelve a repartir.
+      const excede = asignados.reduce((a, [u, n]) => a + (n ? aMoneda(num(n.monto), porUuid.get(u), x) : 0), 0) > num(x.total) + 0.01;
+      asignados.forEach(([u, n]) => { if (n && !excede) push(notasExp, u, {uuid: upU(x.uuid), monto: num(n.monto)}); else libres.push(u); });
+      if (libres.length) notasPend.push({e: x, fs: libres, usado: fs.filter(u => !libres.includes(u)).reduce((a, u) => a + (notasExp.get(u) || []).filter(n => n.uuid === upU(x.uuid)).reduce((b, n) => b + aMoneda(n.monto, porUuid.get(u), x), 0), 0)});
     }
   }
 

@@ -59,15 +59,20 @@ function encabezadosDe(c) {
 
 /* ---- Cartera por cobrar a una fecha de corte ---- */
 function carteraCxc(facturas, corte) {
+  const porUuid = new Map(S.cfdis.filter(x => x.uuid).map(x => [String(x.uuid).toUpperCase(), x]));
+  const fechaDe = n => String((porUuid.get(String(n.uuid || '').toUpperCase()) || {}).fecha || '').slice(0, 10);
   return facturas.map(c => {
     const v = typeof vencimiento === 'function' ? vencimiento(c) : {fecha: c.fecha.slice(0, 10), dias: 0};
     // Saldo a la fecha de corte: el saldo de hoy más lo que se cobró después del corte
     const pagosHasta = (c.pagos || []).filter(p => !p.fecha || String(p.fecha).slice(0, 10) <= corte);
     const despues = sumaR2((c.pagos || []).filter(p => p.fecha && String(p.fecha).slice(0, 10) > corte), p => p.monto);
-    const notas = sumaR2(c.notas || [], n => n.monto);
-    const saldo = c.estado === 'Cancelado' ? 0 : r2(c.saldo + despues), dv = diasEntre(v.fecha, corte), tc = num(c.tc) || 1;
+    // Notas de crédito (egresos relacionados 01, 03 o 07): las posteriores al corte se suman de vuelta, igual que los pagos
+    const notasHasta = (c.notas || []).filter(n => !fechaDe(n) || fechaDe(n) <= corte).map(n => Object.assign({}, n, {fecha: fechaDe(n), nc: porUuid.get(String(n.uuid || '').toUpperCase()) || null}));
+    const notasDespues = sumaR2((c.notas || []).filter(n => fechaDe(n) && fechaDe(n) > corte), n => n.monto);
+    const notas = sumaR2(notasHasta, n => n.monto);
+    const saldo = c.estado === 'Cancelado' ? 0 : r2(c.saldo + despues + notasDespues), dv = diasEntre(v.fecha, corte), tc = num(c.tc) || 1;
     return {c, h: encabezadosDe(c), vence: v.fecha, diasCredito: v.dias, diasVencidos: saldo > 0.009 ? Math.max(0, dv) : 0, diasEmision: diasEntre(c.fecha.slice(0, 10), corte), rango: saldo > 0.009 ? cxcRango(dv) : -1,
-      pagado: sumaR2(pagosHasta, p => p.monto), notas, saldo, saldoMxn: r2(saldo * (c.moneda === 'MXN' ? 1 : tc)), ultimoPago: pagosHasta.length ? String(pagosHasta[pagosHasta.length - 1].fecha || '').slice(0, 10) : '', parcialidades: (c.pagos || []).length};
+      pagado: sumaR2(pagosHasta, p => p.monto), notas, notasHasta, saldo, saldoMxn: r2(saldo * (c.moneda === 'MXN' ? 1 : tc)), ultimoPago: pagosHasta.length ? String(pagosHasta[pagosHasta.length - 1].fecha || '').slice(0, 10) : '', parcialidades: (c.pagos || []).length};
   });
 }
 
@@ -109,7 +114,7 @@ function libroCxc(facturas, opc = {}) {
     [],
     ['Por moneda', 'Saldo en su moneda', 'Saldo MXN equivalente', 'Facturas'], ...monedas.map(mo => { const x = abiertas.filter(f => f.c.moneda === mo); return [mo, sumaR2(x, f => f.saldo), sumaR2(x, f => f.saldoMxn), x.length]; }),
     [],
-    ['La fecha de vencimiento es la de emisión más los días de crédito del cliente (30 si no los tiene capturados). Los pagos son los complementos registrados en Folia.']
+    ['La fecha de vencimiento es la de emisión más los días de crédito del cliente (30 si no los tiene capturados). Los pagos son los complementos registrados en Folia. Las notas de crédito (egresos con relación 01, 03 o 07 hacia la factura) restan del saldo y se detallan en su hoja.']
   ];
   const r1 = 4, rA = 14, rM = rA + CXC_RANGOS.length + 3;
   const pct = new Set([[7, 1], [12, 1]].concat(CXC_RANGOS.map((_, i) => [rA + 1 + i, 2]), [[rA + 1 + CXC_RANGOS.length, 2]]).map(([r, c]) => r + ':' + c));
@@ -159,9 +164,18 @@ function libroCxc(facturas, opc = {}) {
   pagos.sort((a, b) => a === HP ? -1 : b === HP ? 1 : String(b[0]).localeCompare(String(a[0])));
   const hojaPagos = {name: 'Pagos recibidos', filter: true, textCols: [2, 3], moneyCols: [11, 12, 13], rows: pagos, widths: [12, 38, 7, 8, 24, 8, 12, 38, 15, 32, 10, 14, 14, 14, 12]};
 
+  const HN = ['Fecha de la nota', 'UUID de la nota', 'Serie', 'Folio', 'Tipo de relación', 'Factura', 'UUID de la factura', 'RFC', 'Cliente', 'Moneda de la factura', 'Importe aplicado', 'Total de la nota', 'Moneda de la nota', 'Estatus de la nota', 'Saldo de la factura'];
+  const notasR = [HN];
+  filas.forEach(f => f.notasHasta.forEach(n => {
+    const nc = n.nc || {}, rel = nc.relacion || {};
+    notasR.push([n.fecha, String(n.uuid || '').toUpperCase(), nc.serie || '', nc.folio || '', rel.tipo ? `${rel.tipo} ${lbl(CAT.tipoRelacion, rel.tipo)}` : '', f.h.serie + f.h.folio, f.h.uuid, f.h.receptorRfc, f.h.receptorNombre, f.c.moneda, num(n.monto), num(nc.total), nc.moneda || '', nc.estado || '', f.saldo]);
+  }));
+  notasR.sort((a, b) => a === HN ? -1 : b === HN ? 1 : String(b[0]).localeCompare(String(a[0])));
+  const hojaNotas = {name: 'Notas de crédito', filter: true, textCols: [2, 3], moneyCols: [10, 11, 14], rows: notasR, widths: [12, 38, 7, 8, 34, 12, 38, 15, 32, 8, 14, 14, 8, 12, 14]};
+
   const hojaCriterios = {name: 'Criterios', header: false, rows: [['Criterio', 'Valor'], ['Emisor', `${em.rfc} · ${em.nombre}`], ['Fecha de corte', corte], ['Facturas incluidas', opc.descripcion || 'Facturas PPD'], ['Generado', nowLocal().replace('T', ' ')],
-    ['Rangos', 'Días vencidos contados desde la fecha de vencimiento: ' + CXC_RANGOS.join(', ')], ['Conceptos', 'Se leen del XML timbrado de cada factura; si el XML no se puede leer, de la captura en Folia (columna Fuente).']], headRows: [0], widths: [22, 90]};
-  return [hojaResumen, hojaClientes, hojaFacturas, hojaConceptos, hojaPagos, hojaCriterios];
+    ['Rangos', 'Días vencidos contados desde la fecha de vencimiento: ' + CXC_RANGOS.join(', ')], ['Notas de crédito', 'Egresos vigentes con CfdiRelacionados 01, 03 o 07 hacia la factura. Si una nota relaciona varias facturas se reparte en orden hasta cubrir el saldo de cada una. Las fechadas después del corte no restan.'], ['Conceptos', 'Se leen del XML timbrado de cada factura; si el XML no se puede leer, de la captura en Folia (columna Fuente).']], headRows: [0], widths: [22, 90]};
+  return [hojaResumen, hojaClientes, hojaFacturas, hojaConceptos, hojaPagos, hojaNotas, hojaCriterios];
 }
 
 /* ---- Libro de comprobantes con todos los encabezados (vista Comprobantes) ---- */
@@ -211,7 +225,7 @@ VIEWS.pagos = () => {
   const h = _pagosCxc(), em = EM(); if (!em) return h;
   const O = S.cxcOpc, corte = O.corte || hoyISO();
   const panel = `<section class="block cxcrep"><div class="bh"><h2>Reporte de cuentas por cobrar</h2></div>
-    <p class="muted small">Excel con resumen (saldo, % vencido, DSO, concentración), antigüedad por cliente en rangos de 30 días según la fecha de vencimiento, detalle por factura con todos los encabezados del CFDI, conceptos de cada factura y pagos recibidos.</p>
+    <p class="muted small">Excel con resumen (saldo, % vencido, DSO, concentración), antigüedad por cliente en rangos de 30 días según la fecha de vencimiento, detalle por factura con todos los encabezados del CFDI, conceptos de cada factura, pagos recibidos y notas de crédito aplicadas.</p>
     <div class="grid3">
       ${F('Fecha de corte', `<input id="cxc_corte" type="date" data-cxc="corte" value="${esc(corte)}" max="${esc(hoyISO())}">`)}
       ${F('Facturas', `<select id="cxc_alc" data-cxc="alcance">${opts([['vista', 'Las que muestra la tabla (con tus filtros)'], ['pend', 'Todas las que tienen saldo'], ['todas', 'Todas las PPD, incluso pagadas']], O.alcance, false)}</select>`)}

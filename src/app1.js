@@ -450,8 +450,18 @@ async function emitirDraft(d, o = {}) {
     const ex = S.clientes.find(c => c.rfc === d.receptor.rfc.toUpperCase());
     await saveRec('cliente', Object.assign(ex || {}, {rfc: d.receptor.rfc.toUpperCase(), nombre: d.receptor.nombre.toUpperCase(), regimen: d.receptor.regimen, cp: d.receptor.cp, uso: d.receptor.uso, preset: d.preset}));
   }
-  if (d.relacion.tipo === '01' || d.relacion.tipo === '03' || d.relacion.tipo === '07') {
-    for (const u of d.relacion.uuids.split(/[\s,]+/).filter(Boolean)) { const f = S.cfdis.find(c => c.uuid === u.toUpperCase()); if (f && f.metodo === 'PPD' && f.saldo > 0) { f.saldo = r2(Math.max(0, f.saldo - k.total)); f.notas = (f.notas || []).concat([{uuid, monto: k.total}]); await saveRec('cfdi', f); } }
+  // Nota de crédito (01), devolución (03) o anticipo (07): resta su total del saldo de las facturas relacionadas.
+  // Si relaciona varias, se reparte en orden hasta cubrir el saldo de cada una (antes se restaba el total completo a cada factura).
+  if (d.tipo === 'E' && ['01', '03', '07'].includes(d.relacion.tipo)) {
+    const us = [...new Set(d.relacion.uuids.split(/[\s,|]+/).filter(Boolean).map(u => u.toUpperCase()))];
+    const fs = us.map(u => S.cfdis.find(c => c.uuid === u && c.emisorId === em.id && c.tipo === 'I' && c.metodo === 'PPD' && c.estado !== 'Cancelado')).filter(Boolean);
+    let resto = k.total;
+    for (const f of fs) {
+      if (resto <= 0.009 || !(f.saldo > 0.009)) continue;
+      const enF = typeof aMoneda === 'function' ? aMoneda(resto, rec, f) : resto, monto = fs.length === 1 ? enF : r2(Math.min(enF, f.saldo));
+      f.saldo = r2(Math.max(0, f.saldo - monto)); f.notas = (f.notas || []).concat([{uuid, monto}]); await saveRec('cfdi', f);
+      resto = r2(resto - (typeof aMoneda === 'function' ? aMoneda(monto, f, rec) : monto));
+    }
   }
   return rec;
 }

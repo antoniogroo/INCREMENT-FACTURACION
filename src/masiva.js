@@ -360,16 +360,16 @@ async function emitirLote(onProg) {
 /* ---- Importador de XML externos (facturas PPD y sus complementos de pago) ---- */
 function viewXml() {
   const X = S.mas.xi, em = EM();
-  const inv = X.items.filter(i => i.kind === 'I'), pays = X.items.filter(i => i.kind === 'P');
+  const inv = X.items.filter(i => i.kind === 'I'), pays = X.items.filter(i => i.kind === 'P'), ncs = X.items.filter(i => i.kind === 'E');
   return `<section class="card"><h2><span class="n">1</span>Sube los XML</h2>
-  <p class="muted small">Facturas PPD emitidas por ${esc(em.rfc)} en otro sistema o en el portal del SAT. Si también subes sus complementos de pago, reconstruimos el saldo insoluto y la última parcialidad.</p>
-  <label class="drop" id="dzxml" for="xmlfiles"><b>Arrastra aquí tus archivos .xml</b><span>Puedes soltar muchos a la vez, incluidos complementos de pago.</span><input type="file" id="xmlfiles" accept=".xml" multiple data-a2="xmlFiles" hidden></label>
+  <p class="muted small">Facturas PPD emitidas por ${esc(em.rfc)} en otro sistema o en el portal del SAT. Si también subes sus complementos de pago y notas de crédito (relación 01, 03 o 07), reconstruimos el saldo insoluto: cada nota resta del saldo de la factura que relaciona.</p>
+  <label class="drop" id="dzxml" for="xmlfiles"><b>Arrastra aquí tus archivos .xml</b><span>Puedes soltar muchos a la vez, incluidos complementos de pago y notas de crédito.</span><input type="file" id="xmlfiles" accept=".xml" multiple data-a2="xmlFiles" hidden></label>
   <div class="row wrap"><button class="btn ghost sm" data-a="xmlEjemplo">Cargar XML de ejemplo</button><button class="btn sm" data-a="simXml">Simular carga masiva de XMLs (50 archivos)</button>${X.items.length ? '<button class="btn ghost sm" data-a="xmlLimpiar">Quitar todos</button>' : ''}</div></section>
   ${X.items.length ? `<section class="card"><h2><span class="n">2</span>Revisa antes de importar</h2>
   <div class="tw"><table><thead><tr><th></th><th>Archivo</th><th>Tipo</th><th>Folio</th><th>Receptor</th><th class="n">Total</th><th>Pagos detectados</th><th class="n">Saldo insoluto</th><th>Estado</th></tr></thead><tbody>
-  ${inv.concat(pays).concat(X.items.filter(i => !['I', 'P'].includes(i.kind))).map(i => `<tr><td>${i.kind === 'I' && i.ok ? `<input type="checkbox" data-xinc="${i.id}" ${i.include ? 'checked' : ''} aria-label="Importar ${esc(i.name)}">` : ''}</td><td class="small">${esc(i.name)}</td><td>${i.kind === 'I' ? 'Factura PPD' : i.kind === 'P' ? 'Complemento de pago' : esc(i.kind || '—')}</td><td class="mono small">${esc(i.folio || '')}<br>${esc((i.uuid || '').slice(0, 8))}</td><td class="small">${esc(i.receptor || '')}</td><td class="n">${i.total !== undefined ? money(i.total, i.moneda) : ''}</td><td class="small">${i.kind === 'I' ? (i.pagos.length ? i.pagos.map(p => `Parc. ${p.parc}: ${money(p.monto)}`).join('<br>') : 'Ninguno') : i.kind === 'P' ? esc(i.det || '') : ''}</td><td class="n">${i.kind === 'I' && i.ok ? `<input class="mono num" data-xsaldo="${i.id}" value="${f2(i.saldo)}" aria-label="Saldo insoluto">` : ''}</td><td>${i.ok ? chip(i.kind === 'P' ? 'Se aplicará' : i.warn ? 'Lista con aviso' : 'Lista', i.warn ? 'warn' : 'ok') : chip(i.msg || 'Omitida', i.kind === 'I' || i.kind === 'P' ? 'bad' : '')}${i.sat ? '<br>' + satMini(i.sat) : ''}${i.reg ? '<br><small class="muted">Folio registrado</small>' : ''}</td></tr>`).join('')}
+  ${inv.concat(pays).concat(ncs).concat(X.items.filter(i => !['I', 'P', 'E'].includes(i.kind))).map(i => `<tr><td>${i.kind === 'I' && i.ok ? `<input type="checkbox" data-xinc="${i.id}" ${i.include ? 'checked' : ''} aria-label="Importar ${esc(i.name)}">` : ''}</td><td class="small">${esc(i.name)}</td><td>${i.kind === 'I' ? 'Factura PPD' : i.kind === 'P' ? 'Complemento de pago' : i.kind === 'E' ? 'Nota de crédito' : esc(i.kind || '—')}</td><td class="mono small">${esc(i.folio || '')}<br>${esc((i.uuid || '').slice(0, 8))}</td><td class="small">${esc(i.receptor || '')}</td><td class="n">${i.total !== undefined ? money(i.total, i.moneda) : ''}</td><td class="small">${i.kind === 'I' ? (i.pagos.length || (i.notasLote || []).length ? i.pagos.map(p => `Parc. ${p.parc}: ${money(p.monto)}`).concat((i.notasLote || []).map(n => `Nota de crédito ${esc(n.folio)}: ${money(n.monto)}`)).join('<br>') : 'Ninguno') : i.kind === 'P' || i.kind === 'E' ? esc(i.det || '') : ''}</td><td class="n">${i.kind === 'I' && i.ok ? `<input class="mono num" data-xsaldo="${i.id}" value="${f2(i.saldo)}" aria-label="Saldo insoluto">` : ''}</td><td>${i.ok ? chip(i.kind === 'P' || (i.kind === 'E' && !i.warn) ? 'Se aplicará' : i.warn ? 'Lista con aviso' : 'Lista', i.warn ? 'warn' : 'ok') : chip(i.msg || 'Omitida', ['I', 'P', 'E'].includes(i.kind) ? 'bad' : '')}${i.sat ? '<br>' + satMini(i.sat) : ''}${i.reg ? '<br><small class="muted">Folio registrado</small>' : ''}</td></tr>`).join('')}
   </tbody></table></div>
-  <footer class="mf"><button class="btn" data-a="xmlImport" ${inv.some(i => i.ok && i.include) || pays.some(p => p.ok) ? '' : 'disabled'}>Importar ${inv.filter(i => i.ok && i.include).length} facturas</button></footer></section>` : ''}`;
+  <footer class="mf"><button class="btn" data-a="xmlImport" ${inv.some(i => i.ok && i.include) || pays.some(p => p.ok) || ncs.some(e => e.ok) ? '' : 'disabled'}>Importar ${inv.filter(i => i.ok && i.include).length} facturas${ncs.some(e => e.ok) ? ` y ${ncs.filter(e => e.ok).length} notas de crédito` : ''}</button></footer></section>` : ''}`;
 }
 async function xmlProcess(files) {
   const em = EM(), X = S.mas.xi;
@@ -383,6 +383,11 @@ async function xmlProcess(files) {
       else if (m.emisor.rfc !== em.rfc) { it.ok = false; it.msg = `Es de ${m.emisor.rfc}`; }
       else if (m.tipo === 'I') { it.total = m.total; if (m.metodoPago !== 'PPD') { it.ok = false; it.msg = 'Es PUE'; } else if (S.cfdis.some(c => c.uuid === it.uuid)) { it.ok = false; it.msg = 'Ya existe'; } else it.ok = true; }
       else if (m.tipo === 'P') { const n = m.pagos ? m.pagos.pagos.reduce((a, p) => a + p.doctos.length, 0) : 0; it.det = `${n} documento(s) · ${money(m.pagos ? num(m.pagos.totales.MontoTotalPagos) : 0)}`; it.ok = !S.cfdis.some(c => c.uuid === it.uuid); if (!it.ok) it.msg = 'Ya existe'; }
+      else if (m.tipo === 'E') {
+        // Nota de crédito, devolución o aplicación de anticipo: se importa para que reste del saldo de sus facturas
+        it.total = m.total; it.rel = [...new Set((m.relacionados || []).filter(r => ['01', '03', '07'].includes(r.tipo)).flatMap(r => r.uuids.map(u => String(u).toUpperCase())))];
+        if (!it.rel.length) { it.ok = false; it.msg = 'Sin factura relacionada'; } else if (S.cfdis.some(c => c.uuid === it.uuid)) { it.ok = false; it.msg = 'Ya existe'; } else it.ok = true;
+      }
       else { it.ok = false; it.msg = 'No es PPD'; }
     } catch (e) { it.ok = false; it.kind = 'Error'; it.msg = e.message; }
     if (!X.items.some(x => x.uuid && x.uuid === it.uuid)) X.items.push(it);
@@ -392,17 +397,33 @@ async function xmlProcess(files) {
 function xmlRecalc() {
   const X = S.mas.xi, pagos = {};
   X.items.filter(i => i.kind === 'P' && i.m && i.m.pagos).forEach(p => p.m.pagos.pagos.forEach(pg => pg.doctos.forEach(d => { const u = String(d.IdDocumento).toUpperCase(); (pagos[u] = pagos[u] || []).push({uuid: p.uuid, monto: num(d.ImpPagado), parc: num(d.NumParcialidad), saldo: num(d.ImpSaldoInsoluto), fecha: pg.FechaPago}); })));
-  X.items.filter(i => i.kind === 'I').forEach(i => { i.pagos = (pagos[i.uuid] || []).sort((a, b) => a.parc - b.parc); if (!i.saldoManual) i.saldo = i.pagos.length ? i.pagos[i.pagos.length - 1].saldo : i.total; });
+  X.items.filter(i => i.kind === 'I').forEach(i => { i.pagos = (pagos[i.uuid] || []).sort((a, b) => a.parc - b.parc); i.notasLote = []; if (!i.saldoManual) i.saldo = i.pagos.length ? i.pagos[i.pagos.length - 1].saldo : i.total; });
+  // Notas de crédito: restan del saldo de las facturas que relacionan (del lote o ya registradas en Folia)
+  const em = EM();
+  X.items.filter(i => i.kind === 'E' && i.ok).forEach(e => {
+    let resto = num(e.total); const dest = [];
+    e.rel.forEach(u => {
+      const inv = X.items.find(i => i.kind === 'I' && i.ok && i.include && i.uuid === u), ex = !inv && S.cfdis.find(c => c.uuid === u && c.emisorId === em.id && c.tipo === 'I');
+      if (inv) {
+        const monto = e.rel.length === 1 ? resto : r2(Math.max(0, Math.min(resto, num(inv.saldo))));
+        if (!inv.saldoManual) inv.saldo = r2(Math.max(0, num(inv.saldo) - monto));
+        inv.notasLote.push({folio: e.folio, monto}); resto = r2(resto - monto); dest.push(inv.folio || inv.uuid.slice(0, 8));
+      } else if (ex) dest.push(((ex.serie || '') + (ex.folio || '')) || u.slice(0, 8));
+    });
+    e.warn = !dest.length;
+    e.det = dest.length ? `${money(e.total, e.moneda)} · se aplica a ${dest.join(', ')}` : `${money(e.total, e.moneda)} · su factura aún no está en Folia; se aplicará cuando la importes`;
+  });
 }
+const relacionDeModelo = m => { const r = (m.relacionados || []).find(r => ['01', '03', '07'].includes(r.tipo)) || (m.relacionados || [])[0]; return r ? {tipo: r.tipo, uuids: r.uuids.map(u => String(u).toUpperCase()).join(' ')} : {tipo: '', uuids: ''}; };
 function recFromModel(m, xml, extra = {}) {
-  const em = EM(), d = newDraft('I');
+  const em = EM(), d = newDraft(m.tipo === 'E' ? 'E' : 'I');
   Object.assign(d, {serie: m.serie, folio: m.folio, moneda: m.moneda, tipoCambio: m.tipoCambio, formaPago: m.formaPago, metodoPago: m.metodoPago, exportacion: m.exportacion || '01', lugarExp: m.lugar, condiciones: m.condiciones, preset: 'normal'});
   Object.assign(d.receptor, {rfc: m.receptor.rfc, nombre: m.receptor.nombre, regimen: m.receptor.regimen, cp: m.receptor.cp, uso: m.receptor.uso, residencia: m.receptor.residencia, numRegId: m.receptor.numRegId});
   d.conceptos = m.conceptos.map(c => { const iv = c.tras.find(t => t.imp === '002'), ie = c.tras.find(t => t.imp === '003'); return Object.assign(newConcepto(), {clave: c.clave, unidad: c.claveUnidad, cantidad: c.cantidad, descripcion: c.desc, noIdent: c.noIdent, vu: c.vu, descuento: c.descuento ? String(c.descuento) : '', objeto: c.objeto || '02', iva: iv ? (iv.factor === 'Exento' ? 'Exento' : iv.tasa) : '', retIsr: (c.ret.find(t => t.imp === '001') || {}).tasa || '', retIva: (c.ret.find(t => t.imp === '002') || {}).tasa || '', iepsCat: ie ? 'otro' : '', iepsFactor: ie ? ie.factor : '', iepsValor: ie ? ie.tasa : ''}); });
   const T = {}, Rt = {};
   m.conceptos.forEach(c => { c.tras.forEach(t => { const k = t.imp + '|' + t.factor + '|' + t.tasa; T[k] = T[k] || {imp: t.imp, factor: t.factor, tasa: t.tasa, base: 0, importe: 0}; T[k].base += t.base; T[k].importe += t.importe; }); c.ret.forEach(t => { Rt[t.imp] = Rt[t.imp] || {imp: t.imp, tasa: t.tasa, base: 0, importe: 0}; Rt[t.imp].base += t.base; Rt[t.imp].importe += t.importe; }); });
   return Object.assign({emisorId: em.id, tipo: m.tipo, serie: m.serie, folio: m.folio, fecha: m.fecha, uuid: String(m.tfd.UUID).toUpperCase(), estado: 'Vigente', receptor: {...m.receptor}, moneda: m.moneda, tc: num(m.tipoCambio) || 1, total: m.total, subtotal: m.subtotal, metodo: m.metodoPago, forma: m.formaPago, cp: !!m.cp, saldo: 0, pagos: [],
-    imp: {tras: Object.values(T).map(t => ({...t, base: r2(t.base), importe: r2(t.importe)})), ret: Object.values(Rt).map(t => ({...t, base: r2(t.base), importe: r2(t.importe)})), total: m.total}, relacion: {tipo: '', uuids: ''}, draft: d, xml, externo: true}, extra);
+    imp: {tras: Object.values(T).map(t => ({...t, base: r2(t.base), importe: r2(t.importe)})), ret: Object.values(Rt).map(t => ({...t, base: r2(t.base), importe: r2(t.importe)})), total: m.total}, relacion: relacionDeModelo(m), draft: d, xml, externo: true}, extra);
 }
 function xmlEjemplos() {
   const em = EM(), mk = (serie, folio, rec, conceptos, fecha) => {
@@ -443,7 +464,9 @@ async function xmlImportar() {
     }
     await saveRec('cfdi', {emisorId: em.id, tipo: 'P', serie: m.serie, folio: m.folio, fecha: m.fecha, uuid: p.uuid, estado: 'Vigente', receptor: {...m.receptor}, moneda: m.pagos.pagos[0] ? m.pagos.pagos[0].MonedaP : 'MXN', total: 0, montoPago: num(m.pagos.totales.MontoTotalPagos), pagosDe, xml: p.xml, externo: true, sat: p.sat || null}); np++;
   }
-  X.items = []; return {ni, np};
+  let ne = 0;
+  for (const e of X.items.filter(i => i.kind === 'E' && i.ok)) { await saveRec('cfdi', recFromModel(e.m, e.xml, {sat: e.sat || null, saldo: 0, pagos: []})); ne++; }
+  X.items = []; return {ni, np, ne};
 }
 
 VIEWS.masiva = () => {
