@@ -62,7 +62,7 @@ Object.assign(A, {
   },
   xmlEjemplo: async () => { await xmlProcess(xmlEjemplos()); render(); },
   xmlLimpiar: () => { S.mas.xi.items = []; render(); },
-  xmlImport: async el => { el.disabled = true; const r = await xmlImportar(); render(); toast(`Importamos ${r.ni} facturas PPD${r.np ? ` y ${r.np} complementos de pago` : ''}. Ya puedes registrarles pagos o notas de crédito.`, 'ok'); },
+  xmlImport: async el => { el.disabled = true; const r = await xmlImportar(); render(); toast(`Importamos ${r.ni} facturas PPD${r.np ? `, ${r.np} complementos de pago` : ''}${r.ne ? ` y ${r.ne} notas de crédito (ya restadas del saldo de sus facturas)` : ''}. Ya puedes registrarles pagos o notas de crédito.`, 'ok'); },
   pdfPal: el => { const E = pdfEdit(); E.st.primary = el.dataset.p; E.st.secondary = el.dataset.s; E.dirty = true; render(); },
   pdfQuitar: el => { const E = pdfEdit(); delete E.imgs[el.dataset.slot]; E.dirty = true; render(); },
   pdfDemo: () => { const E = pdfEdit(); E.imgs.logo = muestraImg('logo'); E.imgs.stamp = muestraImg('stamp'); const c = E.st.card || (E.st.card = {}); if (!c.direccion) Object.assign(c, {direccion: 'Av. Constitución 400 Pte., Centro, Monterrey, N.L.', telefono: '81 8000 0000', email: 'facturacion@empresa.mx', web: 'www.empresa.mx', leyenda: 'Gracias por su preferencia'}); E.dirty = true; render(); },
@@ -118,7 +118,7 @@ document.addEventListener('change', e => {
     s.fields.forEach(f => { const c = [f.k, ...f.al].map(normH); const h = t.headers.find(h => !used.has(h) && c.includes(normH(h))); if (h) { cols[f.k] = h; used.add(h); } });
     S.mas.map[sec] = {sheet: ti, cols, fixed: {}}; render(); }
   else if (el.dataset.mapcol) { const [sec, k] = el.dataset.mapcol.split('|'); S.mas.map[sec].cols[k] = el.value; render(); }
-  else if (el.dataset.xinc) { const it = S.mas.xi.items.find(x => x.id === el.dataset.xinc); if (it) it.include = el.checked; render(); }
+  else if (el.dataset.xinc) { const it = S.mas.xi.items.find(x => x.id === el.dataset.xinc); if (it) it.include = el.checked; xmlRecalc(); render(); }
 });
 document.addEventListener('keydown', e => {
   const mod = e.ctrlKey || e.metaKey;
