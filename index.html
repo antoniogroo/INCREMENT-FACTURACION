@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-O/CxrLOQ6g1HvLiGRYwSS2xokaV6vGE+vrj/n7H0hZM='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob: https://www.facturapi.io; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-WwRvd+98h2o1SpYgDUWmerO9X2EFfpRmEYdo8zhN5Ko='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://router.project-osrm.org ; worker-src 'self' blob:; frame-src 'self' blob: https://www.facturapi.io; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Facturación CFDI 4.0: ingresos, egresos, traslados, Carta Porte 3.1, complemento de pagos 2.0 y retenciones.">
@@ -2588,7 +2588,7 @@ function paletteItems() {
   S.clientes.forEach(c => it.push({g: 'Cliente', t: `${c.rfc} · ${c.nombre}`, run: () => { if (!['factura', 'cartaporte'].includes(S.view)) go('factura'); A2.pickCliente({value: c.id}); toast('Receptor: ' + c.nombre); }}));
   S.emisores.forEach(e => it.push({g: 'Emisor', t: `${e.rfc} · ${e.nombre}`, run: () => A2.switchEm({value: e.id})}));
   S.productos.forEach(p => it.push({g: 'Producto', t: `${p.clave} · ${p.descripcion}`, run: () => { if (!['factura', 'cartaporte'].includes(S.view)) go('factura'); A2.addProducto({value: p.id}); }}));
-  [['Nueva factura PUE', () => go('factura')], ['Nueva factura PPD (a crédito)', () => { go('factura'); S.draft.metodoPago = 'PPD'; S.draft.formaPago = '99'; render(); }], ['Nueva Carta Porte', () => go('cartaporte')], ['Registrar un pago', () => go('pagos')], ['Constancia de retenciones', () => go('retenciones')], ['Carga masiva desde Excel', () => { S.mas.tab = 'carga'; go('masiva'); }], ['Importar XML de facturas PPD', () => { S.mas.tab = 'xml'; go('masiva'); }], ['Traducir un error del PAC', () => openTraductor('')]].forEach(([t, run]) => it.push({g: 'Acción', t, run}));
+  [['Nueva factura PUE', () => go('factura')], ['Nueva factura PPD (a crédito)', () => { go('factura'); S.draft.metodoPago = 'PPD'; S.draft.formaPago = '99'; render(); }], ['Nueva Carta Porte', () => go('cartaporte')], ['Registrar un pago', () => go('pagos')], ['Constancia de retenciones', () => go('retenciones')], ['Carga masiva desde Excel', () => { S.mas.tab = 'carga'; go('masiva'); }], ['Importar XML de comprobantes', () => { S.mas.tab = 'xml'; go('masiva'); }], ['Traducir un error del PAC', () => openTraductor('')]].forEach(([t, run]) => it.push({g: 'Acción', t, run}));
   NAV.forEach(([k, t]) => it.push({g: 'Ir a', t, run: () => go(k)}));
   return it;
 }
@@ -3219,7 +3219,7 @@ function sampleTables(key, erp) {
   if (key === 'ie') { ej.docs.push(['F-1004', 'I', '', 'CACX7605101P8', 'XOCHILT CASAS CHAVEZ', '601', '36257', 'G03', 'PUE', '03', 'MXN', '', '', '', '80101504', 'E48', 'Asesoría fiscal mensual', 1, 5000, '', 'normal', '', 5800, '']); ej.docs.push(['F-1005', 'I', '', 'URE180429TM6', '', '', '', '', 'PUE', '03', 'MXN', '', '', '', '84111502', 'E48', 'Contabilidad financiera octubre', 1, 12000, '', 'normal', '', 13920.30, '']); }
   if (key === 'rep') {
     const pend = pendientes();
-    if (!pend.length) { ej.pagos = [['PAG-01', '2026-10-21T12:30', '03', 'MXN', '', 'XIA190128J61', 'AAAAAAAA-0000-4000-8000-000000000000', 1000, '']]; toast('No tienes facturas PPD con saldo. Importa los XML de ejemplo en “Importar XML PPD” para probar este layout.', 'warn'); }
+    if (!pend.length) { ej.pagos = [['PAG-01', '2026-10-21T12:30', '03', 'MXN', '', 'XIA190128J61', 'AAAAAAAA-0000-4000-8000-000000000000', 1000, '']]; toast('No tienes facturas PPD con saldo. Importa los XML de ejemplo en “Importar XML” para probar este layout.', 'warn'); }
     else { const a = pend[0], b = pend[1]; ej.pagos = [['PAG-01', nowLocal().slice(0, 10) + 'T10:15', '03', a.moneda, '', a.receptor.rfc, a.uuid, r2(Math.min(a.saldo, 10000)), 'SPEI 0981234']]; if (b) ej.pagos.push(['PAG-02', nowLocal().slice(0, 10) + 'T11:40', '28', b.moneda, '', b.receptor.rfc, b.uuid, b.saldo, 'TDD 4421']); ej.pagos.push(['PAG-03', nowLocal().slice(0, 10) + 'T12:00', '03', 'MXN', '', a.receptor.rfc, '0F4E1C2A-1B3D-4E5F-8A9B-112233445566', 1500, '']); }
   }
   if (key === 'cp') { ej.viajes.forEach(v => { if (v[1] === 'T') v[2] = ''; }); ej.ubic[0][2] = em.rfc; ej.ubic[0][3] = em.nombre; ej.ubic[3][8] = ''; ej.ubic[2][10] = 'Querétaro'; ej.ubic[2][11] = 'El Marqués'; }
@@ -3290,7 +3290,7 @@ function dryREP() {
     rs.forEach(r => {
       const u = String(r.UUID_Factura_PPD || '').trim().toUpperCase(), inv = S.cfdis.find(c => c.uuid === u && c.emisorId === em.id);
       let imp = r2(num(r.Importe_Pagado));
-      if (!inv) return addErr(errs, `No encontramos la factura PPD ${u.slice(0, 8)}… en tu base. Si se emitió en otro sistema, súbela en “Importar XML PPD”.`, 'pagos', r, 'UUID_Factura_PPD', 'irXml', 'UUID_NO_ENCONTRADO');
+      if (!inv) return addErr(errs, `No encontramos la factura PPD ${u.slice(0, 8)}… en tu base. Si se emitió en otro sistema, súbela en “Importar XML”.`, 'pagos', r, 'UUID_Factura_PPD', 'irXml', 'UUID_NO_ENCONTRADO');
       if (inv.tipo !== 'I' || inv.metodo !== 'PPD') return addErr(errs, `La factura ${inv.serie}${inv.folio} no es PPD: no lleva complemento de pago.`, 'pagos', r, 'UUID_Factura_PPD');
       if (inv.estado === 'Cancelado') return addErr(errs, `La factura ${inv.serie}${inv.folio} está cancelada.`, 'pagos', r, 'UUID_Factura_PPD');
       if (rfc && inv.receptor.rfc !== rfc) addErr(errs, `La factura ${inv.serie}${inv.folio} es de ${inv.receptor.rfc}, no de ${rfc}.`, 'pagos', r, 'RFC_Receptor');
@@ -3410,7 +3410,7 @@ function reviewHTML() {
   <div class="tw lotewrap"><table class="lote"><thead><tr><th>Estado</th><th>Documento</th>${sec.fields.map(f => `<th>${f.k}</th>`).join('')}</tr></thead><tbody>
   ${shown.map(r => { const di = R.rowDoc.get(sec.k + '|' + r._i), doc = R.docs[di]; const ok = doc && doc.ok;
     let tr = `<tr class="${ok ? 'rok' : 'rbad'}"><td>${ok ? (doc.warns.length ? chip('Lista · ajustada', 'warn') : chip('Lista', 'ok')) : chip('Error', 'bad')}</td><td class="mono small">${esc(doc ? doc.key : '')}</td>${sec.fields.map(f => `<td><input id="mc_${sec.k}_${r._i}_${f.k}" class="cell${R.cell.has(`${sec.k}|${r._i}|${f.k}`) ? ' bad' : R.wcell && R.wcell.has(`${sec.k}|${r._i}|${f.k}`) ? ' warn' : ''}" data-mc="${sec.k}|${r._i}|${f.k}" value="${esc(r[f.k])}" aria-label="${f.k} fila ${r._i + 2}"></td>`).join('')}</tr>`;
-    if (doc && firstOf.has(r._i) && (doc.errs.length || doc.note || doc.warns.length)) tr += `<tr class="msg"><td colspan="${sec.fields.length + 2}">${doc.errs.map(e => `<span class="e">${esc(e.m)}${e.fix === 'netoLote' ? ` <button class="btn sm" data-a="netoLote" data-key="${esc(doc.key)}">Recalcular el valor unitario desde el total esperado</button>` : ''}${e.fix === 'geoFix' ? ` <button class="btn sm" data-a="geoFixLote" data-cell="${esc(e.cell)}">Autocorregir claves según Código Postal SAT</button>` : ''}${e.fix === 'folioLote' ? ` <button class="btn sm" data-a="folioLote" data-cell="${esc(e.cell)}">Reasignar al siguiente folio libre (${esc(folioLoteLabel(e.cell))})</button>` : ''}${e.fix === 'irXml' ? ' <button class="btn sm ghost" data-a="masTab" data-k="xml">Importar XML PPD</button>' : ''}</span>`).join('')}${doc.warns.map(w => `<span class="w">${esc(w.m)}</span>`).join('')}${doc.note ? `<span class="i">${esc(doc.note)}</span>` : ''}</td></tr>`;
+    if (doc && firstOf.has(r._i) && (doc.errs.length || doc.note || doc.warns.length)) tr += `<tr class="msg"><td colspan="${sec.fields.length + 2}">${doc.errs.map(e => `<span class="e">${esc(e.m)}${e.fix === 'netoLote' ? ` <button class="btn sm" data-a="netoLote" data-key="${esc(doc.key)}">Recalcular el valor unitario desde el total esperado</button>` : ''}${e.fix === 'geoFix' ? ` <button class="btn sm" data-a="geoFixLote" data-cell="${esc(e.cell)}">Autocorregir claves según Código Postal SAT</button>` : ''}${e.fix === 'folioLote' ? ` <button class="btn sm" data-a="folioLote" data-cell="${esc(e.cell)}">Reasignar al siguiente folio libre (${esc(folioLoteLabel(e.cell))})</button>` : ''}${e.fix === 'irXml' ? ' <button class="btn sm ghost" data-a="masTab" data-k="xml">Importar XML</button>' : ''}</span>`).join('')}${doc.warns.map(w => `<span class="w">${esc(w.m)}</span>`).join('')}${doc.note ? `<span class="i">${esc(doc.note)}</span>` : ''}</td></tr>`;
     return tr; }).join('') || `<tr><td colspan="${sec.fields.length + 2}" class="muted">Sin filas en este filtro.</td></tr>`}
   </tbody></table></div>${rows.length > 200 ? `<p class="muted small">Se muestran las primeras 200 de ${rows.length} filas.</p>` : ''}
   <footer class="mf"><button class="btn ghost" data-a="masStep" data-s="map">Volver al mapeo</button><button class="btn ghost" data-a="masStep" data-s="upload">Otro archivo</button><button class="btn" data-a="loteReview" ${nOk ? '' : 'disabled'}>Timbrar ${nOk} ${M.layout === 'rep' ? 'complementos' : M.layout === 'plat' ? 'constancias' : 'comprobantes'} listos</button></footer></section>`;
@@ -3437,19 +3437,30 @@ async function emitirLote(onProg) {
   runDry(); return {out, fails};
 }
 
-/* ---- Importador de XML externos (facturas PPD y sus complementos de pago) ---- */
+/* ---- Importador de XML externos: todo lo que Folia emite (ingresos PUE o PPD, egresos, traslados, pagos y retenciones) ---- */
+const xmlEsPPD = i => i.kind === 'I' && !!i.m && i.m.metodoPago === 'PPD';
+const xmlTipoTxt = i => {
+  const cp = i.m && i.m.cp ? ' con Carta Porte' : '';
+  if (i.kind === 'I') return (xmlEsPPD(i) ? 'Factura PPD' : 'Factura PUE') + cp;
+  if (i.kind === 'E') return (i.rel || []).length ? 'Nota de crédito' : 'Egreso';
+  if (i.kind === 'T') return 'Traslado' + cp;
+  if (i.kind === 'P') return 'Complemento de pago';
+  return i.kind || '—';
+};
 function viewXml() {
-  const X = S.mas.xi, em = EM();
-  const inv = X.items.filter(i => i.kind === 'I'), pays = X.items.filter(i => i.kind === 'P'), ncs = X.items.filter(i => i.kind === 'E');
+  const X = S.mas.xi, em = EM(), orden = {I: 0, T: 1, P: 2, E: 3, Retenciones: 4};
+  const lista = X.items.slice().sort((a, b) => (orden[a.kind] ?? 9) - (orden[b.kind] ?? 9)), sel = X.items.filter(i => i.ok && i.include);
+  const det = i => i.kind === 'I' ? (xmlEsPPD(i) ? (i.pagos.length || (i.notasLote || []).length ? i.pagos.map(p => `Parc. ${p.parc}: ${money(p.monto)}`).concat((i.notasLote || []).map(n => `Nota de crédito ${esc(n.folio)}: ${money(n.monto)}`)).join('<br>') : 'Ninguno') : 'Pagada en una exhibición') : esc(i.det || '');
+  const estado = i => i.ok ? chip((i.kind === 'P' || (i.kind === 'E' && (i.rel || []).length)) && !i.warn ? 'Se aplicará' : i.warn ? 'Lista con aviso' : 'Lista', i.warn ? 'warn' : 'ok') : chip(i.msg || 'Omitida', i.kind && i.kind !== 'Error' ? 'bad' : '');
   return `<section class="card"><h2><span class="n">1</span>Sube los XML</h2>
-  <p class="muted small">Facturas PPD emitidas por ${esc(em.rfc)} en otro sistema o en el portal del SAT. Si también subes sus complementos de pago y notas de crédito (relación 01, 03 o 07), reconstruimos el saldo insoluto: cada nota resta del saldo de la factura que relaciona.</p>
-  <label class="drop" id="dzxml" for="xmlfiles"><b>Arrastra aquí tus archivos .xml</b><span>Puedes soltar muchos a la vez, incluidos complementos de pago y notas de crédito.</span><input type="file" id="xmlfiles" accept=".xml" multiple data-a2="xmlFiles" hidden></label>
+  <p class="muted small">Comprobantes emitidos por ${esc(em.rfc)} en otro sistema o en el portal del SAT: facturas PUE o PPD (con o sin Carta Porte), notas de crédito y otros egresos, traslados, complementos de pago y constancias de retenciones. Si subes facturas PPD junto con sus complementos de pago y notas de crédito (relación 01, 03 o 07), reconstruimos su saldo insoluto.</p>
+  <label class="drop" id="dzxml" for="xmlfiles"><b>Arrastra aquí tus archivos .xml</b><span>Puedes soltar muchos a la vez y de cualquier tipo.</span><input type="file" id="xmlfiles" accept=".xml" multiple data-a2="xmlFiles" hidden></label>
   <div class="row wrap"><button class="btn ghost sm" data-a="xmlEjemplo">Cargar XML de ejemplo</button><button class="btn sm" data-a="simXml">Simular carga masiva de XMLs (50 archivos)</button>${X.items.length ? '<button class="btn ghost sm" data-a="xmlLimpiar">Quitar todos</button>' : ''}</div></section>
   ${X.items.length ? `<section class="card"><h2><span class="n">2</span>Revisa antes de importar</h2>
-  <div class="tw"><table><thead><tr><th></th><th>Archivo</th><th>Tipo</th><th>Folio</th><th>Receptor</th><th class="n">Total</th><th>Pagos detectados</th><th class="n">Saldo insoluto</th><th>Estado</th></tr></thead><tbody>
-  ${inv.concat(pays).concat(ncs).concat(X.items.filter(i => !['I', 'P', 'E'].includes(i.kind))).map(i => `<tr><td>${i.kind === 'I' && i.ok ? `<input type="checkbox" data-xinc="${i.id}" ${i.include ? 'checked' : ''} aria-label="Importar ${esc(i.name)}">` : ''}</td><td class="small">${esc(i.name)}</td><td>${i.kind === 'I' ? 'Factura PPD' : i.kind === 'P' ? 'Complemento de pago' : i.kind === 'E' ? 'Nota de crédito' : esc(i.kind || '—')}</td><td class="mono small">${esc(i.folio || '')}<br>${esc((i.uuid || '').slice(0, 8))}</td><td class="small">${esc(i.receptor || '')}</td><td class="n">${i.total !== undefined ? money(i.total, i.moneda) : ''}</td><td class="small">${i.kind === 'I' ? (i.pagos.length || (i.notasLote || []).length ? i.pagos.map(p => `Parc. ${p.parc}: ${money(p.monto)}`).concat((i.notasLote || []).map(n => `Nota de crédito ${esc(n.folio)}: ${money(n.monto)}`)).join('<br>') : 'Ninguno') : i.kind === 'P' || i.kind === 'E' ? esc(i.det || '') : ''}</td><td class="n">${i.kind === 'I' && i.ok ? `<input class="mono num" data-xsaldo="${i.id}" value="${f2(i.saldo)}" aria-label="Saldo insoluto">` : ''}</td><td>${i.ok ? chip(i.kind === 'P' || (i.kind === 'E' && !i.warn) ? 'Se aplicará' : i.warn ? 'Lista con aviso' : 'Lista', i.warn ? 'warn' : 'ok') : chip(i.msg || 'Omitida', ['I', 'P', 'E'].includes(i.kind) ? 'bad' : '')}${i.sat ? '<br>' + satMini(i.sat) : ''}${i.reg ? '<br><small class="muted">Folio registrado</small>' : ''}</td></tr>`).join('')}
+  <div class="tw"><table><thead><tr><th></th><th>Archivo</th><th>Tipo</th><th>Folio</th><th>Receptor</th><th class="n">Total</th><th>Pagos o detalle</th><th class="n">Saldo insoluto</th><th>Estado</th></tr></thead><tbody>
+  ${lista.map(i => `<tr><td>${i.ok ? `<input type="checkbox" data-xinc="${i.id}" ${i.include ? 'checked' : ''} aria-label="Importar ${esc(i.name)}">` : ''}</td><td class="small">${esc(i.name)}</td><td>${esc(xmlTipoTxt(i))}</td><td class="mono small">${esc(i.folio || '')}<br>${esc((i.uuid || '').slice(0, 8))}</td><td class="small">${esc(i.receptor || '')}</td><td class="n">${i.total !== undefined ? money(i.total, i.moneda) : ''}</td><td class="small">${det(i)}</td><td class="n">${xmlEsPPD(i) && i.ok ? `<input class="mono num" data-xsaldo="${i.id}" value="${f2(i.saldo)}" aria-label="Saldo insoluto">` : ''}</td><td>${estado(i)}${i.sat ? '<br>' + satMini(i.sat) : ''}${i.reg ? '<br><small class="muted">Folio registrado</small>' : ''}</td></tr>`).join('')}
   </tbody></table></div>
-  <footer class="mf"><button class="btn" data-a="xmlImport" ${inv.some(i => i.ok && i.include) || pays.some(p => p.ok) || ncs.some(e => e.ok) ? '' : 'disabled'}>Importar ${inv.filter(i => i.ok && i.include).length} facturas${ncs.some(e => e.ok) ? ` y ${ncs.filter(e => e.ok).length} notas de crédito` : ''}</button></footer></section>` : ''}`;
+  <footer class="mf"><button class="btn" data-a="xmlImport" ${sel.length ? '' : 'disabled'}>Importar ${sel.length} ${sel.length === 1 ? 'comprobante' : 'comprobantes'}</button></footer></section>` : ''}`;
 }
 async function xmlProcess(files) {
   const em = EM(), X = S.mas.xi;
@@ -3458,17 +3469,17 @@ async function xmlProcess(files) {
     try {
       const txt = typeof f.text === 'function' ? await f.text() : f.data; const m = modelCFDI(txt);
       it.xml = txt; it.m = m; it.kind = m.tipo; it.uuid = String((m.tfd || {}).UUID || '').toUpperCase(); it.folio = (m.serie || '') + (m.folio || ''); it.receptor = m.receptor ? `${m.receptor.rfc} · ${m.receptor.nombre || ''}` : ''; it.moneda = m.moneda;
-      if (m.kind === 'ret') { it.kind = 'Retenciones'; it.ok = false; it.msg = 'No aplica'; }
+      if (m.kind === 'ret') { it.kind = 'Retenciones'; it.ok = !S.cfdis.some(c => c.uuid === it.uuid); if (!it.ok) it.msg = 'Ya existe'; }
       else if (!it.uuid) { it.ok = false; it.msg = 'Sin timbre'; }
       else if (m.emisor.rfc !== em.rfc) { it.ok = false; it.msg = `Es de ${m.emisor.rfc}`; }
-      else if (m.tipo === 'I') { it.total = m.total; if (m.metodoPago !== 'PPD') { it.ok = false; it.msg = 'Es PUE'; } else if (S.cfdis.some(c => c.uuid === it.uuid)) { it.ok = false; it.msg = 'Ya existe'; } else it.ok = true; }
+      else if (m.tipo === 'I' || m.tipo === 'T') { it.total = m.total; if (S.cfdis.some(c => c.uuid === it.uuid)) { it.ok = false; it.msg = 'Ya existe'; } else it.ok = true; }
       else if (m.tipo === 'P') { const n = m.pagos ? m.pagos.pagos.reduce((a, p) => a + p.doctos.length, 0) : 0; it.det = `${n} documento(s) · ${money(m.pagos ? num(m.pagos.totales.MontoTotalPagos) : 0)}`; it.ok = !S.cfdis.some(c => c.uuid === it.uuid); if (!it.ok) it.msg = 'Ya existe'; }
       else if (m.tipo === 'E') {
         // Nota de crédito, devolución o aplicación de anticipo: se importa para que reste del saldo de sus facturas
         it.total = m.total; it.rel = [...new Set((m.relacionados || []).filter(r => ['01', '03', '07'].includes(r.tipo)).flatMap(r => r.uuids.map(u => String(u).toUpperCase())))];
-        if (!it.rel.length) { it.ok = false; it.msg = 'Sin factura relacionada'; } else if (S.cfdis.some(c => c.uuid === it.uuid)) { it.ok = false; it.msg = 'Ya existe'; } else it.ok = true;
+        if (S.cfdis.some(c => c.uuid === it.uuid)) { it.ok = false; it.msg = 'Ya existe'; } else it.ok = true;
       }
-      else { it.ok = false; it.msg = 'No es PPD'; }
+      else { it.ok = false; it.msg = 'Tipo no soportado'; }
     } catch (e) { it.ok = false; it.kind = 'Error'; it.msg = e.message; }
     if (!X.items.some(x => x.uuid && x.uuid === it.uuid)) X.items.push(it);
   }
@@ -3476,27 +3487,36 @@ async function xmlProcess(files) {
 }
 function xmlRecalc() {
   const X = S.mas.xi, pagos = {};
-  X.items.filter(i => i.kind === 'P' && i.m && i.m.pagos).forEach(p => p.m.pagos.pagos.forEach(pg => pg.doctos.forEach(d => { const u = String(d.IdDocumento).toUpperCase(); (pagos[u] = pagos[u] || []).push({uuid: p.uuid, monto: num(d.ImpPagado), parc: num(d.NumParcialidad), saldo: num(d.ImpSaldoInsoluto), fecha: pg.FechaPago}); })));
-  X.items.filter(i => i.kind === 'I').forEach(i => { i.pagos = (pagos[i.uuid] || []).sort((a, b) => a.parc - b.parc); i.notasLote = []; if (!i.saldoManual) i.saldo = i.pagos.length ? i.pagos[i.pagos.length - 1].saldo : i.total; });
-  // Notas de crédito: restan del saldo de las facturas que relacionan (del lote o ya registradas en Folia)
+  X.items.filter(i => i.kind === 'P' && i.ok && i.include && i.m && i.m.pagos).forEach(p => p.m.pagos.pagos.forEach(pg => pg.doctos.forEach(d => { const u = String(d.IdDocumento).toUpperCase(); (pagos[u] = pagos[u] || []).push({uuid: p.uuid, monto: num(d.ImpPagado), parc: num(d.NumParcialidad), saldo: num(d.ImpSaldoInsoluto), fecha: pg.FechaPago}); })));
+  X.items.filter(i => i.kind === 'I').forEach(i => {
+    i.notasLote = [];
+    if (!xmlEsPPD(i)) { i.pagos = []; i.saldo = 0; return; } // PUE: se pagó en una exhibición, no queda saldo
+    i.pagos = (pagos[i.uuid] || []).sort((a, b) => a.parc - b.parc); if (!i.saldoManual) i.saldo = i.pagos.length ? i.pagos[i.pagos.length - 1].saldo : i.total;
+  });
+  // Notas de crédito: restan del saldo de las facturas PPD que relacionan (del lote o ya registradas en Folia)
   const em = EM();
   X.items.filter(i => i.kind === 'E' && i.ok).forEach(e => {
+    const rel = e.rel || [];
+    if (!rel.length) { e.det = `${money(e.total, e.moneda)} · egreso sin factura relacionada`; return; }
     let resto = num(e.total); const dest = [];
-    e.rel.forEach(u => {
+    rel.forEach(u => {
       const inv = X.items.find(i => i.kind === 'I' && i.ok && i.include && i.uuid === u), ex = !inv && S.cfdis.find(c => c.uuid === u && c.emisorId === em.id && c.tipo === 'I');
-      if (inv) {
-        const monto = e.rel.length === 1 ? resto : r2(Math.max(0, Math.min(resto, num(inv.saldo))));
+      if (inv && xmlEsPPD(inv) && e.include) {
+        const monto = rel.length === 1 ? resto : r2(Math.max(0, Math.min(resto, num(inv.saldo))));
         if (!inv.saldoManual) inv.saldo = r2(Math.max(0, num(inv.saldo) - monto));
         inv.notasLote.push({folio: e.folio, monto}); resto = r2(resto - monto); dest.push(inv.folio || inv.uuid.slice(0, 8));
-      } else if (ex) dest.push(((ex.serie || '') + (ex.folio || '')) || u.slice(0, 8));
+      } else if (inv) dest.push(inv.folio || inv.uuid.slice(0, 8));
+      else if (ex) dest.push(((ex.serie || '') + (ex.folio || '')) || u.slice(0, 8));
     });
-    e.warn = !dest.length;
-    e.det = dest.length ? `${money(e.total, e.moneda)} · se aplica a ${dest.join(', ')}` : `${money(e.total, e.moneda)} · su factura aún no está en Folia; se aplicará cuando la importes`;
+    e.warn = !dest.length || (e.warns || []).length > 0;
+    e.det = dest.length ? `${money(e.total, e.moneda)} · relaciona ${dest.join(', ')}` : `${money(e.total, e.moneda)} · su factura aún no está en Folia; se aplicará cuando la importes`;
   });
+  X.items.filter(i => i.kind === 'T' && i.ok).forEach(t => { t.det = t.m && t.m.cp ? 'Traslado con Carta Porte' : 'Traslado de mercancías'; });
+  X.items.filter(i => i.kind === 'Retenciones' && i.ok).forEach(r => { const t = (r.m && r.m.totales) || {}; r.total = num(t.MontoTotOperacion); r.det = `Retenido ${money(num(t.MontoTotRet))}${r.m && r.m.cve ? ' · clave ' + esc(r.m.cve) : ''}`; });
 }
 const relacionDeModelo = m => { const r = (m.relacionados || []).find(r => ['01', '03', '07'].includes(r.tipo)) || (m.relacionados || [])[0]; return r ? {tipo: r.tipo, uuids: r.uuids.map(u => String(u).toUpperCase()).join(' ')} : {tipo: '', uuids: ''}; };
 function recFromModel(m, xml, extra = {}) {
-  const em = EM(), d = newDraft(m.tipo === 'E' ? 'E' : 'I');
+  const em = EM(), d = newDraft(['E', 'T'].includes(m.tipo) ? m.tipo : 'I');
   Object.assign(d, {serie: m.serie, folio: m.folio, moneda: m.moneda, tipoCambio: m.tipoCambio, formaPago: m.formaPago, metodoPago: m.metodoPago, exportacion: m.exportacion || '01', lugarExp: m.lugar, condiciones: m.condiciones, preset: 'normal'});
   Object.assign(d.receptor, {rfc: m.receptor.rfc, nombre: m.receptor.nombre, regimen: m.receptor.regimen, cp: m.receptor.cp, uso: m.receptor.uso, residencia: m.receptor.residencia, numRegId: m.receptor.numRegId});
   d.conceptos = m.conceptos.map(c => { const iv = c.tras.find(t => t.imp === '002'), ie = c.tras.find(t => t.imp === '003'); return Object.assign(newConcepto(), {clave: c.clave, unidad: c.claveUnidad, cantidad: c.cantidad, descripcion: c.desc, noIdent: c.noIdent, vu: c.vu, descuento: c.descuento ? String(c.descuento) : '', objeto: c.objeto || '02', iva: iv ? (iv.factor === 'Exento' ? 'Exento' : iv.tasa) : '', retIsr: (c.ret.find(t => t.imp === '001') || {}).tasa || '', retIva: (c.ret.find(t => t.imp === '002') || {}).tasa || '', iepsCat: ie ? 'otro' : '', iepsFactor: ie ? ie.factor : '', iepsValor: ie ? ie.tasa : ''}); });
@@ -3531,28 +3551,32 @@ function xmlEjemplos() {
   return [{name: 'EXT501_iluminadora.xml', data: a.xml}, {name: 'EXT502_kernel.xml', data: b.xml}, {name: 'EXT503_robotica.xml', data: c.xml}, {name: 'EXTP88_pago_parcial.xml', data: pxml}];
 }
 async function xmlImportar() {
-  const X = S.mas.xi, em = EM(); let ni = 0, np = 0; const byUuid = {};
-  for (const i of X.items.filter(i => i.kind === 'I' && i.ok && i.include)) {
-    const rec = recFromModel(i.m, i.xml, {sat: i.sat || null, saldo: r2(num(i.saldo)), pagos: i.pagos.map(p => ({uuid: p.uuid, monto: p.monto, parc: p.parc, saldo: p.saldo, fecha: p.fecha}))});
+  const X = S.mas.xi, em = EM(), sel = k => X.items.filter(i => i.kind === k && i.ok && i.include); let ni = 0, np = 0, ne = 0, nt = 0, nr = 0; const byUuid = {};
+  for (const i of sel('I')) {
+    const ppd = xmlEsPPD(i), rec = recFromModel(i.m, i.xml, {sat: i.sat || null, saldo: ppd ? r2(num(i.saldo)) : 0, pagos: ppd ? i.pagos.map(p => ({uuid: p.uuid, monto: p.monto, parc: p.parc, saldo: p.saldo, fecha: p.fecha})) : []});
     await saveRec('cfdi', rec); byUuid[rec.uuid] = rec; ni++;
   }
-  for (const p of X.items.filter(i => i.kind === 'P' && i.ok)) {
-    const m = p.m, pagosDe = [];
-    for (const pg of m.pagos.pagos) for (const d of pg.doctos) {
+  for (const t of sel('T')) { await saveRec('cfdi', recFromModel(t.m, t.xml, {sat: t.sat || null, saldo: 0, pagos: []})); nt++; }
+  for (const p of sel('P')) {
+    const m = p.m, pagosDe = [], lista = m.pagos ? m.pagos.pagos : [];
+    for (const pg of lista) for (const d of pg.doctos) {
       const u = String(d.IdDocumento).toUpperCase(), inv = byUuid[u] || S.cfdis.find(c => c.uuid === u && c.emisorId === em.id);
       if (inv) { pagosDe.push({id: inv.id, folio: (inv.serie || '') + (inv.folio || ''), monto: num(d.ImpPagado), parc: num(d.NumParcialidad)}); if (!byUuid[u] && !(inv.pagos || []).some(x => x.uuid === p.uuid)) { inv.pagos = (inv.pagos || []).concat([{uuid: p.uuid, monto: num(d.ImpPagado), parc: num(d.NumParcialidad), saldo: num(d.ImpSaldoInsoluto), fecha: pg.FechaPago}]); inv.saldo = num(d.ImpSaldoInsoluto); await saveRec('cfdi', inv); } }
     }
-    await saveRec('cfdi', {emisorId: em.id, tipo: 'P', serie: m.serie, folio: m.folio, fecha: m.fecha, uuid: p.uuid, estado: 'Vigente', receptor: {...m.receptor}, moneda: m.pagos.pagos[0] ? m.pagos.pagos[0].MonedaP : 'MXN', total: 0, montoPago: num(m.pagos.totales.MontoTotalPagos), pagosDe, xml: p.xml, externo: true, sat: p.sat || null}); np++;
+    await saveRec('cfdi', {emisorId: em.id, tipo: 'P', serie: m.serie, folio: m.folio, fecha: m.fecha, uuid: p.uuid, estado: 'Vigente', receptor: {...m.receptor}, moneda: lista[0] ? lista[0].MonedaP : 'MXN', total: 0, montoPago: num(m.pagos ? m.pagos.totales.MontoTotalPagos : 0), pagosDe, xml: p.xml, externo: true, sat: p.sat || null}); np++;
   }
-  let ne = 0;
-  for (const e of X.items.filter(i => i.kind === 'E' && i.ok)) { await saveRec('cfdi', recFromModel(e.m, e.xml, {sat: e.sat || null, saldo: 0, pagos: []})); ne++; }
-  X.items = []; return {ni, np, ne};
+  for (const e of sel('E')) { await saveRec('cfdi', recFromModel(e.m, e.xml, {sat: e.sat || null, saldo: 0, pagos: []})); ne++; }
+  for (const r of sel('Retenciones')) {
+    const m = r.m, t = m.totales || {}, pe = m.periodo || {};
+    await saveRec('cfdi', {emisorId: em.id, tipo: 'R', serie: '', folio: m.folio, fecha: m.fecha, uuid: r.uuid, estado: 'Vigente', receptor: {rfc: m.receptor.rfc, nombre: m.receptor.nombre, cp: m.receptor.cp, curp: m.receptor.curp}, moneda: 'MXN', total: 0, totalRet: num(t.MontoTotRet), cve: m.cve, periodo: `${pe.MesIni || ''}-${pe.MesFin || ''}/${pe.Ejercicio || ''}`, xml: r.xml, externo: true, sat: r.sat || null}); nr++;
+  }
+  X.items = []; return {ni, np, ne, nt, nr};
 }
 
 VIEWS.masiva = () => {
   const t = S.mas.tab;
   return `<header class="ph"><div><h1>Facturación masiva y plantillas Excel</h1><p class="hsub">Para despachos y áreas de facturación</p></div></header>
-  <div class="seg tabs">${[['plantillas', 'Plantillas Excel'], ['carga', 'Carga masiva'], ['xml', 'Importar XML PPD']].map(([k, n]) => `<button class="${t === k ? 'on' : ''}" data-a="masTab" data-k="${k}">${n}</button>`).join('')}</div>
+  <div class="seg tabs">${[['plantillas', 'Plantillas Excel'], ['carga', 'Carga masiva'], ['xml', 'Importar XML']].map(([k, n]) => `<button class="${t === k ? 'on' : ''}" data-a="masTab" data-k="${k}">${n}</button>`).join('')}</div>
   <div id="prog">${S.mas.prog && t !== 'plantillas' && (S.mas.prog.kind === 'xml') === (t === 'xml') ? progHTML() : ''}</div>
   <div class="masbody">${t === 'plantillas' ? viewPlantillas() : t === 'carga' ? viewCarga() : viewXml()}</div>
   ${bitaHTML()}`;
@@ -3837,18 +3861,18 @@ async function xmlProcess(files, o = {}) {
     }
     S.mas.prog.done++; progDraw(); await tick(d);
   }
-  // Etapa 3: reglas de integración, duplicados y saldos PPD
+  // Etapa 3: reglas de integración, duplicados y saldos
   S.mas.prog.stage = 2; S.mas.prog.done = 0; progDraw();
   const seen = new Set(X.items.map(x => x.uuid).filter(Boolean));
   for (const it of items) {
     if (!it.bad) {
       const m = it.m;
       if (m.cp && m.cp.ubic) m.cp.ubic.forEach((u, i) => { const dm = u.dom || {}; const pr = geoProblemas({cp: dm.CodigoPostal, pais: dm.Pais, estado: dm.Estado, municipio: dm.Municipio, localidad: dm.Localidad, colonia: dm.Colonia}); if (pr.length) wrn(it, GEO_CODE[pr[0].attr] || 'CP147', `Carta Porte, ${u.TipoUbicacion || 'ubicación'} ${u.IDUbicacion || i + 1} (CP ${dm.CodigoPostal}): ${pr.map(p => p.m).join('; ')}. El XML ya está timbrado: corrige las claves en la Carta Porte sustituta.`, {fuente: 'xml'}); });
-      if (m.kind === 'ret') fail(it, 'RETENCIONES_NO_APLICA', 'Es un CFDI de retenciones: no genera saldo PPD ni complementos de pago.' + regNote(it));
-      else if (m.tipo === 'I' && m.metodoPago !== 'PPD') fail(it, 'NO_PPD', 'El XML cargado corresponde a una factura tipo PUE; solo se permiten facturas PPD para generar complementos de pago.' + regNote(it));
-      else if (m.tipo === 'E' && !(it.rel = [...new Set((m.relacionados || []).filter(r => ['01', '03', '07'].includes(r.tipo)).flatMap(r => r.uuids.map(u => String(u).toUpperCase())))]).length) fail(it, 'NOTA_SIN_RELACION', 'Es un CFDI de egreso sin CfdiRelacionados 01 (nota de crédito), 03 (devolución) o 07 (anticipo): no se sabe a qué factura restarle el saldo.' + regNote(it));
-      else if (!['I', 'P', 'E'].includes(m.tipo)) fail(it, 'TIPO_NO_SOPORTADO', `Comprobante tipo ${m.tipo}: el importador solo integra facturas PPD (I), complementos de pago (P) y notas de crédito (E).` + regNote(it));
-      else {
+      // Se aceptan todos los comprobantes que Folia puede emitir: ingreso PUE o PPD (con o sin Carta Porte), egreso, traslado, pago y retenciones
+      if (m.kind !== 'ret' && m.tipo === 'E') it.rel = [...new Set((m.relacionados || []).filter(r => ['01', '03', '07'].includes(r.tipo)).flatMap(r => r.uuids.map(u => String(u).toUpperCase())))];
+      if (m.kind === 'ret') { /* constancia de retenciones: se integra tal cual */ }
+      else if (!['I', 'E', 'T', 'P'].includes(m.tipo)) fail(it, 'TIPO_NO_SOPORTADO', `Comprobante tipo ${TIPO_TXT[m.tipo] || m.tipo}: Folia no emite este tipo de CFDI, por eso no se integra. Se aceptan ingresos (PUE o PPD), egresos, traslados, pagos y retenciones.` + regNote(it));
+      if (!it.bad && m.kind !== 'ret') {
         const R = m.receptor, rg = CAT.regimen.find(r => r[0] === R.regimen), uso = CAT.uso.find(u => u[0] === R.uso), rt = rfcTipo(R.rfc);
         if (!rg) wrn(it, 'CATALOGO_REGIMEN', `El régimen ${R.regimen} del receptor no está en c_RegimenFiscal.`);
         else if ((rt === 'F' || rt === 'M') && !rg[2].includes(rt)) wrn(it, 'CFDI40158', `El régimen ${R.regimen} no corresponde al tipo de persona de ${R.rfc}. El CFDI ya está timbrado; revisa si conviene sustituirlo.`);
@@ -4220,7 +4244,7 @@ Object.assign(A, {
   },
   xmlEjemplo: async () => { await xmlProcess(xmlEjemplos()); render(); },
   xmlLimpiar: () => { S.mas.xi.items = []; render(); },
-  xmlImport: async el => { el.disabled = true; const r = await xmlImportar(); render(); toast(`Importamos ${r.ni} facturas PPD${r.np ? `, ${r.np} complementos de pago` : ''}${r.ne ? ` y ${r.ne} notas de crédito (ya restadas del saldo de sus facturas)` : ''}. Ya puedes registrarles pagos o notas de crédito.`, 'ok'); },
+  xmlImport: async el => { el.disabled = true; const r = await xmlImportar(); render(); const partes = [[r.ni, 'factura', 'facturas'], [r.nt, 'traslado', 'traslados'], [r.np, 'complemento de pago', 'complementos de pago'], [r.ne, 'egreso o nota de crédito', 'egresos y notas de crédito'], [r.nr, 'constancia de retenciones', 'constancias de retenciones']].filter(p => p[0]).map(p => `${p[0]} ${p[0] === 1 ? p[1] : p[2]}`); toast(`Importamos ${partes.length ? partes.join(', ') : 'nada'}. Las facturas PPD quedan con su saldo para registrarles pagos o notas de crédito.`, 'ok'); },
   pdfPal: el => { const E = pdfEdit(); E.st.primary = el.dataset.p; E.st.secondary = el.dataset.s; E.dirty = true; render(); },
   pdfQuitar: el => { const E = pdfEdit(); delete E.imgs[el.dataset.slot]; E.dirty = true; render(); },
   pdfDemo: () => { const E = pdfEdit(); E.imgs.logo = muestraImg('logo'); E.imgs.stamp = muestraImg('stamp'); const c = E.st.card || (E.st.card = {}); if (!c.direccion) Object.assign(c, {direccion: 'Av. Constitución 400 Pte., Centro, Monterrey, N.L.', telefono: '81 8000 0000', email: 'facturacion@empresa.mx', web: 'www.empresa.mx', leyenda: 'Gracias por su preferencia'}); E.dirty = true; render(); },

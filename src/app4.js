@@ -62,7 +62,7 @@ Object.assign(A, {
   },
   xmlEjemplo: async () => { await xmlProcess(xmlEjemplos()); render(); },
   xmlLimpiar: () => { S.mas.xi.items = []; render(); },
-  xmlImport: async el => { el.disabled = true; const r = await xmlImportar(); render(); toast(`Importamos ${r.ni} facturas PPD${r.np ? `, ${r.np} complementos de pago` : ''}${r.ne ? ` y ${r.ne} notas de crédito (ya restadas del saldo de sus facturas)` : ''}. Ya puedes registrarles pagos o notas de crédito.`, 'ok'); },
+  xmlImport: async el => { el.disabled = true; const r = await xmlImportar(); render(); const partes = [[r.ni, 'factura', 'facturas'], [r.nt, 'traslado', 'traslados'], [r.np, 'complemento de pago', 'complementos de pago'], [r.ne, 'egreso o nota de crédito', 'egresos y notas de crédito'], [r.nr, 'constancia de retenciones', 'constancias de retenciones']].filter(p => p[0]).map(p => `${p[0]} ${p[0] === 1 ? p[1] : p[2]}`); toast(`Importamos ${partes.length ? partes.join(', ') : 'nada'}. Las facturas PPD quedan con su saldo para registrarles pagos o notas de crédito.`, 'ok'); },
   pdfPal: el => { const E = pdfEdit(); E.st.primary = el.dataset.p; E.st.secondary = el.dataset.s; E.dirty = true; render(); },
   pdfQuitar: el => { const E = pdfEdit(); delete E.imgs[el.dataset.slot]; E.dirty = true; render(); },
   pdfDemo: () => { const E = pdfEdit(); E.imgs.logo = muestraImg('logo'); E.imgs.stamp = muestraImg('stamp'); const c = E.st.card || (E.st.card = {}); if (!c.direccion) Object.assign(c, {direccion: 'Av. Constitución 400 Pte., Centro, Monterrey, N.L.', telefono: '81 8000 0000', email: 'facturacion@empresa.mx', web: 'www.empresa.mx', leyenda: 'Gracias por su preferencia'}); E.dirty = true; render(); },
