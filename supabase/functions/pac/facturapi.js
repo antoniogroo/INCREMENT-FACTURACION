@@ -21,7 +21,7 @@ function impuestosItem(it) {
   // Si la base del IVA incluye el IEPS, Facturapi lo calcula con "sum_before_taxes"; si no, se desglosa al mismo nivel
   const modoIeps = ieps && iva && Math.abs(r2(iva.Base) - r2(r2(it.Subtotal) - r2(it.Discount) + r2(ieps.Total))) < 0.02 ? 'sum_before_taxes' : 'break_down';
   return t.map(x => {
-    if (x.Name === 'IVA Exento') return {type: 'IVA', factor: 'Exento'};
+    if (x.Name === 'IVA Exento') return {type: 'IVA', factor: 'Exento', rate: 0};   // Facturapi exige rate aunque sea exento
     const o = {type: x.Name, rate: +x.Rate, factor: x.IsQuota ? 'Cuota' : 'Tasa', withholding: !!x.IsRetention};
     if (x.Name === 'IEPS' && !x.IsRetention) o.ieps_mode = modoIeps;
     return o;
